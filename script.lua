@@ -41,7 +41,7 @@ end
 -- // 1. KONFIGURASI //
 local CONFIG = {
     -- Ganti USERNAME dan REPO dengan milik GitHub kamu setelah upload kbbi.txt
-    DICTIONARY_URL = "https://raw.githubusercontent.com/USERNAME/REPO/main/kbbi.txt",
+    DICTIONARY_URL = "https://raw.githubusercontent.com/erwinnanda147258-cmd/sambungkata-kbbi/refs/heads/main/kbbi.txt",
     MAX_RESULTS = 15,
     WINDOW_WIDTH = 310,
     WINDOW_HEIGHT = 415,

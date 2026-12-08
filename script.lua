@@ -21,6 +21,12 @@ end)
 if not okVim then
     VirtualInputManager = nil
 end
+local okTcs, TextChatService = pcall(function()
+    return game:GetService("TextChatService")
+end)
+if not okTcs then
+    TextChatService = nil
+end
 
 local GUI_NAME = "SambungKataKillerGUI"
 
@@ -82,6 +88,7 @@ local COLORS = {
 -- // 2. STATE & CONNECTION TRACKING //
 local Connections = {}
 local WordsByFirstChar = {}
+local WordSet = {}          -- Lookup cepat O(1): WordSet[word] = true (untuk auto-track kata pemain lain)
 local UsedWords = {}
 local UsedCount = 0
 local TotalWordsLoaded = 0
@@ -880,13 +887,13 @@ local function LoadDictionary()
         end
 
         table.clear(WordsByFirstChar)
-        local seen = {}
+        table.clear(WordSet)
         local count = 0
 
         for line in string.gmatch(response, "[^\r\n]+") do
             local word = string.lower(string.gsub(line, "%s+", ""))
-            if #word >= 2 and not seen[word] and string.match(word, "^%a+$") then
-                seen[word] = true
+            if #word >= 2 and not WordSet[word] and string.match(word, "^%a+$") then
+                WordSet[word] = true
                 count += 1
 
                 local firstChar = string.sub(word, 1, 1)
@@ -1302,8 +1309,159 @@ local function StartAutoDetectLoop()
     end)
 end
 
+-- // 9C. AUTO-TRACK KATA TERPAKAI (DIRI SENDIRI & PEMAIN LAIN) //
+local function ExtractSingleValidWord(rawText)
+    if typeof(rawText) ~= "string" then
+        return nil
+    end
+    local stripped = string.gsub(rawText, "<[^>]+>", "")
+    local trimmed = string.match(stripped, "^%s*(.-)%s*$") or ""
+    local lower = string.lower(trimmed)
+    -- Minimal 3 huruf & terdaftar di database KBBI agar tidak salah tandai awalan 1-2 huruf / teks UI
+    if #lower >= 3 and string.match(lower, "^%a+$") and WordSet[lower] then
+        return lower
+    end
+    return nil
+end
+
+local function MarkExternalWordUsed(word, sourceName)
+    if IsDestroyed or not IsDictionaryLoaded or not word then
+        return
+    end
+    if UsedWords[word] or not WordSet[word] then
+        return
+    end
+
+    UsedWords[word] = true
+    UsedCount += 1
+    UpdateUsedCounter()
+
+    local tag = sourceName and (" (" .. sourceName .. ")") or ""
+    SetStatus("Terpakai" .. tag .. ": " .. word, COLORS.USED_TEXT)
+
+    -- Jika kata yang baru dipakai orang lain sedang tampil di 2 rekomendasi atas,
+    -- langsung refresh supaya diganti kata segar yang belum terpakai!
+    local needsRefresh = false
+    for _, slot in ipairs(QuickSlots) do
+        if slot.Entry and slot.Entry.word == word then
+            needsRefresh = true
+            break
+        end
+    end
+    if not needsRefresh and ResultScroll:FindFirstChild("Word_" .. word) then
+        needsRefresh = true
+    end
+    if needsRefresh then
+        UpdateSuggestions(SearchBox.Text)
+    end
+end
+
+local function StartUsedWordTrackers()
+    -- 1. Tangkap kata yang diketik manual oleh diri sendiri di TextBox game (saat Enter / selesai ketik)
+    TrackConnection(UserInputService.TextBoxFocusReleased:Connect(function(textBox)
+        if IsDestroyed or not textBox or textBox == SearchBox or textBox:IsDescendantOf(ScreenGui) then
+            return
+        end
+        local word = ExtractSingleValidWord(textBox.Text)
+        if word then
+            MarkExternalWordUsed(word, "Kamu")
+        end
+    end))
+
+    -- 2. Tangkap kata dari Chat Modern (TextChatService)
+    if TextChatService then
+        pcall(function()
+            TrackConnection(TextChatService.MessageReceived:Connect(function(message)
+                if IsDestroyed or not message then return end
+                local word = ExtractSingleValidWord(message.Text)
+                if word then
+                    local sender = (message.TextSource and message.TextSource.Name) or "Chat"
+                    MarkExternalWordUsed(word, sender)
+                end
+            end))
+        end)
+    end
+
+    -- 3. Tangkap kata dari Chat Legacy (player.Chatted) untuk semua pemain
+    local function HookPlayerChat(plr)
+        TrackConnection(plr.Chatted:Connect(function(msg)
+            if IsDestroyed then return end
+            local word = ExtractSingleValidWord(msg)
+            if word then
+                MarkExternalWordUsed(word, plr.Name)
+            end
+        end))
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        HookPlayerChat(plr)
+    end
+    TrackConnection(Players.PlayerAdded:Connect(HookPlayerChat))
+
+    -- 4. Tangkap kata dari BillboardGui di atas kepala SEMUA pemain (diri sendiri & lawan di meja)
+    task.spawn(function()
+        -- Weak-key table agar TextLabel yang sudah dihancurkan otomatis di-GC (bebas memory leak)
+        local labelState = setmetatable({}, { __mode = "k" })
+
+        while not IsDestroyed do
+            if IsDictionaryLoaded then
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    local char = plr.Character
+                    if char then
+                        local plrNameLower = string.lower(plr.Name)
+                        local displayLower = string.lower(plr.DisplayName or "")
+
+                        for _, obj in ipairs(char:GetDescendants()) do
+                            if obj:IsA("BillboardGui") and obj.Enabled then
+                                for _, child in ipairs(obj:GetDescendants()) do
+                                    if child:IsA("TextLabel") and child.Visible then
+                                        local stripped = string.gsub(child.Text or "", "<[^>]+>", "")
+                                        local curr = string.lower(string.match(stripped, "^%s*(.-)%s*$") or "")
+
+                                        -- Abaikan label nama pemain sendiri
+                                        if curr ~= plrNameLower and curr ~= displayLower then
+                                            local state = labelState[child]
+                                            if not state then
+                                                labelState[child] = { text = curr, ticks = 0 }
+                                            else
+                                                local prev = state.text
+                                                if curr ~= prev then
+                                                    -- Jika teks sebelumnya valid KBBI dan sekarang berubah/kosong
+                                                    -- (bukan kelanjutan ketikan), berarti kata sebelumnya sudah dikirim!
+                                                    if #prev >= 3 and WordSet[prev] then
+                                                        local isStillTypingSame = (#curr > #prev and string.sub(curr, 1, #prev) == prev)
+                                                        if not isStillTypingSame then
+                                                            MarkExternalWordUsed(prev, plr.Name)
+                                                        end
+                                                    end
+                                                    state.text = curr
+                                                    state.ticks = 0
+                                                else
+                                                    -- Jika kata valid bertahan stabil >= 2 siklus (~0.7 detik), tandai terpakai
+                                                    if #curr >= 3 and WordSet[curr] and not UsedWords[curr] then
+                                                        state.ticks += 1
+                                                        if state.ticks >= 2 then
+                                                            MarkExternalWordUsed(curr, plr.Name)
+                                                        end
+                                                    end
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            task.wait(0.35)
+        end
+    end)
+end
+
 LoadDictionary()
 StartAutoDetectLoop()
+StartUsedWordTrackers()
 
 --[=[
     ============================================================================

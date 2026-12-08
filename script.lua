@@ -95,10 +95,13 @@ local TotalWordsLoaded = 0
 local IsDictionaryLoaded = false
 local IsExpanded = false -- Default: mode ringkas 2 kata mengambang di atas!
 local IsDestroyed = false
+local IsProgrammaticSearch = false
+local IsAutoTyping = false
 local AutoDetectEnabled = true
 local AutoTypeMode = 0   -- 0 = OFF, 1 = Normal (NRM), 2 = Sedikit Lebih Cepat (FST)
 local TypingSessionId = 0
 local LastDetectedPrompt = ""
+local LastAutoTypedPrompt = ""
 local CurrentTopResults = {}
 
 local function TrackConnection(conn)
@@ -669,7 +672,8 @@ for _, slot in ipairs(QuickSlots) do
 
         -- Jika Auto-Type aktif (NRM / FST), langsung ketikkan kata yang dipilih
         if AutoTypeMode > 0 and AutoTypeWord then
-            AutoTypeWord(word, false)
+            local activePrefix = string.lower(string.gsub(SearchBox.Text or "", "[^%a]", ""))
+            AutoTypeWord(word, activePrefix, false)
         end
     end))
 end
@@ -802,7 +806,8 @@ local function CreateWordButton(entry, rank)
         end
 
         if AutoTypeMode > 0 and AutoTypeWord then
-            AutoTypeWord(word, false)
+            local activePrefix = string.lower(string.gsub(SearchBox.Text or "", "[^%a]", ""))
+            AutoTypeWord(word, activePrefix, false)
         end
     end)
 end
@@ -888,6 +893,8 @@ local function UpdateSuggestions(rawQuery)
     for rank, entry in ipairs(results) do
         CreateWordButton(entry, rank)
     end
+
+    return results
 end
 
 -- // 7. DOWNLOAD & PARSING KAMUS KBBI VIA game:HttpGet //
@@ -929,7 +936,9 @@ local function LoadDictionary()
 
         for line in string.gmatch(response, "[^\r\n]+") do
             local word = string.lower(string.gsub(line, "%s+", ""))
-            if #word >= 2 and not WordSet[word] and string.match(word, "^%a+$") then
+            -- Wajib minimal 3 huruf, alfabetis murni, dan punya minimal 1 huruf vokal
+            -- (otomatis membuang singkatan seperti pns, kdrt, bps, mrt, sks, tv)
+            if #word >= 3 and not WordSet[word] and string.match(word, "^%a+$") and string.match(word, "[aiueo]") then
                 WordSet[word] = true
                 count += 1
 
@@ -954,6 +963,12 @@ local function LoadDictionary()
             table.sort(bucket, function(a, b)
                 if a.score ~= b.score then
                     return a.score > b.score
+                end
+                -- Prioritaskan kata baku 4+ huruf di atas kata 3 huruf yang sering ditolak game
+                local aCommon = #a.word >= 4
+                local bCommon = #b.word >= 4
+                if aCommon ~= bCommon then
+                    return aCommon
                 end
                 if #a.word ~= #b.word then
                     return #a.word < #b.word
@@ -982,12 +997,16 @@ end
 
 -- // 8. EVENT HANDLERS //
 TrackConnection(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+    if IsProgrammaticSearch then
+        return
+    end
     UpdateSuggestions(SearchBox.Text)
 end))
 
 TrackConnection(ClearSearchBtn.MouseButton1Click:Connect(function()
     SearchBox.Text = ""
     LastDetectedPrompt = ""
+    LastAutoTypedPrompt = ""
     SearchBox:CaptureFocus()
 end))
 
@@ -1015,16 +1034,20 @@ TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
     AutoTypeMode = (AutoTypeMode + 1) % 3
     if AutoTypeMode == 0 then
         TypingSessionId += 1 -- Hentikan ketikan yang sedang berjalan
+        IsAutoTyping = false
+        LastAutoTypedPrompt = ""
         TypeBtn.Text = "OFF"
         TypeBtn.BackgroundColor3 = COLORS.BG_SURFACE
         TypeBtn.TextColor3 = COLORS.TEXT_MUTED
         SetStatus("Auto-Type: NONAKTIF", COLORS.TEXT_MUTED)
     elseif AutoTypeMode == 1 then
+        LastAutoTypedPrompt = ""
         TypeBtn.Text = "NRM"
         TypeBtn.BackgroundColor3 = COLORS.ACCENT_DARK
         TypeBtn.TextColor3 = COLORS.ACCENT_TEXT
         SetStatus("Auto-Type: NORMAL (natural)", COLORS.ACCENT)
     else
+        LastAutoTypedPrompt = ""
         TypeBtn.Text = "FST"
         TypeBtn.BackgroundColor3 = Color3.fromRGB(120, 53, 15) -- Amber gelap
         TypeBtn.TextColor3 = Color3.fromRGB(252, 211, 77)      -- Amber terang
@@ -1037,6 +1060,7 @@ TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
     table.clear(UsedWords)
     UsedCount = 0
     LastDetectedPrompt = ""
+    LastAutoTypedPrompt = ""
     UpdateUsedCounter()
     SetStatus("Riwayat kata terpakai direset!", COLORS.ACCENT)
     UpdateSuggestions(SearchBox.Text)
@@ -1102,15 +1126,24 @@ local function IsInstanceVisible(inst, stopAt)
     return true
 end
 
+local IGNORED_UI_TOKENS = {
+    vip = true, wpm = true, fps = true, ping = true, afk = true,
+    new = true, max = true, top = true, off = true, nrm = true,
+    fst = true, rst = true, auto = true, used = true, pro = true,
+    lvl = true, exp = true, win = true, lose = true, rank = true,
+    shop = true, play = true, mute = true, chat = true, menu = true,
+}
+
 local function ExtractShortPrefix(rawText)
     if typeof(rawText) ~= "string" then
         return nil
     end
     local stripped = string.gsub(rawText, "<[^>]+>", "")
     local trimmed = string.match(stripped, "^%s*(.-)%s*$") or ""
-    -- Mendukung 1 sampai 4 huruf awalan (misal: N, LA, KI, KSE, ANG, dll.)
-    if #trimmed >= 1 and #trimmed <= 4 and string.match(trimmed, "^%a+$") then
-        return string.lower(trimmed)
+    local lower = string.lower(trimmed)
+    -- Mendukung 1 sampai 4 huruf awalan (misal: N, LA, KI, KSE, ANG) & abaikan label UI
+    if #lower >= 1 and #lower <= 4 and string.match(lower, "^%a+$") and not IGNORED_UI_TOKENS[lower] then
+        return lower
     end
     return nil
 end
@@ -1128,19 +1161,24 @@ local function DetectPromptFromPlayerGui(playerGui)
                 local inline = string.match(lowerText, "starts%s+with%s*:?%s*(%a+)")
                     or string.match(lowerText, "awalan%s*:?%s*(%a+)")
                     or string.match(lowerText, "dimulai%s*:?%s*(%a+)")
-                if inline and #inline >= 1 and #inline <= 4 then
+                if inline and #inline >= 1 and #inline <= 4 and not IGNORED_UI_TOKENS[inline] then
                     return inline
                 end
 
                 -- Kasus 2: Huruf di TextLabel badge terpisah di samping "Starts with:"
+                -- Hanya cek saudara yang posisinya dekat secara fisik (<= 220px) agar tidak salah tangkap label lain!
+                local originPos = obj.AbsolutePosition
                 local containers = { obj.Parent, obj.Parent and obj.Parent.Parent }
                 for _, container in ipairs(containers) do
                     if container and container ~= playerGui then
                         for _, sibling in ipairs(container:GetDescendants()) do
                             if sibling ~= obj and sibling:IsA("TextLabel") and IsInstanceVisible(sibling, playerGui) then
-                                local found = ExtractShortPrefix(sibling.Text)
-                                if found then
-                                    return found
+                                local dist = (sibling.AbsolutePosition - originPos).Magnitude
+                                if dist <= 220 then
+                                    local found = ExtractShortPrefix(sibling.Text)
+                                    if found then
+                                        return found
+                                    end
                                 end
                             end
                         end
@@ -1180,15 +1218,18 @@ local function DetectPromptFromHeadBillboard(character)
     return nil
 end
 
--- // 9B. AUTO-TYPE ENGINE (2 MODE KECEPATAN: NORMAL & SEDIKIT LEBIH CEPAT) //
+-- // 9B. AUTO-TYPE ENGINE (AKURAT 100% SESUAI REKOMENDASI & ANTI DOUBLE-PREFIX) //
 local function FindGameTextBox()
     -- Prioritas 1: TextBox yang sedang difokuskan oleh game (bukan SearchBox milik kita)
     local focused = UserInputService:GetFocusedTextBox()
-    if focused and focused ~= SearchBox and not focused:IsDescendantOf(ScreenGui) then
-        return focused
+    if focused and focused ~= SearchBox and not focused:IsDescendantOf(ScreenGui) and focused.TextEditable then
+        local fullName = string.lower(focused:GetFullName())
+        if not string.find(fullName, "chat", 1, true) then
+            return focused
+        end
     end
 
-    -- Prioritas 2: Cari TextBox aktif & terlihat di PlayerGui (abaikan GUI chat standar)
+    -- Prioritas 2: Cari TextBox aktif & terlihat di PlayerGui (abaikan GUI chat / search UI)
     local localPlayer = Players.LocalPlayer
     local playerGui = localPlayer and localPlayer:FindFirstChild("PlayerGui")
     if not playerGui then
@@ -1196,9 +1237,11 @@ local function FindGameTextBox()
     end
 
     for _, obj in ipairs(playerGui:GetDescendants()) do
-        if obj:IsA("TextBox") and obj ~= SearchBox and obj.TextEditable and IsInstanceVisible(obj, playerGui) then
+        if obj:IsA("TextBox") and obj ~= SearchBox and not obj:IsDescendantOf(ScreenGui)
+            and obj.TextEditable and IsInstanceVisible(obj, playerGui) then
             local fullName = string.lower(obj:GetFullName())
-            if not string.find(fullName, "chat", 1, true) then
+            if not string.find(fullName, "chat", 1, true)
+                and not string.find(fullName, "search", 1, true) then
                 return obj
             end
         end
@@ -1216,8 +1259,15 @@ local function SendSingleKey(keyCode)
     end)
 end
 
-AutoTypeWord = function(word, withReactionDelay)
+AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
     if IsDestroyed or AutoTypeMode == 0 or typeof(word) ~= "string" or #word == 0 then
+        return
+    end
+
+    -- Verifikasi ketat: kata WAJIB cocok dengan huruf awalan saat ini!
+    local cleanPrefix = string.lower(string.gsub(expectedPrefix or "", "[^%a]", ""))
+    if #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) ~= cleanPrefix then
+        SetStatus("Dibatalkan: kata tidak cocok awalan " .. string.upper(cleanPrefix), COLORS.USED_TEXT)
         return
     end
 
@@ -1228,14 +1278,40 @@ AutoTypeWord = function(word, withReactionDelay)
     task.spawn(function()
         -- Jeda reaksi natural singkat saat dipicu otomatis oleh Auto-Detect
         if withReactionDelay then
-            local reactTime = (AutoTypeMode == 1) and (0.38 + math.random() * 0.22) or (0.22 + math.random() * 0.14)
+            local reactTime = (AutoTypeMode == 1) and (0.35 + math.random() * 0.2) or (0.18 + math.random() * 0.12)
             task.wait(reactTime)
             if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
                 return
             end
         end
 
-        -- Tandai kata sebagai terpakai segera agar tidak terpakai ulang di ronde berikutnya
+        -- Pastikan kolom ketik game benar-benar terbuka (berarti benar giliran kamu!)
+        local targetBox = FindGameTextBox()
+        if not targetBox and withReactionDelay then
+            -- Tunggu sebentar jika kolom ketik game sedang animasi muncul
+            for _ = 1, 8 do
+                task.wait(0.1)
+                if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                    return
+                end
+                targetBox = FindGameTextBox()
+                if targetBox then
+                    break
+                end
+            end
+        end
+
+        -- JANGAN mengetik ngawur jika kolom ketik game tidak terbuka (bukan giliran kamu)
+        if not targetBox then
+            if not withReactionDelay then
+                SetStatus("Disalin (buka kolom ketik game dulu): " .. word, COLORS.USED_TEXT)
+            end
+            return
+        end
+
+        IsAutoTyping = true
+
+        -- Tandai kata sebagai terpakai hanya setelah kolom ketik game dipastikan terbuka!
         MarkWordAsUsed(word)
         for _, slot in ipairs(QuickSlots) do
             if slot.Entry and slot.Entry.word == word then
@@ -1245,75 +1321,96 @@ AutoTypeWord = function(word, withReactionDelay)
 
         SetStatus("Mengetik (" .. speed.label .. "): " .. word, COLORS.ACCENT)
 
-        local targetBox = FindGameTextBox()
-        if targetBox then
-            pcall(function()
-                targetBox:CaptureFocus()
-            end)
-            task.wait(0.05)
+        pcall(function()
+            targetBox:CaptureFocus()
+        end)
+        task.wait(0.05)
 
-            -- Cek apakah kolom game sudah terisi huruf awalan secara otomatis
-            local existing = string.lower(targetBox.Text or "")
-            local startIndex = 1
-            if #existing > 0 and string.sub(word, 1, #existing) == existing then
-                startIndex = #existing + 1
+        if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+            IsAutoTyping = false
+            return
+        end
+
+        -- Tentukan apakah game sudah mengisi huruf awalan atau meminta ketik lanjutan saja
+        local existingRaw = targetBox.Text or ""
+        local existingClean = string.lower(string.gsub(existingRaw, "%s+", ""))
+        local textToType = word
+        local typedBuffer = ""
+
+        if #existingClean > 0 and string.sub(word, 1, #existingClean) == existingClean then
+            -- Kolom game sudah terisi awalan (misal "N" atau "LA"), cukup lanjutkan sisa hurufnya!
+            typedBuffer = existingRaw
+            textToType = string.sub(word, #existingClean + 1)
+        else
+            local phLower = string.lower(targetBox.PlaceholderText or "")
+            local isContinuationHint = string.find(phLower, "lanjut", 1, true)
+                or string.find(phLower, "sisa", 1, true)
+                or string.find(phLower, "continue", 1, true)
+                or string.find(phLower, "rest", 1, true)
+
+            if isContinuationHint and #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) == cleanPrefix then
+                targetBox.Text = ""
+                typedBuffer = ""
+                textToType = string.sub(word, #cleanPrefix + 1)
             else
                 targetBox.Text = ""
+                typedBuffer = ""
+                textToType = word
             end
-
-            for i = startIndex, #word do
-                if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
-                    return
-                end
-                if not targetBox or not targetBox.Parent then
-                    return
-                end
-
-                local ch = string.sub(word, i, i)
-                targetBox.Text = targetBox.Text .. ch
-
-                local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
-                task.wait(delayTime)
-            end
-
-            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
-                return
-            end
-
-            -- Jeda singkat sebelum Enter / kirim
-            task.wait(0.12 + math.random() * 0.08)
-            SendSingleKey(Enum.KeyCode.Return)
-            pcall(function()
-                targetBox:ReleaseFocus(true)
-            end)
-            SetStatus("Terkirim: " .. word, COLORS.ACCENT)
-        elseif VirtualInputManager then
-            -- Fallback jika game tidak memakai TextBox (menangkap input keyboard langsung)
-            for i = 1, #word do
-                if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
-                    return
-                end
-
-                local ch = string.upper(string.sub(word, i, i))
-                local keyCode = Enum.KeyCode[ch]
-                if keyCode then
-                    SendSingleKey(keyCode)
-                end
-
-                local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
-                task.wait(delayTime)
-            end
-
-            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
-                return
-            end
-
-            task.wait(0.12 + math.random() * 0.08)
-            SendSingleKey(Enum.KeyCode.Return)
-            SetStatus("Terkirim: " .. word, COLORS.ACCENT)
-        else
-            SetStatus("Disalin (kolom ketik game belum terbuka): " .. word, COLORS.USED_TEXT)
         end
+
+        -- Ketik huruf demi huruf dengan buffer deterministik (anti huruf meleset/dobel)
+        local checkedAutoPrepend = (#existingClean > 0)
+        local idx = 1
+        while idx <= #textToType do
+            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                IsAutoTyping = false
+                return
+            end
+            if not targetBox or not targetBox.Parent or not IsInstanceVisible(targetBox, Players.LocalPlayer.PlayerGui) then
+                IsAutoTyping = false
+                return
+            end
+
+            local ch = string.sub(textToType, idx, idx)
+            typedBuffer = typedBuffer .. ch
+            targetBox.Text = typedBuffer
+
+            -- Deteksi dini pada huruf pertama: jika game otomatis menggandakan awalan (misal "n" jadi "nn"),
+            -- langsung koreksi ke mode ketik kelanjutan saja!
+            if not checkedAutoPrepend and idx == 1 and #cleanPrefix > 0 then
+                checkedAutoPrepend = true
+                task.wait(0.03)
+                local actualAfterFirst = string.lower(targetBox.Text or "")
+                if actualAfterFirst == (cleanPrefix .. ch) then
+                    local remainder = string.sub(word, #cleanPrefix + 1)
+                    typedBuffer = ""
+                    targetBox.Text = ""
+                    textToType = remainder
+                    idx = 1
+                    continue
+                end
+            end
+
+            idx += 1
+            local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
+            task.wait(delayTime)
+        end
+
+        if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+            IsAutoTyping = false
+            return
+        end
+
+        -- Jeda natural singkat sebelum submit Enter
+        task.wait(0.1 + math.random() * 0.08)
+        SendSingleKey(Enum.KeyCode.Return)
+        pcall(function()
+            targetBox:ReleaseFocus(true)
+        end)
+
+        IsAutoTyping = false
+        SetStatus("Terkirim: " .. word, COLORS.ACCENT)
     end)
 end
 
@@ -1329,15 +1426,35 @@ local function StartAutoDetectLoop()
                         or DetectPromptFromHeadBillboard(localPlayer.Character)
                 end)
 
-                if ok and detected and detected ~= LastDetectedPrompt then
-                    LastDetectedPrompt = detected
-                    TypingSessionId += 1 -- Batalkan ketikan ronde sebelumnya jika masih berjalan
-                    SearchBox.Text = detected
-                    SetStatus("Auto-Detect: " .. string.upper(detected), COLORS.ACCENT)
+                if ok and detected then
+                    if detected ~= LastDetectedPrompt then
+                        LastDetectedPrompt = detected
+                        LastAutoTypedPrompt = ""
+                        TypingSessionId += 1
+                        IsAutoTyping = false
 
-                    -- Jika Auto-Type aktif (NRM / FST), otomatis ketik rekomendasi #1
-                    if AutoTypeMode > 0 and CurrentTopResults[1] then
-                        AutoTypeWord(CurrentTopResults[1].word, true)
+                        -- Perbarui SearchBox & rekomendasi SECARA SINKRON agar CurrentTopResults
+                        -- dan QuickSlots[1] 100% sinkron sebelum Auto-Type membaca katanya!
+                        IsProgrammaticSearch = true
+                        SearchBox.Text = detected
+                        IsProgrammaticSearch = false
+                        UpdateSuggestions(detected)
+                        SetStatus("Auto-Detect: " .. string.upper(detected), COLORS.ACCENT)
+                    end
+
+                    -- Jalankan Auto-Type HANYA jika giliran kamu (kolom ketik game aktif),
+                    -- belum mengetik untuk giliran ini, dan ambil PERSIS kata dari QuickSlots[1]!
+                    local gameBox = FindGameTextBox()
+                    if not gameBox then
+                        -- Jika kolom ketik game menghilang (giliran selesai), reset kunci giliran
+                        LastAutoTypedPrompt = ""
+                    elseif AutoTypeMode > 0 and not IsAutoTyping and LastAutoTypedPrompt ~= detected then
+                        local topSlot = QuickSlots[1]
+                        local topWord = topSlot and topSlot.Entry and topSlot.Entry.word
+                        if topWord and not UsedWords[topWord] and string.sub(topWord, 1, #detected) == detected then
+                            LastAutoTypedPrompt = detected
+                            AutoTypeWord(topWord, detected, true)
+                        end
                     end
                 end
             end
@@ -1428,6 +1545,10 @@ local function StartUsedWordTrackers()
     local lastTypedBuffer = ""
 
     local function CommitManualBuffer(textBox)
+        if IsAutoTyping then
+            lastTypedBuffer = ""
+            return
+        end
         local candidate = ResolveManualTypedWord(textBox and textBox.Text or "")
             or ResolveManualTypedWord(lastTypedBuffer)
         if candidate then
@@ -1437,7 +1558,7 @@ local function StartUsedWordTrackers()
     end
 
     TrackConnection(UserInputService.TextBoxFocused:Connect(function(textBox)
-        if IsDestroyed or not textBox or textBox == SearchBox or textBox:IsDescendantOf(ScreenGui) then
+        if IsDestroyed or IsAutoTyping or not textBox or textBox == SearchBox or textBox:IsDescendantOf(ScreenGui) then
             return
         end
 
@@ -1447,7 +1568,7 @@ local function StartUsedWordTrackers()
         lastTypedBuffer = textBox.Text or ""
 
         activeBoxConn = TrackConnection(textBox:GetPropertyChangedSignal("Text"):Connect(function()
-            if IsDestroyed then return end
+            if IsDestroyed or IsAutoTyping then return end
             local current = textBox.Text or ""
             if #current > 0 then
                 lastTypedBuffer = current

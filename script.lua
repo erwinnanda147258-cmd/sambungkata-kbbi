@@ -30,6 +30,13 @@ if not okTcs then
     TextChatService = nil
 end
 
+local okVu, VirtualUser = pcall(function()
+    return game:GetService("VirtualUser")
+end)
+if not okVu then
+    VirtualUser = nil
+end
+
 local GUI_NAME = "SambungKataKillerGUI"
 
 local function GetGuiParent()
@@ -55,12 +62,12 @@ end
 local CONFIG = {
     DICTIONARY_URL = "https://raw.githubusercontent.com/erwinnanda147258-cmd/sambungkata-kbbi/refs/heads/main/kbbi.txt",
     MAX_RESULTS = 15,
-    WINDOW_WIDTH = 376,
-    HEADER_HEIGHT = 34,
-    FILTER_HEIGHT = 32,
-    QUICKBAR_HEIGHT = 46,
-    COMPACT_HEIGHT = 114,      -- Mode default: Header + Kolom Awalan/Ujung + 2 kata mengambang
-    EXPANDED_HEIGHT = 420,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
+    WINDOW_WIDTH = 268,
+    HEADER_HEIGHT = 24,
+    FILTER_HEIGHT = 22,
+    QUICKBAR_HEIGHT = 30,
+    COMPACT_HEIGHT = 80,       -- Mode default: Compact & ramping agar tidak menghalangi layar
+    EXPANDED_HEIGHT = 270,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
     AUTO_DETECT_INTERVAL = 0.28,
     MAX_AUTO_RETRIES_PER_TURN = 4, -- Otomatis coba kata berikutnya jika 1 kata ditolak game
     -- Kecepatan Auto-Type (detik per huruf, ada variasi acak agar natural seperti manusia)
@@ -230,15 +237,15 @@ ScreenGui.Parent = GuiParent
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, CONFIG.COMPACT_HEIGHT)
-MainFrame.Position = UDim2.new(0.5, -math.floor(CONFIG.WINDOW_WIDTH / 2), 0, 10)
+MainFrame.Position = UDim2.new(0.5, -math.floor(CONFIG.WINDOW_WIDTH / 2), 0, 6)
 MainFrame.BackgroundColor3 = COLORS.BG_MAIN
-MainFrame.BackgroundTransparency = 0.05
+MainFrame.BackgroundTransparency = 0.14
 MainFrame.BorderSizePixel = 0
 MainFrame.ClipsDescendants = true
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 11)
+MainCorner.CornerRadius = UDim.new(0, 9)
 MainCorner.Parent = MainFrame
 
 local MainStroke = Instance.new("UIStroke")
@@ -276,8 +283,8 @@ HeaderDivider.Parent = Header
 
 local StatusDot = Instance.new("Frame")
 StatusDot.Name = "StatusDot"
-StatusDot.Size = UDim2.new(0, 8, 0, 8)
-StatusDot.Position = UDim2.new(0, 10, 0.5, -4)
+StatusDot.Size = UDim2.new(0, 6, 0, 6)
+StatusDot.Position = UDim2.new(0, 6, 0.5, -3)
 StatusDot.BackgroundColor3 = COLORS.ACCENT
 StatusDot.BorderSizePixel = 0
 StatusDot.Parent = Header
@@ -288,13 +295,13 @@ DotCorner.Parent = StatusDot
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -214, 1, 0)
-TitleLabel.Position = UDim2.new(0, 24, 0, 0)
+TitleLabel.Size = UDim2.new(1, -158, 1, 0)
+TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
-TitleLabel.Text = "SambungKataKiller"
+TitleLabel.Text = "SK Killer"
 TitleLabel.TextColor3 = COLORS.TEXT_PRIMARY
-TitleLabel.TextSize = 12
+TitleLabel.TextSize = 10
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 TitleLabel.Parent = Header
@@ -302,35 +309,35 @@ TitleLabel.Parent = Header
 local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textColor)
     local btn = Instance.new("TextButton")
     btn.Name = name
-    btn.Size = UDim2.new(0, width, 0, 22)
-    btn.Position = UDim2.new(1, rightOffset, 0.5, -11)
+    btn.Size = UDim2.new(0, width, 0, 17)
+    btn.Position = UDim2.new(1, rightOffset, 0.5, -8)
     btn.BackgroundColor3 = bgColor
     btn.BorderSizePixel = 0
     btn.AutoButtonColor = false
     btn.Font = Enum.Font.GothamBold
     btn.Text = text
     btn.TextColor3 = textColor
-    btn.TextSize = 10
+    btn.TextSize = 8
     btn.Parent = Header
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
+    corner.CornerRadius = UDim.new(0, 5)
     corner.Parent = btn
 
     return btn
 end
 
-local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 38, -184, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
-local TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 40, -142, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-local ResetBtn = CreateHeaderButton("ResetBtn", "RST", 34, -98, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
-local ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 24, -60, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
-local CloseBtn = CreateHeaderButton("CloseBtn", "X", 24, -32, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
+local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -138, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
+local TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -105, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+local ResetBtn = CreateHeaderButton("ResetBtn", "RST", 26, -72, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
+local ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
+local CloseBtn = CreateHeaderButton("CloseBtn", "X", 18, -22, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 
 -- // 4B. BARIS FILTER DUAL: AWALAN (AUTO/MANUAL) + UJUNG TARGET (MIS: if, x, ks) //
 local FilterRow = Instance.new("Frame")
 FilterRow.Name = "FilterRow"
-FilterRow.Size = UDim2.new(1, -16, 0, CONFIG.FILTER_HEIGHT - 6)
-FilterRow.Position = UDim2.new(0, 8, 0, CONFIG.HEADER_HEIGHT + 4)
+FilterRow.Size = UDim2.new(1, -12, 0, CONFIG.FILTER_HEIGHT - 3)
+FilterRow.Position = UDim2.new(0, 6, 0, CONFIG.HEADER_HEIGHT + 3)
 FilterRow.BackgroundTransparency = 1
 FilterRow.Parent = MainFrame
 
@@ -344,7 +351,7 @@ local function CreateFilterInput(name, pos, size, prefixTag, placeholder)
     boxFrame.Parent = FilterRow
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
+    corner.CornerRadius = UDim.new(0, 5)
     corner.Parent = boxFrame
 
     local stroke = Instance.new("UIStroke")
@@ -353,41 +360,41 @@ local function CreateFilterInput(name, pos, size, prefixTag, placeholder)
     stroke.Parent = boxFrame
 
     local tagLbl = Instance.new("TextLabel")
-    tagLbl.Size = UDim2.new(0, 46, 1, 0)
-    tagLbl.Position = UDim2.new(0, 6, 0, 0)
+    tagLbl.Size = UDim2.new(0, 32, 1, 0)
+    tagLbl.Position = UDim2.new(0, 5, 0, 0)
     tagLbl.BackgroundTransparency = 1
     tagLbl.Font = Enum.Font.GothamBold
     tagLbl.Text = prefixTag
     tagLbl.TextColor3 = COLORS.TEXT_MUTED
-    tagLbl.TextSize = 10
+    tagLbl.TextSize = 9
     tagLbl.TextXAlignment = Enum.TextXAlignment.Left
     tagLbl.Parent = boxFrame
 
     local textBox = Instance.new("TextBox")
     textBox.Name = name
-    textBox.Size = UDim2.new(1, -74, 1, 0)
-    textBox.Position = UDim2.new(0, 52, 0, 0)
+    textBox.Size = UDim2.new(1, -52, 1, 0)
+    textBox.Position = UDim2.new(0, 36, 0, 0)
     textBox.BackgroundTransparency = 1
     textBox.Font = Enum.Font.GothamBold
     textBox.PlaceholderText = placeholder
     textBox.PlaceholderColor3 = Color3.fromRGB(100, 116, 139)
     textBox.Text = ""
     textBox.TextColor3 = COLORS.TEXT_PRIMARY
-    textBox.TextSize = 12
+    textBox.TextSize = 10
     textBox.TextXAlignment = Enum.TextXAlignment.Left
     textBox.ClearTextOnFocus = false
     textBox.Parent = boxFrame
 
     local clearBtn = Instance.new("TextButton")
     clearBtn.Name = "ClearBtn"
-    clearBtn.Size = UDim2.new(0, 20, 0, 20)
-    clearBtn.Position = UDim2.new(1, -21, 0.5, -10)
+    clearBtn.Size = UDim2.new(0, 16, 0, 16)
+    clearBtn.Position = UDim2.new(1, -16, 0.5, -8)
     clearBtn.BackgroundTransparency = 1
     clearBtn.BorderSizePixel = 0
     clearBtn.Font = Enum.Font.GothamBold
     clearBtn.Text = "×"
     clearBtn.TextColor3 = COLORS.TEXT_MUTED
-    clearBtn.TextSize = 14
+    clearBtn.TextSize = 11
     clearBtn.Visible = false
     clearBtn.Parent = boxFrame
 
@@ -397,24 +404,24 @@ end
 local SearchBox, SearchStroke, ClearSearchBtn = CreateFilterInput(
     "SearchBox",
     UDim2.new(0, 0, 0, 0),
-    UDim2.new(0.5, -3, 1, 0),
-    "AWAL:",
-    "auto / ketik..."
+    UDim2.new(0.5, -2, 1, 0),
+    "AWL:",
+    "auto..."
 )
 
 local SuffixBox, SuffixStroke, ClearSuffixBtn, SuffixTagLbl = CreateFilterInput(
     "SuffixBox",
-    UDim2.new(0.5, 3, 0, 0),
-    UDim2.new(0.5, -3, 1, 0),
-    "UJUNG:",
-    "if, x, ks..."
+    UDim2.new(0.5, 2, 0, 0),
+    UDim2.new(0.5, -2, 1, 0),
+    "UJG:",
+    "if, x..."
 )
 
 -- // 4C. BAR 2 KATA MENGAMBANG (SELALU TAMPIL DI ATAS) //
 local QuickBar = Instance.new("Frame")
 QuickBar.Name = "QuickBar"
-QuickBar.Size = UDim2.new(1, -16, 0, CONFIG.QUICKBAR_HEIGHT - 8)
-QuickBar.Position = UDim2.new(0, 8, 0, CONFIG.HEADER_HEIGHT + CONFIG.FILTER_HEIGHT + 3)
+QuickBar.Size = UDim2.new(1, -12, 0, CONFIG.QUICKBAR_HEIGHT - 4)
+QuickBar.Position = UDim2.new(0, 6, 0, CONFIG.HEADER_HEIGHT + CONFIG.FILTER_HEIGHT + 3)
 QuickBar.BackgroundTransparency = 1
 QuickBar.Parent = MainFrame
 
@@ -425,7 +432,7 @@ QuickEmptyLabel.BackgroundTransparency = 1
 QuickEmptyLabel.Font = Enum.Font.GothamMedium
 QuickEmptyLabel.Text = "Memuat database kamus KBBI..."
 QuickEmptyLabel.TextColor3 = COLORS.TEXT_MUTED
-QuickEmptyLabel.TextSize = 11
+QuickEmptyLabel.TextSize = 10
 QuickEmptyLabel.TextTruncate = Enum.TextTruncate.AtEnd
 QuickEmptyLabel.Parent = QuickBar
 
@@ -434,8 +441,8 @@ local QuickSlots = {}
 local function CreateQuickSlot(index)
     local btn = Instance.new("TextButton")
     btn.Name = "QuickWord_" .. tostring(index)
-    btn.Size = UDim2.new(0.5, -3, 1, 0)
-    btn.Position = index == 1 and UDim2.new(0, 0, 0, 0) or UDim2.new(0.5, 3, 0, 0)
+    btn.Size = UDim2.new(0.5, -2, 1, 0)
+    btn.Position = index == 1 and UDim2.new(0, 0, 0, 0) or UDim2.new(0.5, 2, 0, 0)
     btn.BackgroundColor3 = COLORS.BG_SURFACE
     btn.BorderSizePixel = 0
     btn.AutoButtonColor = false
@@ -444,42 +451,42 @@ local function CreateQuickSlot(index)
     btn.Parent = QuickBar
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
+    corner.CornerRadius = UDim.new(0, 6)
     corner.Parent = btn
 
     local stroke = Instance.new("UIStroke")
     stroke.Color = COLORS.ACCENT
-    stroke.Thickness = 1.2
+    stroke.Thickness = 1
     stroke.Transparency = 0.35
     stroke.Parent = btn
 
     local wordLbl = Instance.new("TextLabel")
     wordLbl.Name = "WordLabel"
-    wordLbl.Size = UDim2.new(1, -56, 1, 0)
-    wordLbl.Position = UDim2.new(0, 9, 0, 0)
+    wordLbl.Size = UDim2.new(1, -40, 1, 0)
+    wordLbl.Position = UDim2.new(0, 6, 0, 0)
     wordLbl.BackgroundTransparency = 1
     wordLbl.Font = Enum.Font.GothamBold
     wordLbl.Text = ""
     wordLbl.TextColor3 = COLORS.TEXT_PRIMARY
-    wordLbl.TextSize = 14
+    wordLbl.TextSize = 11
     wordLbl.TextXAlignment = Enum.TextXAlignment.Left
     wordLbl.TextTruncate = Enum.TextTruncate.AtEnd
     wordLbl.Parent = btn
 
     local badge = Instance.new("TextLabel")
     badge.Name = "Badge"
-    badge.Size = UDim2.new(0, 44, 0, 18)
-    badge.Position = UDim2.new(1, -50, 0.5, -9)
+    badge.Size = UDim2.new(0, 32, 0, 14)
+    badge.Position = UDim2.new(1, -36, 0.5, -7)
     badge.BackgroundColor3 = COLORS.ACCENT_DARK
     badge.BorderSizePixel = 0
     badge.Font = Enum.Font.GothamBold
     badge.Text = ""
     badge.TextColor3 = COLORS.ACCENT_TEXT
-    badge.TextSize = 9
+    badge.TextSize = 8
     badge.Parent = btn
 
     local badgeCorner = Instance.new("UICorner")
-    badgeCorner.CornerRadius = UDim.new(0, 5)
+    badgeCorner.CornerRadius = UDim.new(0, 4)
     badgeCorner.Parent = badge
 
     local slot = {
@@ -499,20 +506,20 @@ CreateQuickSlot(2)
 
 local RetryBtn = Instance.new("TextButton")
 RetryBtn.Name = "RetryBtn"
-RetryBtn.Size = UDim2.new(0, 120, 0, 26)
-RetryBtn.Position = UDim2.new(0.5, -60, 0.5, -13)
+RetryBtn.Size = UDim2.new(0, 104, 0, 22)
+RetryBtn.Position = UDim2.new(0.5, -52, 0.5, -11)
 RetryBtn.BackgroundColor3 = COLORS.ACCENT
 RetryBtn.BorderSizePixel = 0
 RetryBtn.Font = Enum.Font.GothamBold
 RetryBtn.Text = "Coba Muat Ulang"
 RetryBtn.TextColor3 = COLORS.BG_MAIN
-RetryBtn.TextSize = 11
+RetryBtn.TextSize = 10
 RetryBtn.Visible = false
 RetryBtn.ZIndex = 6
 RetryBtn.Parent = QuickBar
 
 local RetryCorner = Instance.new("UICorner")
-RetryCorner.CornerRadius = UDim.new(0, 6)
+RetryCorner.CornerRadius = UDim.new(0, 5)
 RetryCorner.Parent = RetryBtn
 
 -- // 4D. EXPANDED BODY (OPSIONAL SAAT TEKAN '+': FULL 15 KATA + FOOTER) //
@@ -525,8 +532,8 @@ ExpandedBody.Visible = false
 ExpandedBody.Parent = MainFrame
 
 local ExpandDivider = Instance.new("Frame")
-ExpandDivider.Size = UDim2.new(1, -16, 0, 1)
-ExpandDivider.Position = UDim2.new(0, 8, 0, 0)
+ExpandDivider.Size = UDim2.new(1, -12, 0, 1)
+ExpandDivider.Position = UDim2.new(0, 6, 0, 0)
 ExpandDivider.BackgroundColor3 = COLORS.BORDER
 ExpandDivider.BackgroundTransparency = 0.55
 ExpandDivider.BorderSizePixel = 0
@@ -534,23 +541,24 @@ ExpandDivider.Parent = ExpandedBody
 
 local HintLabel = Instance.new("TextLabel")
 HintLabel.Name = "HintLabel"
-HintLabel.Size = UDim2.new(1, -20, 0, 16)
-HintLabel.Position = UDim2.new(0, 10, 0, 5)
+HintLabel.Size = UDim2.new(1, -14, 0, 14)
+HintLabel.Position = UDim2.new(0, 7, 0, 3)
 HintLabel.BackgroundTransparency = 1
 HintLabel.Font = Enum.Font.Gotham
-HintLabel.Text = "Top 15 Rekomendasi • Isi UJUNG (mis: if, x) untuk target khusus"
+HintLabel.Text = "Top 15 • Isi UJG untuk target akhiran"
 HintLabel.TextColor3 = COLORS.TEXT_MUTED
-HintLabel.TextSize = 10
+HintLabel.TextSize = 9
 HintLabel.TextXAlignment = Enum.TextXAlignment.Left
+HintLabel.TextTruncate = Enum.TextTruncate.AtEnd
 HintLabel.Parent = ExpandedBody
 
 local ResultScroll = Instance.new("ScrollingFrame")
 ResultScroll.Name = "ResultScroll"
-ResultScroll.Size = UDim2.new(1, -16, 1, -54)
-ResultScroll.Position = UDim2.new(0, 8, 0, 24)
+ResultScroll.Size = UDim2.new(1, -12, 1, -42)
+ResultScroll.Position = UDim2.new(0, 6, 0, 19)
 ResultScroll.BackgroundTransparency = 1
 ResultScroll.BorderSizePixel = 0
-ResultScroll.ScrollBarThickness = 4
+ResultScroll.ScrollBarThickness = 3
 ResultScroll.ScrollBarImageColor3 = COLORS.ACCENT
 ResultScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 ResultScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -558,18 +566,18 @@ ResultScroll.Parent = ExpandedBody
 
 local ResultLayout = Instance.new("UIListLayout")
 ResultLayout.SortOrder = Enum.SortOrder.LayoutOrder
-ResultLayout.Padding = UDim.new(0, 4)
+ResultLayout.Padding = UDim.new(0, 3)
 ResultLayout.Parent = ResultScroll
 
 local ResultPadding = Instance.new("UIPadding")
-ResultPadding.PaddingRight = UDim.new(0, 6)
-ResultPadding.PaddingBottom = UDim.new(0, 4)
+ResultPadding.PaddingRight = UDim.new(0, 5)
+ResultPadding.PaddingBottom = UDim.new(0, 3)
 ResultPadding.Parent = ResultScroll
 
 local Footer = Instance.new("Frame")
 Footer.Name = "Footer"
-Footer.Size = UDim2.new(1, 0, 0, 26)
-Footer.Position = UDim2.new(0, 0, 1, -26)
+Footer.Size = UDim2.new(1, 0, 0, 21)
+Footer.Position = UDim2.new(0, 0, 1, -21)
 Footer.BackgroundColor3 = COLORS.BG_HEADER
 Footer.BorderSizePixel = 0
 Footer.Parent = ExpandedBody
@@ -584,26 +592,26 @@ FooterDivider.Parent = Footer
 
 local StatusLabel = Instance.new("TextLabel")
 StatusLabel.Name = "StatusLabel"
-StatusLabel.Size = UDim2.new(1, -96, 1, 0)
-StatusLabel.Position = UDim2.new(0, 10, 0, 0)
+StatusLabel.Size = UDim2.new(1, -78, 1, 0)
+StatusLabel.Position = UDim2.new(0, 7, 0, 0)
 StatusLabel.BackgroundTransparency = 1
 StatusLabel.Font = Enum.Font.GothamMedium
 StatusLabel.Text = "Memuat KBBI..."
 StatusLabel.TextColor3 = COLORS.TEXT_MUTED
-StatusLabel.TextSize = 11
+StatusLabel.TextSize = 9
 StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
 StatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
 StatusLabel.Parent = Footer
 
 local UsedCounterLabel = Instance.new("TextLabel")
 UsedCounterLabel.Name = "UsedCounterLabel"
-UsedCounterLabel.Size = UDim2.new(0, 84, 1, 0)
-UsedCounterLabel.Position = UDim2.new(1, -92, 0, 0)
+UsedCounterLabel.Size = UDim2.new(0, 70, 1, 0)
+UsedCounterLabel.Position = UDim2.new(1, -74, 0, 0)
 UsedCounterLabel.BackgroundTransparency = 1
 UsedCounterLabel.Font = Enum.Font.GothamBold
 UsedCounterLabel.Text = "Terpakai: 0"
 UsedCounterLabel.TextColor3 = COLORS.ACCENT
-UsedCounterLabel.TextSize = 11
+UsedCounterLabel.TextSize = 9
 UsedCounterLabel.TextXAlignment = Enum.TextXAlignment.Right
 UsedCounterLabel.Parent = Footer
 
@@ -620,7 +628,7 @@ local function SetStatus(text, color)
         TitleLabel.Text = text
         TitleLabel.TextColor3 = color or COLORS.ACCENT_TEXT
     else
-        TitleLabel.Text = "SambungKataKiller"
+        TitleLabel.Text = "SK Killer"
         TitleLabel.TextColor3 = COLORS.TEXT_PRIMARY
     end
 end
@@ -785,7 +793,7 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix)
     local itemBtn = Instance.new("TextButton")
     itemBtn.Name = "Word_" .. word
     itemBtn.LayoutOrder = rank
-    itemBtn.Size = UDim2.new(1, 0, 0, 32)
+    itemBtn.Size = UDim2.new(1, 0, 0, 25)
     itemBtn.BackgroundColor3 = isUsed and COLORS.USED_BG or COLORS.BG_SURFACE
     itemBtn.BorderSizePixel = 0
     itemBtn.AutoButtonColor = false
@@ -793,44 +801,44 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix)
     itemBtn.Parent = ResultScroll
 
     local itemCorner = Instance.new("UICorner")
-    itemCorner.CornerRadius = UDim.new(0, 7)
+    itemCorner.CornerRadius = UDim.new(0, 6)
     itemCorner.Parent = itemBtn
 
     local itemStroke = Instance.new("UIStroke")
-    itemStroke.Thickness = (isCustomMatch or entry.tier == 1) and 1.2 or 1
+    itemStroke.Thickness = (isCustomMatch or entry.tier == 1) and 1.1 or 1
     itemStroke.Parent = itemBtn
 
     local rankLbl = Instance.new("TextLabel")
-    rankLbl.Size = UDim2.new(0, 22, 1, 0)
-    rankLbl.Position = UDim2.new(0, 8, 0, 0)
+    rankLbl.Size = UDim2.new(0, 18, 1, 0)
+    rankLbl.Position = UDim2.new(0, 6, 0, 0)
     rankLbl.BackgroundTransparency = 1
     rankLbl.Font = Enum.Font.GothamBold
     rankLbl.Text = tostring(rank) .. "."
-    rankLbl.TextSize = 11
+    rankLbl.TextSize = 10
     rankLbl.TextXAlignment = Enum.TextXAlignment.Left
     rankLbl.Parent = itemBtn
 
     local wordLbl = Instance.new("TextLabel")
-    wordLbl.Size = UDim2.new(1, -108, 1, 0)
-    wordLbl.Position = UDim2.new(0, 30, 0, 0)
+    wordLbl.Size = UDim2.new(1, -86, 1, 0)
+    wordLbl.Position = UDim2.new(0, 24, 0, 0)
     wordLbl.BackgroundTransparency = 1
     wordLbl.Font = Enum.Font.GothamBold
     wordLbl.Text = word
-    wordLbl.TextSize = 13
+    wordLbl.TextSize = 11
     wordLbl.TextXAlignment = Enum.TextXAlignment.Left
     wordLbl.TextTruncate = Enum.TextTruncate.AtEnd
     wordLbl.Parent = itemBtn
 
     local badge = Instance.new("TextLabel")
-    badge.Size = UDim2.new(0, 64, 0, 18)
-    badge.Position = UDim2.new(1, -72, 0.5, -9)
+    badge.Size = UDim2.new(0, 52, 0, 15)
+    badge.Position = UDim2.new(1, -58, 0.5, -7)
     badge.BorderSizePixel = 0
     badge.Font = Enum.Font.GothamBold
-    badge.TextSize = 10
+    badge.TextSize = 9
     badge.Parent = itemBtn
 
     local badgeCorner = Instance.new("UICorner")
-    badgeCorner.CornerRadius = UDim.new(0, 5)
+    badgeCorner.CornerRadius = UDim.new(0, 4)
     badgeCorner.Parent = badge
 
     local function ApplyVisualState(usedState)
@@ -1030,7 +1038,7 @@ local function UpdateSuggestions(rawQuery)
         if entry then
             slot.Entry = entry
             slot.WordLabel.Text = entry.word
-            slot.Button.Size = (#results == 1) and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -3, 1, 0)
+            slot.Button.Size = (#results == 1) and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -2, 1, 0)
             StyleQuickSlot(slot, entry, UsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix)
             slot.Button.Visible = true
         else
@@ -2210,9 +2218,56 @@ local function StartUsedWordTrackers()
     end)
 end
 
+-- // 9D. ANTI-AFK OTOMATIS (ANTI IDLE KICK ROBLOX & ANTI AFK IN-GAME) //
+local function StartAntiAfk()
+    local localPlayer = Players.LocalPlayer
+    if not localPlayer then return end
+
+    local function TriggerAntiAfkPulse()
+        if IsDestroyed then return end
+        if VirtualUser then
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end
+        -- Kirim sinyal tombol aman (LeftShift tidak mengetik huruf & tidak menggerakkan karakter)
+        -- hanya saat tidak sedang mengetik dan tidak fokus ke TextBox agar tidak mengganggu input
+        if VirtualInputManager and not IsAutoTyping and not UserInputService:GetFocusedTextBox() then
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)
+                task.wait(0.04)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game)
+            end)
+        end
+    end
+
+    -- 1. Tangkap event Roblox Idled langsung agar tidak kena kick 20 menit
+    pcall(function()
+        TrackConnection(localPlayer.Idled:Connect(function()
+            TriggerAntiAfkPulse()
+        end))
+    end)
+
+    -- 2. Detak berkala tiap 35-50 detik untuk mencegah deteksi AFK dari script game Sambung Kata
+    task.spawn(function()
+        while not IsDestroyed do
+            local waitTime = 35 + math.random() * 15
+            local elapsed = 0
+            while elapsed < waitTime and not IsDestroyed do
+                task.wait(1)
+                elapsed += 1
+            end
+            if IsDestroyed then break end
+            TriggerAntiAfkPulse()
+        end
+    end)
+end
+
 LoadDictionary()
 StartAutoDetectLoop()
 StartUsedWordTrackers()
+StartAntiAfk()
 
 --[=[
     ============================================================================

@@ -46,6 +46,7 @@ local CONFIG = {
     WINDOW_WIDTH = 310,
     WINDOW_HEIGHT = 415,
     HEADER_HEIGHT = 42,
+    AUTO_DETECT_INTERVAL = 0.35, -- Interval cek otomatis (detik)
 }
 
 local COLORS = {
@@ -76,6 +77,8 @@ local TotalWordsLoaded = 0
 local IsDictionaryLoaded = false
 local IsMinimized = false
 local IsDestroyed = false
+local AutoDetectEnabled = true
+local LastDetectedPrompt = ""
 
 local function TrackConnection(conn)
     table.insert(Connections, conn)
@@ -212,13 +215,13 @@ DotCorner.Parent = StatusDot
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -138, 1, 0)
-TitleLabel.Position = UDim2.new(0, 26, 0, 0)
+TitleLabel.Size = UDim2.new(1, -172, 1, 0)
+TitleLabel.Position = UDim2.new(0, 24, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.Text = "SambungKataKiller"
 TitleLabel.TextColor3 = COLORS.TEXT_PRIMARY
-TitleLabel.TextSize = 13
+TitleLabel.TextSize = 12
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 TitleLabel.Parent = Header
@@ -234,7 +237,7 @@ local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textC
     btn.Font = Enum.Font.GothamBold
     btn.Text = text
     btn.TextColor3 = textColor
-    btn.TextSize = 11
+    btn.TextSize = 10
     btn.Parent = Header
 
     local corner = Instance.new("UICorner")
@@ -244,9 +247,10 @@ local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textC
     return btn
 end
 
-local ResetBtn = CreateHeaderButton("ResetBtn", "RST", 36, -104, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
-local MinimizeBtn = CreateHeaderButton("MinimizeBtn", "-", 26, -64, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
-local CloseBtn = CreateHeaderButton("CloseBtn", "X", 26, -34, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
+local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 40, -142, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
+local ResetBtn = CreateHeaderButton("ResetBtn", "RST", 34, -98, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
+local MinimizeBtn = CreateHeaderButton("MinimizeBtn", "-", 24, -60, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
+local CloseBtn = CreateHeaderButton("CloseBtn", "X", 24, -32, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 
 -- Body Container
 local BodyFrame = Instance.new("Frame")
@@ -785,10 +789,26 @@ TrackConnection(RetryBtn.MouseButton1Click:Connect(function()
     LoadDictionary()
 end))
 
+-- Toggle Auto-Detect Soal (Starts with: / BillboardGui di atas kepala)
+TrackConnection(AutoBtn.MouseButton1Click:Connect(function()
+    AutoDetectEnabled = not AutoDetectEnabled
+    if AutoDetectEnabled then
+        AutoBtn.BackgroundColor3 = COLORS.ACCENT_DARK
+        AutoBtn.TextColor3 = COLORS.ACCENT_TEXT
+        LastDetectedPrompt = ""
+        SetStatus("Auto-Detect: AKTIF", COLORS.ACCENT)
+    else
+        AutoBtn.BackgroundColor3 = COLORS.BG_SURFACE
+        AutoBtn.TextColor3 = COLORS.TEXT_MUTED
+        SetStatus("Auto-Detect: NONAKTIF (manual)", COLORS.TEXT_MUTED)
+    end
+end))
+
 -- Reset Riwayat Kata Terpakai
 TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
     table.clear(UsedWords)
     UsedCount = 0
+    LastDetectedPrompt = ""
     UpdateUsedCounter()
     SetStatus("Riwayat kata terpakai direset!", COLORS.ACCENT)
     UpdateSuggestions(SearchBox.Text)
@@ -838,8 +858,128 @@ TrackConnection(CloseBtn.MouseButton1Click:Connect(function()
     Cleanup()
 end))
 
--- Mulai unduh kamus KBBI
+-- // 9. AUTO-DETECT OTOMATIS (Starts with: & BillboardGui di atas kepala) //
+local function IsInstanceVisible(inst, stopAt)
+    local cur = inst
+    while cur and cur ~= stopAt and cur ~= game do
+        if cur:IsA("ScreenGui") or cur:IsA("BillboardGui") then
+            if not cur.Enabled then
+                return false
+            end
+        elseif cur:IsA("GuiObject") then
+            if not cur.Visible then
+                return false
+            end
+        end
+        cur = cur.Parent
+    end
+    return true
+end
+
+local function ExtractShortPrefix(rawText)
+    if typeof(rawText) ~= "string" then
+        return nil
+    end
+    -- Hapus tag RichText (misal <b>N</b>) dan spasi
+    local stripped = string.gsub(rawText, "<[^>]+>", "")
+    local trimmed = string.match(stripped, "^%s*(.-)%s*$") or ""
+    if #trimmed >= 1 and #trimmed <= 3 and string.match(trimmed, "^%a+$") then
+        return string.lower(trimmed)
+    end
+    return nil
+end
+
+local function DetectPromptFromPlayerGui(playerGui)
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and IsInstanceVisible(obj, playerGui) then
+            local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+            local lowerText = string.lower(raw)
+
+            if string.find(lowerText, "starts with", 1, true)
+                or string.find(lowerText, "awalan", 1, true)
+                or string.find(lowerText, "dimulai", 1, true) then
+                -- Kasus 1: Teks awalan menyatu dalam 1 TextLabel (misal "Starts with: KA")
+                local inline = string.match(lowerText, "starts%s+with%s*:?%s*(%a+)")
+                    or string.match(lowerText, "awalan%s*:?%s*(%a+)")
+                    or string.match(lowerText, "dimulai%s*:?%s*(%a+)")
+                if inline and #inline >= 1 and #inline <= 3 then
+                    return inline
+                end
+
+                -- Kasus 2: Huruf berada di TextLabel terpisah (badge di samping "Starts with:")
+                local containers = { obj.Parent, obj.Parent and obj.Parent.Parent }
+                for _, container in ipairs(containers) do
+                    if container and container ~= playerGui then
+                        for _, sibling in ipairs(container:GetDescendants()) do
+                            if sibling ~= obj and sibling:IsA("TextLabel") and IsInstanceVisible(sibling, playerGui) then
+                                local found = ExtractShortPrefix(sibling.Text)
+                                if found then
+                                    return found
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function DetectPromptFromHeadBillboard(character)
+    if not character then
+        return nil
+    end
+    local head = character:FindFirstChild("Head")
+    local searchRoots = {}
+    if head then
+        table.insert(searchRoots, head)
+    end
+    table.insert(searchRoots, character)
+
+    for _, root in ipairs(searchRoots) do
+        for _, obj in ipairs(root:GetDescendants()) do
+            if obj:IsA("BillboardGui") and obj.Enabled then
+                for _, child in ipairs(obj:GetDescendants()) do
+                    if child:IsA("TextLabel") and child.Visible then
+                        local found = ExtractShortPrefix(child.Text)
+                        if found then
+                            return found
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function StartAutoDetectLoop()
+    task.spawn(function()
+        local localPlayer = Players.LocalPlayer
+        local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+        while not IsDestroyed do
+            if AutoDetectEnabled and IsDictionaryLoaded then
+                local ok, detected = pcall(function()
+                    return DetectPromptFromPlayerGui(playerGui)
+                        or DetectPromptFromHeadBillboard(localPlayer.Character)
+                end)
+
+                if ok and detected and detected ~= LastDetectedPrompt then
+                    LastDetectedPrompt = detected
+                    SearchBox.Text = detected
+                    SetStatus("Auto-Detect: " .. string.upper(detected), COLORS.ACCENT)
+                end
+            end
+            task.wait(CONFIG.AUTO_DETECT_INTERVAL)
+        end
+    end)
+end
+
+-- Mulai unduh kamus KBBI & jalankan Auto-Detect
 LoadDictionary()
+StartAutoDetectLoop()
 
 --[=[
     ============================================================================

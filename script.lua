@@ -131,21 +131,39 @@ local PRIORITY_1_SUFFIXES = {
     { suffix = "f",  score = 100 },
 }
 
--- Bonus kluster konsonan mematikan (di bawah Prioritas 1, di atas Prioritas 2)
+-- Bonus kluster konsonan & huruf akhir sulit (di bawah Prioritas 1, di atas Prioritas 2)
 local BONUS_KILLER_SUFFIXES = {
     "sk", "sp", "st", "kt", "nt", "pt", "lt", "lf", "lk", "lp",
     "rk", "rm", "rs", "rf", "rg", "rb", "rd", "rp",
+    "nd", "nk", "mp", "mb", "sy", "ny", "w", "y", "j", "c",
 }
 
 local PRIORITY_2_SUFFIXES = {
-    { suffix = "ang", score = 60 },
-    { suffix = "ing", score = 59 },
-    { suffix = "ung", score = 58 },
-    { suffix = "eo",  score = 56 },
-    { suffix = "io",  score = 55 },
-    { suffix = "ua",  score = 54 },
-    { suffix = "ia",  score = 53 },
-    { suffix = "ng",  score = 50 },
+    { suffix = "ang", score = 62 },
+    { suffix = "ing", score = 61 },
+    { suffix = "ung", score = 60 },
+    { suffix = "eng", score = 59 },
+    { suffix = "ong", score = 58 },
+    { suffix = "eo",  score = 57 },
+    { suffix = "io",  score = 56 },
+    { suffix = "ua",  score = 55 },
+    { suffix = "ia",  score = 54 },
+    { suffix = "eu",  score = 53 },
+    { suffix = "oe",  score = 53 },
+    { suffix = "ue",  score = 53 },
+    { suffix = "oi",  score = 52 },
+    { suffix = "ui",  score = 52 },
+    { suffix = "ea",  score = 51 },
+    { suffix = "oa",  score = 51 },
+    { suffix = "ie",  score = 51 },
+    { suffix = "ai",  score = 50 },
+    { suffix = "au",  score = 50 },
+    { suffix = "ng",  score = 48 },
+}
+
+-- Prioritas 3: Akhiran konsonan keras & tajam (-ik, -uk, -ok, -ek, -is)
+local PRIORITY_3_SUFFIXES = {
+    "ik", "uk", "ok", "ek", "is",
 }
 
 local function EndsWith(str, suffix)
@@ -171,6 +189,11 @@ local function GetKillerScore(word)
     for _, rule in ipairs(PRIORITY_2_SUFFIXES) do
         if EndsWith(word, rule.suffix) then
             return rule.score, 2, rule.suffix
+        end
+    end
+    for _, suffix in ipairs(PRIORITY_3_SUFFIXES) do
+        if EndsWith(word, suffix) then
+            return 30, 2, suffix
         end
     end
     return 0, 0, nil

@@ -110,6 +110,8 @@ local TypingSessionId = 0
 local LastDetectedPrompt = ""
 local LastAutoTypedPrompt = ""
 local LastAutoTypeFinishTime = 0
+local LastTypedLength = 0
+local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
 local CurrentTopResults = {}
 
@@ -610,8 +612,11 @@ local function SetStatus(text, color)
     if IsDestroyed then return end
     StatusLabel.Text = text
     StatusLabel.TextColor3 = color or COLORS.TEXT_MUTED
-    -- Tampilkan status ringkas di TitleLabel jika sedang mengetik / mode compact
-    if string.sub(text, 1, 8) == "Mengetik" or string.sub(text, 1, 8) == "Terkirim" or string.sub(text, 1, 9) == "Auto-Coba" then
+    -- Tampilkan status ringkas di TitleLabel jika sedang mengetik / menghapus / mode compact
+    if string.sub(text, 1, 8) == "Mengetik"
+        or string.sub(text, 1, 9) == "Menghapus"
+        or string.sub(text, 1, 8) == "Terkirim"
+        or string.sub(text, 1, 9) == "Auto-Coba" then
         TitleLabel.Text = text
         TitleLabel.TextColor3 = color or COLORS.ACCENT_TEXT
     else
@@ -758,7 +763,9 @@ for _, slot in ipairs(QuickSlots) do
 
         if AutoTypeMode > 0 and AutoTypeWord then
             local activePrefix = string.lower(string.gsub(SearchBox.Text or "", "[^%a]", ""))
-            AutoTypeWord(word, activePrefix, false)
+            local needsErase = (LastAutoTypedPrompt == activePrefix and LastTypedLength > 0)
+            LastAutoTypedPrompt = activePrefix
+            AutoTypeWord(word, activePrefix, false, needsErase)
         end
     end))
 end
@@ -897,7 +904,9 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix)
 
         if AutoTypeMode > 0 and AutoTypeWord then
             local activePrefix = string.lower(string.gsub(SearchBox.Text or "", "[^%a]", ""))
-            AutoTypeWord(word, activePrefix, false)
+            local needsErase = (LastAutoTypedPrompt == activePrefix and LastTypedLength > 0)
+            LastAutoTypedPrompt = activePrefix
+            AutoTypeWord(word, activePrefix, false, needsErase)
         end
     end)
 end
@@ -1149,6 +1158,8 @@ TrackConnection(ClearSearchBtn.MouseButton1Click:Connect(function()
     SearchBox.Text = ""
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
+    LastTypedLength = 0
+    TargetBoxHasPrefix = nil
     AutoRetryCount = 0
     SearchBox:CaptureFocus()
 end))
@@ -1184,6 +1195,8 @@ TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
         TypingSessionId += 1
         IsAutoTyping = false
         LastAutoTypedPrompt = ""
+        LastTypedLength = 0
+        TargetBoxHasPrefix = nil
         AutoRetryCount = 0
         TypeBtn.Text = "OFF"
         TypeBtn.BackgroundColor3 = COLORS.BG_SURFACE
@@ -1191,6 +1204,8 @@ TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
         SetStatus("Auto-Type: NONAKTIF", COLORS.TEXT_MUTED)
     elseif AutoTypeMode == 1 then
         LastAutoTypedPrompt = ""
+        LastTypedLength = 0
+        TargetBoxHasPrefix = nil
         AutoRetryCount = 0
         TypeBtn.Text = "NRM"
         TypeBtn.BackgroundColor3 = COLORS.ACCENT_DARK
@@ -1198,6 +1213,8 @@ TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
         SetStatus("Auto-Type: NORMAL SANTAI", COLORS.ACCENT)
     else
         LastAutoTypedPrompt = ""
+        LastTypedLength = 0
+        TargetBoxHasPrefix = nil
         AutoRetryCount = 0
         TypeBtn.Text = "FST"
         TypeBtn.BackgroundColor3 = COLORS.CUSTOM_BG
@@ -1212,6 +1229,8 @@ TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
     UsedCount = 0
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
+    LastTypedLength = 0
+    TargetBoxHasPrefix = nil
     AutoRetryCount = 0
     UpdateUsedCounter()
     SetStatus("Riwayat kata terpakai direset!", COLORS.ACCENT)
@@ -1457,7 +1476,7 @@ local function FindOnScreenKeyboard(playerGui)
     if not playerGui then return nil end
     local letterButtons = {}
     local letterCount = 0
-    local submitBtn = nil
+    local sampleLetterBtn = nil
 
     for _, obj in ipairs(playerGui:GetDescendants()) do
         if obj:IsA("TextButton") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
@@ -1466,17 +1485,102 @@ local function FindOnScreenKeyboard(playerGui)
                 if not letterButtons[txt] then
                     letterButtons[txt] = obj
                     letterCount += 1
+                    if not sampleLetterBtn then
+                        sampleLetterBtn = obj
+                    end
                 end
-            elseif txt == "enter" or txt == "submit" or txt == "kirim" or txt == "send" or txt == "ok" or txt == "✓" then
-                submitBtn = obj
             end
         end
     end
 
-    if letterCount >= 18 then
-        return { letters = letterButtons, submit = submitBtn }
+    if letterCount < 18 then
+        return nil
     end
-    return nil
+
+    -- Cari container keyboard agar tombol Backspace & Submit yang ditemukan benar-benar bagian dari keyboard
+    local kbContainer = sampleLetterBtn and sampleLetterBtn.Parent or playerGui
+    for _ = 1, 3 do
+        if not kbContainer or kbContainer == playerGui then break end
+        if kbContainer:IsA("ScreenGui") then break end
+        if kbContainer.Parent and kbContainer.Parent ~= playerGui then
+            kbContainer = kbContainer.Parent
+        else
+            break
+        end
+    end
+
+    local submitBtn = nil
+    local submitScore = -1
+    local backspaceBtn = nil
+    local backspaceScore = -1
+
+    local function ScanSpecialButtons(root)
+        for _, obj in ipairs(root:GetDescendants()) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and IsInstanceVisible(obj, playerGui) then
+                local txt = obj:IsA("TextButton")
+                    and string.lower(string.match(obj.Text or "", "^%s*(.-)%s*$") or "")
+                    or ""
+                local nameLower = string.lower(obj.Name or "")
+
+                -- Lewati tombol huruf A-Z tunggal
+                if not (#txt == 1 and string.match(txt, "^%a$")) then
+                    -- Deteksi tombol Backspace / Hapus
+                    local bsScore = -1
+                    if txt == "⌫" or txt == "←" or txt == "<-" or txt == "<" or txt == "«"
+                        or txt == "del" or txt == "delete" or txt == "back" or txt == "backspace"
+                        or txt == "hapus" or txt == "clear" or txt == "clr" or txt == "bs" or txt == "bksp" then
+                        bsScore = 100
+                    elseif string.find(nameLower, "backspace", 1, true)
+                        or string.find(nameLower, "bksp", 1, true)
+                        or string.find(nameLower, "delete", 1, true)
+                        or string.find(nameLower, "erase", 1, true)
+                        or string.find(nameLower, "hapus", 1, true)
+                        or string.find(nameLower, "clear", 1, true) then
+                        bsScore = 80
+                    elseif string.find(nameLower, "del", 1, true)
+                        or string.find(nameLower, "back", 1, true) then
+                        bsScore = 60
+                    end
+
+                    if bsScore > backspaceScore then
+                        backspaceScore = bsScore
+                        backspaceBtn = obj
+                    end
+
+                    -- Deteksi tombol Submit / Enter / Kirim
+                    local subScore = -1
+                    if txt == "enter" or txt == "submit" or txt == "kirim" or txt == "send"
+                        or txt == "ok" or txt == "✓" or txt == "✔" or txt == "↵" or txt == "⏎" then
+                        subScore = 100
+                    elseif string.find(nameLower, "submit", 1, true)
+                        or string.find(nameLower, "enter", 1, true)
+                        or string.find(nameLower, "kirim", 1, true)
+                        or string.find(nameLower, "send", 1, true)
+                        or string.find(nameLower, "confirm", 1, true) then
+                        subScore = 80
+                    end
+
+                    if subScore > submitScore then
+                        submitScore = subScore
+                        submitBtn = obj
+                    end
+                end
+            end
+        end
+    end
+
+    ScanSpecialButtons(kbContainer)
+    if (not backspaceBtn or not submitBtn) and kbContainer ~= playerGui then
+        ScanSpecialButtons(playerGui)
+    end
+
+    return {
+        letters = letterButtons,
+        submit = submitBtn,
+        backspace = backspaceBtn,
+    }
 end
 
 local function ClickGuiButton(btn)
@@ -1496,6 +1600,30 @@ local function SendSingleKey(keyCode)
     end)
 end
 
+local function GetCurrentBillboardExtraLength(character, cleanPrefix)
+    if not character or #cleanPrefix == 0 then
+        return 0
+    end
+    local head = character:FindFirstChild("Head")
+    local root = head or character
+    for _, obj in ipairs(root:GetDescendants()) do
+        if obj:IsA("BillboardGui") and obj.Enabled then
+            for _, child in ipairs(obj:GetDescendants()) do
+                if child:IsA("TextLabel") and child.Visible then
+                    local stripped = string.gsub(child.Text or "", "<[^>]+>", "")
+                    local trimmed = string.lower(string.match(stripped, "^%s*(.-)%s*$") or "")
+                    if #trimmed > #cleanPrefix
+                        and string.match(trimmed, "^%a+$")
+                        and string.sub(trimmed, 1, #cleanPrefix) == cleanPrefix then
+                        return #trimmed - #cleanPrefix
+                    end
+                end
+            end
+        end
+    end
+    return 0
+end
+
 local function HasActiveGameInput(playerGui)
     if FindGameTextBox() ~= nil then
         return true
@@ -1506,7 +1634,7 @@ local function HasActiveGameInput(playerGui)
     return false
 end
 
-AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
+AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
     if IsDestroyed or AutoTypeMode == 0 or typeof(word) ~= "string" or #word == 0 then
         return
     end
@@ -1514,6 +1642,15 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
     local cleanPrefix = string.lower(string.gsub(expectedPrefix or "", "[^%a]", ""))
     if #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) ~= cleanPrefix then
         SetStatus("Dibatalkan: kata tidak cocok awalan " .. string.upper(cleanPrefix), COLORS.USED_TEXT)
+        return
+    end
+
+    -- Potong huruf awalan (1-4 huruf) karena game Sambung Kata sudah menyediakan awalan tersebut
+    local continuation = word
+    if #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) == cleanPrefix then
+        continuation = string.sub(word, #cleanPrefix + 1)
+    end
+    if #continuation == 0 then
         return
     end
 
@@ -1561,15 +1698,13 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
 
             IsAutoTyping = true
 
-            -- Tandai kata terpakai sekarang (jika game menolak nanti, auto-retry akan ambil kata berikutnya)
+            -- Tandai kata terpakai sekarang (jika game menolak nanti, auto-retry akan hapus lalu coba kata berikutnya)
             MarkWordAsUsed(word)
             for _, slot in ipairs(QuickSlots) do
                 if slot.Entry and slot.Entry.word == word then
                     StyleQuickSlot(slot, slot.Entry, true, false, "")
                 end
             end
-
-            SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
 
             if targetBox then
                 pcall(function()
@@ -1583,33 +1718,82 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
 
                 local existingRaw = targetBox.Text or ""
                 local existingClean = string.lower(string.gsub(existingRaw, "%s+", ""))
-                local textToType = word
-                local typedBuffer = ""
 
-                if #existingClean > 0 and string.sub(word, 1, #existingClean) == existingClean then
-                    typedBuffer = existingRaw
-                    textToType = string.sub(word, #existingClean + 1)
-                else
-                    local phLower = string.lower(targetBox.PlaceholderText or "")
-                    local isContinuationHint = string.find(phLower, "lanjut", 1, true)
-                        or string.find(phLower, "sisa", 1, true)
-                        or string.find(phLower, "continue", 1, true)
-                        or string.find(phLower, "rest", 1, true)
-
-                    if isContinuationHint and #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) == cleanPrefix then
-                        targetBox.Text = ""
-                        typedBuffer = ""
-                        textToType = string.sub(word, #cleanPrefix + 1)
-                    else
-                        targetBox.Text = ""
-                        typedBuffer = ""
-                        textToType = word
+                -- Deteksi di percobaan pertama apakah TextBox memang menyimpan huruf awalan di dalamnya
+                if not isRetry and TargetBoxHasPrefix == nil then
+                    if #cleanPrefix > 0 and existingClean == cleanPrefix then
+                        TargetBoxHasPrefix = true
+                    elseif #existingClean == 0 then
+                        TargetBoxHasPrefix = false
                     end
                 end
 
-                local checkedAutoPrepend = (#existingClean > 0)
-                local idx = 1
-                while idx <= #textToType do
+                -- Hapus kata salah / sisa ketikan sebelumnya sebelum mengetik kata baru!
+                local needsErase = isRetry or (#existingClean > 0 and existingClean ~= cleanPrefix)
+                if needsErase then
+                    SetStatus("Menghapus kata salah...", COLORS.CUSTOM_TEXT)
+
+                    local keepPrefixInBox = (TargetBoxHasPrefix == true)
+                        and (#cleanPrefix > 0)
+                        and (string.sub(existingClean, 1, #cleanPrefix) == cleanPrefix)
+                    local targetBaseLen = keepPrefixInBox and #cleanPrefix or 0
+
+                    if #existingRaw > targetBaseLen then
+                        for _ = 1, 40 do
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+                                return
+                            end
+                            local cur = targetBox.Text or ""
+                            if #cur <= targetBaseLen then
+                                break
+                            end
+                            local shortened = string.sub(cur, 1, #cur - 1)
+                            targetBox.Text = shortened
+                            task.wait(0.03)
+                            -- Jika game mengunci huruf awalan di dalam TextBox, berhenti menghapus
+                            if (targetBox.Text or "") == cur then
+                                break
+                            end
+                        end
+                    elseif isRetry and LastTypedLength > 0 then
+                        -- Jika TextBox terlihat kosong tapi huruf masih ada di buffer game, kirim Backspace
+                        local extraLen = GetCurrentBillboardExtraLength(localPlayer.Character, cleanPrefix)
+                        local eraseCount = math.max(LastTypedLength, extraLen) + 2
+                        for _ = 1, eraseCount do
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                                return
+                            end
+                            SendSingleKey(Enum.KeyCode.Backspace)
+                            task.wait(0.04)
+                        end
+                    end
+
+                    LastTypedLength = 0
+                    task.wait(0.08)
+                    if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+                        return
+                    end
+                end
+
+                -- Re-cek isi TextBox setelah dibersihkan: SELALU ketik lanjutannya saja (tanpa mengulang awalan!)
+                local currentRaw = targetBox.Text or ""
+                local currentClean = string.lower(string.gsub(currentRaw, "%s+", ""))
+                local typedBuffer = ""
+                if #cleanPrefix > 0 and currentClean == cleanPrefix then
+                    typedBuffer = currentRaw
+                    TargetBoxHasPrefix = true
+                else
+                    typedBuffer = ""
+                    if #currentRaw > 0 then
+                        targetBox.Text = ""
+                    end
+                end
+
+                local textToType = continuation
+                local typedCount = 0
+                SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
+
+                for idx = 1, #textToType do
                     if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
                         return
                     end
@@ -1620,22 +1804,19 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
                     local ch = string.sub(textToType, idx, idx)
                     typedBuffer = typedBuffer .. ch
                     targetBox.Text = typedBuffer
+                    typedCount += 1
+                    LastTypedLength = typedCount
 
-                    -- Deteksi dini jika game menggandakan huruf awalan secara otomatis
-                    if not checkedAutoPrepend and idx == 1 and #cleanPrefix > 0 then
-                        checkedAutoPrepend = true
+                    -- Jika game otomatis menyisipkan awalan di depan ketikan pertama, sinkronkan buffer
+                    if idx == 1 and #cleanPrefix > 0 and TargetBoxHasPrefix ~= true then
                         task.wait(0.03)
-                        local actualAfterFirst = string.lower(targetBox.Text or "")
-                        if actualAfterFirst == (cleanPrefix .. ch) then
-                            typedBuffer = ""
-                            targetBox.Text = ""
-                            textToType = string.sub(word, #cleanPrefix + 1)
-                            idx = 1
-                            continue
+                        local actualAfterFirst = targetBox.Text or ""
+                        if string.lower(actualAfterFirst) == (cleanPrefix .. string.lower(typedBuffer)) then
+                            typedBuffer = actualAfterFirst
+                            TargetBoxHasPrefix = true
                         end
                     end
 
-                    idx += 1
                     local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
                     task.wait(delayTime)
                 end
@@ -1663,7 +1844,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
                 -- Jika game memakai tombol Kirim/Submit di samping TextBox dan teks belum terkirim, klik tombolnya
                 task.wait(0.18)
                 if targetBox and targetBox.Parent and IsInstanceVisible(targetBox, playerGui)
-                    and #(targetBox.Text or "") >= #word then
+                    and #(targetBox.Text or "") >= #textToType then
                     local submitBtn = FindNearbySubmitButton(targetBox, playerGui)
                     if submitBtn then
                         ClickGuiButton(submitBtn)
@@ -1672,12 +1853,38 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
 
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
             elseif onScreenKb then
-                -- Mode Keyboard Layar A-Z (tap tombol satu per satu dengan kecepatan natural)
-                local lettersToTap = word
-                if #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) == cleanPrefix then
-                    -- Cek apakah tampilan soal sudah menyertakan awalan di kepala
-                    lettersToTap = word
+                -- Jika retry (kata sebelumnya salah/ditolak), HAPUS dulu kata yang salah sebelum mengetik kata baru!
+                if isRetry then
+                    local extraLen = GetCurrentBillboardExtraLength(localPlayer.Character, cleanPrefix)
+                    local eraseCount = math.max(LastTypedLength, extraLen)
+                    if eraseCount <= 0 then
+                        eraseCount = 8
+                    end
+                    eraseCount += 2
+
+                    SetStatus("Menghapus kata salah...", COLORS.CUSTOM_TEXT)
+                    for _ = 1, eraseCount do
+                        if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                            return
+                        end
+                        if onScreenKb.backspace then
+                            ClickGuiButton(onScreenKb.backspace)
+                        else
+                            SendSingleKey(Enum.KeyCode.Backspace)
+                        end
+                        task.wait(0.045 + math.random() * 0.02)
+                    end
+                    LastTypedLength = 0
+                    task.wait(0.1)
+                    if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                        return
+                    end
                 end
+
+                -- Mode Keyboard Layar A-Z: hanya tekan huruf LANJUTAN (tanpa mengulang awalan 1-4 huruf!)
+                local lettersToTap = continuation
+                local typedCount = 0
+                SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
 
                 for i = 1, #lettersToTap do
                     if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
@@ -1687,6 +1894,8 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay)
                     local keyBtn = onScreenKb.letters[ch]
                     if keyBtn then
                         ClickGuiButton(keyBtn)
+                        typedCount += 1
+                        LastTypedLength = typedCount
                     end
                     local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
                     task.wait(delayTime)
@@ -1725,15 +1934,24 @@ local function StartAutoDetectLoop()
 
         while not IsDestroyed do
             if AutoDetectEnabled and IsDictionaryLoaded then
+                -- Saat sedang mengetik, abaikan HeadBillboard agar ketikan kita sendiri tidak dianggap awalan baru
                 local ok, detected = pcall(function()
-                    return DetectPromptFromPlayerGui(playerGui)
-                        or DetectPromptFromHeadBillboard(localPlayer.Character)
+                    local fromGui = DetectPromptFromPlayerGui(playerGui)
+                    if fromGui then
+                        return fromGui
+                    end
+                    if not IsAutoTyping then
+                        return DetectPromptFromHeadBillboard(localPlayer.Character)
+                    end
+                    return nil
                 end)
 
                 if ok and detected then
                     if detected ~= LastDetectedPrompt then
                         LastDetectedPrompt = detected
                         LastAutoTypedPrompt = ""
+                        LastTypedLength = 0
+                        TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
                         TypingSessionId += 1
                         IsAutoTyping = false
@@ -1749,11 +1967,13 @@ local function StartAutoDetectLoop()
                     -- Hands-free Auto-Type:
                     -- 1. Jika bukan giliran kita (input tidak tampil), reset kunci giliran agar giliran berikutnya siap!
                     -- 2. Jika giliran kita aktif & belum ketik -> ketik rekomendasi #1.
-                    -- 3. AUTO-RECOVERY: Jika setelah 1.1 detik kata yang baru dikirim ternyata ditolak game
-                    --    (input masih terbuka & awalan masih sama), otomatis refresh & coba kata berikutnya!
+                    -- 3. AUTO-RECOVERY: Jika setelah 1.15 detik kata yang baru dikirim ternyata ditolak game
+                    --    (input masih terbuka & awalan masih sama), hapus dulu kata yang salah lalu coba kata berikutnya!
                     local inputActive = HasActiveGameInput(playerGui)
                     if not inputActive then
                         LastAutoTypedPrompt = ""
+                        LastTypedLength = 0
+                        TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
                     elseif AutoTypeMode > 0 and not IsAutoTyping then
                         local shouldFirstType = (LastAutoTypedPrompt ~= detected)
@@ -1773,7 +1993,7 @@ local function StartAutoDetectLoop()
                             local topWord = topSlot and topSlot.Entry and topSlot.Entry.word
                             if topWord and not UsedWords[topWord] and string.sub(topWord, 1, #detected) == detected then
                                 LastAutoTypedPrompt = detected
-                                AutoTypeWord(topWord, detected, shouldFirstType)
+                                AutoTypeWord(topWord, detected, shouldFirstType, shouldAutoRetry)
                             end
                         end
                     end

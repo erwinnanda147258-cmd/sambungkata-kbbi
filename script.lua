@@ -117,15 +117,24 @@ end
 
 -- // 3. SISTEM SKORING AKHIRAN MEMATIKAN (GetKillerScore) //
 local PRIORITY_1_SUFFIXES = {
-    { suffix = "ks", score = 110 },
-    { suffix = "ps", score = 109 },
-    { suffix = "kh", score = 108 },
-    { suffix = "lm", score = 107 },
-    { suffix = "ns", score = 106 },
-    { suffix = "rn", score = 105 },
-    { suffix = "rt", score = 104 },
-    { suffix = "z",  score = 103 },
+    { suffix = "ks", score = 115 },
+    { suffix = "ps", score = 114 },
+    { suffix = "kh", score = 113 },
+    { suffix = "lm", score = 112 },
+    { suffix = "ns", score = 111 },
+    { suffix = "rn", score = 110 },
+    { suffix = "rt", score = 109 },
+    { suffix = "x",  score = 108 },
+    { suffix = "q",  score = 107 },
+    { suffix = "z",  score = 106 },
+    { suffix = "v",  score = 104 },
     { suffix = "f",  score = 100 },
+}
+
+-- Bonus kluster konsonan mematikan (di bawah Prioritas 1, di atas Prioritas 2)
+local BONUS_KILLER_SUFFIXES = {
+    "sk", "sp", "st", "kt", "nt", "pt", "lt", "lf", "lk", "lp",
+    "rk", "rm", "rs", "rf", "rg", "rb", "rd", "rp",
 }
 
 local PRIORITY_2_SUFFIXES = {
@@ -152,6 +161,11 @@ local function GetKillerScore(word)
     for _, rule in ipairs(PRIORITY_1_SUFFIXES) do
         if EndsWith(word, rule.suffix) then
             return rule.score, 1, rule.suffix
+        end
+    end
+    for _, suffix in ipairs(BONUS_KILLER_SUFFIXES) do
+        if EndsWith(word, suffix) then
+            return 75, 1, suffix
         end
     end
     for _, rule in ipairs(PRIORITY_2_SUFFIXES) do
@@ -1356,15 +1370,79 @@ local function MarkExternalWordUsed(word, sourceName)
     end
 end
 
+local function ResolveManualTypedWord(rawText)
+    if typeof(rawText) ~= "string" then
+        return nil
+    end
+    local stripped = string.gsub(rawText, "<[^>]+>", "")
+    local trimmed = string.lower(string.match(stripped, "^%s*(.-)%s*$") or "")
+    if #trimmed == 0 or not string.match(trimmed, "^%a+$") then
+        return nil
+    end
+
+    -- Cek 1: Jika user mengetik kata lengkap (misal "lateks")
+    if #trimmed >= 3 and WordSet[trimmed] then
+        return trimmed
+    end
+
+    -- Cek 2: Jika game hanya meminta ketik kelanjutannya (misal awalan "la", user ketik "faz" -> "lafaz")
+    if LastDetectedPrompt and #LastDetectedPrompt > 0 then
+        if string.sub(trimmed, 1, #LastDetectedPrompt) ~= LastDetectedPrompt then
+            local combined = LastDetectedPrompt .. trimmed
+            if #combined >= 3 and WordSet[combined] then
+                return combined
+            end
+        end
+    end
+
+    return nil
+end
+
 local function StartUsedWordTrackers()
-    -- 1. Tangkap kata yang diketik manual oleh diri sendiri di TextBox game (saat Enter / selesai ketik)
+    -- 1. Tangkap kata yang diketik MANUAL oleh kamu di TextBox game
+    --    (melacak live setiap ketikan agar tetap tertangkap walau game langsung mengosongkan TextBox saat Enter!)
+    local activeBoxConn = nil
+    local lastTypedBuffer = ""
+
+    local function CommitManualBuffer(textBox)
+        local candidate = ResolveManualTypedWord(textBox and textBox.Text or "")
+            or ResolveManualTypedWord(lastTypedBuffer)
+        if candidate then
+            MarkExternalWordUsed(candidate, "Kamu")
+        end
+        lastTypedBuffer = ""
+    end
+
+    TrackConnection(UserInputService.TextBoxFocused:Connect(function(textBox)
+        if IsDestroyed or not textBox or textBox == SearchBox or textBox:IsDescendantOf(ScreenGui) then
+            return
+        end
+
+        if activeBoxConn and activeBoxConn.Connected then
+            activeBoxConn:Disconnect()
+        end
+        lastTypedBuffer = textBox.Text or ""
+
+        activeBoxConn = TrackConnection(textBox:GetPropertyChangedSignal("Text"):Connect(function()
+            if IsDestroyed then return end
+            local current = textBox.Text or ""
+            if #current > 0 then
+                lastTypedBuffer = current
+            elseif #lastTypedBuffer > 0 then
+                -- TextBox tiba-tiba kosong saat Enter ditekan -> simpan kata terakhir yang diketik!
+                CommitManualBuffer(nil)
+            end
+        end))
+    end))
+
     TrackConnection(UserInputService.TextBoxFocusReleased:Connect(function(textBox)
         if IsDestroyed or not textBox or textBox == SearchBox or textBox:IsDescendantOf(ScreenGui) then
             return
         end
-        local word = ExtractSingleValidWord(textBox.Text)
-        if word then
-            MarkExternalWordUsed(word, "Kamu")
+        CommitManualBuffer(textBox)
+        if activeBoxConn and activeBoxConn.Connected then
+            activeBoxConn:Disconnect()
+            activeBoxConn = nil
         end
     end))
 

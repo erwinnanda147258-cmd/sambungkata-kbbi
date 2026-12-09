@@ -89,6 +89,7 @@ local CONFIG = {
     DEAD_END_SCAN_LIMIT = 140,     -- Jumlah kandidat yang dipindai Dead-End Radar tiap pencarian
     AUTO_SEAT_SCAN_INTERVAL = 2.2, -- Cek kursi kosong tiap 2.2 detik saat Auto-Seat aktif
     AUTO_SEAT_ALONE_SWITCH = 45,   -- Pindah meja jika duduk sendirian > 45 detik dan ada meja lain berpenghuni
+    BLACKLIST_FILE = "SambungKataKiller_Blacklist.txt", -- File permanen untuk kata yang ditolak server game
     -- Kecepatan Auto-Type (detik per huruf, ada variasi ritme natural & mikro-typo manusiawi)
     TYPE_SPEEDS = {
         [1] = { name = "NRM", label = "Normal Santai", minDelay = 0.14, maxDelay = 0.24, typoChance = 0.16, hesitateChance = 0.08 },
@@ -143,19 +144,22 @@ local Prefix1Remaining = {}
 local Prefix2Remaining = {}
 local UsedWords = {}
 local UsedCount = 0
+local RejectedWords = {}
+local RejectedCount = 0
 local TotalWordsLoaded = 0
 local IsDictionaryLoaded = false
 local IsExpanded = false
 local IsDestroyed = false
 local IsProgrammaticSearch = false
 local IsAutoTyping = false
-local DictMode = "SNT" -- "SNT" = Mode Santai (Harian & Lucu, fallback Brutal), "BRT" = Mode Brutal (Akhiran Sulit)
+local DictMode = "SNT" -- "SNT" = Mode Santai (Harian & Lucu, fallback Brutal), "BRT" = Mode Brutal (Akhiran Sulit, fallback Santai)
 local AutoDetectEnabled = true
 local AutoSeatEnabled = false -- Toggle otomatis mencari & duduk di kursi pertandingan
 local AutoTypeMode = 0 -- 0 = OFF, 1 = Normal Santai (NRM), 2 = Sedikit Lebih Cepat (FST)
 local TypingSessionId = 0
 local LastDetectedPrompt = ""
 local LastAutoTypedPrompt = ""
+local LastAutoTypedWord = ""
 local LastAutoTypeFinishTime = 0
 local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
@@ -184,6 +188,58 @@ local function SafeFireSignal(signal, ...)
         return true
     end
     return false
+end
+
+-- // 2B. AUTO-BLACKLIST KATA DITOLAK (SIMPAN PERMANEN DI FILE LOKAL EXECUTOR) //
+local function LoadBlacklist()
+    table.clear(RejectedWords)
+    RejectedCount = 0
+    if typeof(isfile) == "function" and typeof(readfile) == "function" then
+        local okExists, exists = pcall(isfile, CONFIG.BLACKLIST_FILE)
+        if okExists and exists then
+            local okRead, content = pcall(readfile, CONFIG.BLACKLIST_FILE)
+            if okRead and typeof(content) == "string" then
+                for line in string.gmatch(content, "[^\r\n]+") do
+                    local w = string.lower(string.gsub(line, "%s+", ""))
+                    if #w >= 3 and not RejectedWords[w] then
+                        RejectedWords[w] = true
+                        RejectedCount += 1
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function SaveBlacklistToDisk()
+    if typeof(writefile) ~= "function" then return end
+    local lines = {}
+    for w in pairs(RejectedWords) do
+        table.insert(lines, w)
+    end
+    table.sort(lines)
+    pcall(writefile, CONFIG.BLACKLIST_FILE, table.concat(lines, "\n"))
+end
+
+local function AddWordToBlacklist(word)
+    if typeof(word) ~= "string" then return false end
+    local w = string.lower(string.gsub(word, "%s+", ""))
+    if #w < 3 or RejectedWords[w] then
+        return false
+    end
+    RejectedWords[w] = true
+    RejectedCount += 1
+    if typeof(appendfile) == "function" and typeof(isfile) == "function" then
+        local okExists, exists = pcall(isfile, CONFIG.BLACKLIST_FILE)
+        if okExists and exists then
+            pcall(appendfile, CONFIG.BLACKLIST_FILE, "\n" .. w)
+        else
+            SaveBlacklistToDisk()
+        end
+    else
+        SaveBlacklistToDisk()
+    end
+    return true
 end
 
 -- // 3. SISTEM SKORING DUAL MODE: SANTAI (HARIAN & LUCU) vs BRUTAL (MEMATIKAN) //
@@ -1078,6 +1134,12 @@ local function RestorePrefixCounts()
     for k, v in pairs(Prefix2Total) do
         Prefix2Remaining[k] = v
     end
+    -- Kata yang sudah masuk Auto-Blacklist permanen tetap dikurangi dari sisa balasan
+    for w in pairs(RejectedWords) do
+        if WordSet[w] then
+            DecrementPrefixCounts(w)
+        end
+    end
 end
 
 -- Hitung sisa kata balasan yang belum terpakai untuk akhiran 2 huruf dari suatu kata
@@ -1164,6 +1226,18 @@ local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, 
             slot.Badge.BackgroundColor3 = COLORS.TIER2_BG
             slot.Badge.TextColor3 = COLORS.TIER2_TEXT
             slot.Badge.Text = "-" .. string.upper(entry.suffix)
+        elseif entry.casualTag == "FUN" then
+            slot.Stroke.Color = COLORS.FUNNY_STROKE
+            slot.Stroke.Transparency = 0.3
+            slot.Badge.BackgroundColor3 = COLORS.FUNNY_BG
+            slot.Badge.TextColor3 = COLORS.FUNNY_TEXT
+            slot.Badge.Text = "FUN"
+        elseif entry.casualTag == "HRN" then
+            slot.Stroke.Color = COLORS.CASUAL_STROKE
+            slot.Stroke.Transparency = 0.35
+            slot.Badge.BackgroundColor3 = COLORS.CASUAL_BG
+            slot.Badge.TextColor3 = COLORS.CASUAL_TEXT
+            slot.Badge.Text = "HRN"
         else
             slot.Stroke.Color = COLORS.BORDER
             slot.Stroke.Transparency = 0.6
@@ -1354,6 +1428,18 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
                 badge.BackgroundColor3 = COLORS.TIER2_BG
                 badge.TextColor3 = COLORS.TIER2_TEXT
                 badge.Text = "P2 -" .. string.upper(entry.suffix)
+            elseif entry.casualTag == "FUN" then
+                itemStroke.Color = COLORS.FUNNY_STROKE
+                itemStroke.Transparency = 0.35
+                badge.BackgroundColor3 = COLORS.FUNNY_BG
+                badge.TextColor3 = COLORS.FUNNY_TEXT
+                badge.Text = "LUCU"
+            elseif entry.casualTag == "HRN" then
+                itemStroke.Color = COLORS.CASUAL_STROKE
+                itemStroke.Transparency = 0.35
+                badge.BackgroundColor3 = COLORS.CASUAL_BG
+                badge.TextColor3 = COLORS.CASUAL_TEXT
+                badge.Text = "HARIAN"
             else
                 itemStroke.Color = COLORS.BORDER
                 itemStroke.Transparency = 0.6
@@ -1453,7 +1539,7 @@ local function UpdateSuggestions(rawQuery)
     if #cleanedSuffix > 0 then
         for i = 1, #bucket do
             local entry = bucket[i]
-            if not UsedWords[entry.word] then
+            if not UsedWords[entry.word] and not RejectedWords[entry.word] then
                 local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength
                     and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix)
@@ -1469,9 +1555,10 @@ local function UpdateSuggestions(rawQuery)
         end
     end
 
-    -- PASS 2 (AUTOMATIC FALLBACK + DEAD-END RADAR):
+    -- PASS 2 (AUTOMATIC FALLBACK + DEAD-END RADAR + KOLABORASI SNT <-> BRT):
     -- Kumpulkan hingga DEAD_END_SCAN_LIMIT kandidat, hitung sisa balasan 2-huruf secara real-time,
-    -- lalu urutkan: Mode BRT mengutamakan SKAKMAT (0-3 balasan), Mode SNT menghindari jalan buntu!
+    -- Mode BRT mengutamakan SKAKMAT/akhir sulit lalu kolaborasi ke kata Mode Santai (FUN/HRN) jika habis;
+    -- Mode SNT mengutamakan kata Harian/Lucu ramah lalu fallback ke Brutal jika tidak ada!
     local resultsRem2 = {}
     for idx = 1, #results do
         resultsRem2[idx] = GetRemainingReplies2(results[idx].word)
@@ -1487,7 +1574,7 @@ local function UpdateSuggestions(rawQuery)
         local scanLimit = CONFIG.DEAD_END_SCAN_LIMIT
         for i = 1, #bucket do
             local entry = bucket[i]
-            if not UsedWords[entry.word] and not alreadyAdded[entry.word] then
+            if not UsedWords[entry.word] and not RejectedWords[entry.word] and not alreadyAdded[entry.word] then
                 local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix) then
                     local rem2 = GetRemainingReplies2(entry.word)
@@ -1501,6 +1588,13 @@ local function UpdateSuggestions(rawQuery)
                             dynScore += 300 - (rem2 * 30)
                         elseif rem2 <= 8 then
                             dynScore += 140 - (rem2 * 10)
+                        elseif entry.tier == 0 then
+                            -- Kolaborasi BRT -> SNT: jika tidak ada akhiran sulit, ambil kata lucu/harian dari Mode Santai!
+                            if entry.casualTag == "FUN" then
+                                dynScore += 22
+                            elseif entry.casualTag == "HRN" then
+                                dynScore += 16
+                            end
                         end
                     else
                         -- Mode Santai: hindari memberi jalan buntu ke lawan pemula, dan utamakan kata natural 4-6 huruf
@@ -1657,7 +1751,7 @@ local function LoadDictionary()
                 local firstTwo = string.sub(word, 1, 2)
                 Prefix1Total[firstChar] = (Prefix1Total[firstChar] or 0) + 1
                 Prefix2Total[firstTwo] = (Prefix2Total[firstTwo] or 0) + 1
-                if not UsedWords[word] then
+                if not UsedWords[word] and not RejectedWords[word] then
                     Prefix1Remaining[firstChar] = (Prefix1Remaining[firstChar] or 0) + 1
                     Prefix2Remaining[firstTwo] = (Prefix2Remaining[firstTwo] or 0) + 1
                 end
@@ -1707,6 +1801,10 @@ local function LoadDictionary()
             table.sort(bucket, function(a, b)
                 if a.score ~= b.score then
                     return a.score > b.score
+                end
+                -- Kolaborasi BRT -> SNT: jika tidak ada skor akhiran sulit, dahulukan kata lucu/harian
+                if a.score == 0 and a.casualScore ~= b.casualScore then
+                    return a.casualScore > b.casualScore
                 end
                 local aCommon = #a.word >= 4
                 local bCommon = #b.word >= 4
@@ -2742,6 +2840,7 @@ local function StartAutoDetectLoop()
                     if detected ~= LastDetectedPrompt then
                         LastDetectedPrompt = detected
                         LastAutoTypedPrompt = ""
+                        LastAutoTypedWord = ""
                         LastTypedLength = 0
                         TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
@@ -2759,11 +2858,12 @@ local function StartAutoDetectLoop()
                     -- Hands-free Auto-Type:
                     -- 1. Jika bukan giliran kita (input tidak tampil), reset kunci giliran agar giliran berikutnya siap!
                     -- 2. Jika giliran kita aktif & belum ketik -> ketik rekomendasi #1.
-                    -- 3. AUTO-RECOVERY: Jika setelah 1.15 detik kata yang baru dikirim ternyata ditolak game
-                    --    (input masih terbuka & awalan masih sama), hapus dulu kata yang salah lalu coba kata berikutnya!
+                    -- 3. AUTO-RECOVERY + AUTO-BLACKLIST: Jika setelah 1.15 detik kata yang baru dikirim ditolak game
+                    --    (input masih terbuka & awalan masih sama), masukkan kata tsb ke Blacklist permanen lalu coba kata berikutnya!
                     local inputActive = HasActiveGameInput(playerGui)
                     if not inputActive then
                         LastAutoTypedPrompt = ""
+                        LastAutoTypedWord = ""
                         LastTypedLength = 0
                         TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
@@ -2776,15 +2876,21 @@ local function StartAutoDetectLoop()
                         if shouldFirstType or shouldAutoRetry then
                             if shouldAutoRetry then
                                 AutoRetryCount += 1
-                                -- Refresh daftar agar kata yang tadi ditolak (sudah di UsedWords) diganti kata berikutnya!
+                                -- Kata yang baru dikirim ditolak server game -> Auto-Blacklist permanen!
+                                if #LastAutoTypedWord >= 3 then
+                                    AddWordToBlacklist(LastAutoTypedWord)
+                                end
+                                -- Refresh daftar agar kata yang ditolak diganti kata berikutnya!
                                 UpdateSuggestions(detected)
-                                SetStatus("Auto-Coba #" .. tostring(AutoRetryCount + 1) .. "...", COLORS.CUSTOM_TEXT)
+                                SetStatus("Blacklist + Coba #" .. tostring(AutoRetryCount + 1) .. "...", COLORS.CUSTOM_TEXT)
                             end
 
                             local topSlot = QuickSlots[1]
                             local topWord = topSlot and topSlot.Entry and topSlot.Entry.word
-                            if topWord and not UsedWords[topWord] and string.sub(topWord, 1, #detected) == detected then
+                            if topWord and not UsedWords[topWord] and not RejectedWords[topWord]
+                                and string.sub(topWord, 1, #detected) == detected then
                                 LastAutoTypedPrompt = detected
+                                LastAutoTypedWord = topWord
                                 AutoTypeWord(topWord, detected, shouldFirstType, shouldAutoRetry)
                             end
                         end
@@ -3075,6 +3181,112 @@ local function StartAntiAfk()
             end
             if IsDestroyed then break end
             TriggerAntiAfkPulse(not IsAutoTyping)
+        end
+    end)
+
+    -- 4. AUTO-DISMISS POPUP AFK IN-GAME (lapisan tambahan jika game memunculkan tombol konfirmasi AFK)
+    local function ExtractCleanText(obj)
+        local parts = {}
+        if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and typeof(obj.Text) == "string" and #obj.Text > 0 then
+            table.insert(parts, obj.Text)
+        end
+        for _, desc in ipairs(obj:GetDescendants()) do
+            if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
+                if typeof(desc.Text) == "string" and #desc.Text > 0 then
+                    table.insert(parts, desc.Text)
+                end
+            end
+        end
+        local joined = string.lower(table.concat(parts, " "))
+        joined = string.gsub(joined, "<[^>]+>", "")
+        return string.match(joined, "^%s*(.-)%s*$") or ""
+    end
+
+    local function ContainerMentionsAfk(btn, playerGui)
+        local containers = { btn.Parent, btn.Parent and btn.Parent.Parent }
+        for _, c in ipairs(containers) do
+            if c and c ~= playerGui and not c:IsA("ScreenGui") then
+                for _, desc in ipairs(c:GetDescendants()) do
+                    if desc:IsA("TextLabel") and desc.Visible then
+                        local t = string.lower(string.gsub(desc.Text or "", "<[^>]+>", ""))
+                        if string.find(t, "afk", 1, true)
+                            or string.find(t, "idle", 1, true)
+                            or string.find(t, "inactive", 1, true)
+                            or string.find(t, "still there", 1, true)
+                            or string.find(t, "are you there", 1, true)
+                            or string.find(t, "masih ada", 1, true)
+                            or string.find(t, "masih main", 1, true)
+                            or string.find(t, "tertidur", 1, true) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    local function DismissAfkPopupButton(btn)
+        ClickGuiButton(btn)
+        if VirtualInputManager then
+            pcall(function()
+                local pos = btn.AbsolutePosition
+                local sz = btn.AbsoluteSize
+                if pos and sz and sz.X > 0 and sz.Y > 0 then
+                    local insetY = 0
+                    if GuiService then
+                        local okInset, topLeft = pcall(function()
+                            return GuiService:GetGuiInset()
+                        end)
+                        if okInset and topLeft then
+                            insetY = topLeft.Y
+                        end
+                    end
+                    local cx = math.floor(pos.X + sz.X * 0.5)
+                    local cy = math.floor(pos.Y + sz.Y * 0.5 + insetY)
+                    VirtualInputManager:SendMouseMoveEvent(cx, cy, game)
+                    task.wait(0.02)
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+                    task.wait(0.04)
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+                end
+            end)
+        end
+    end
+
+    task.spawn(function()
+        local playerGui = localPlayer:WaitForChild("PlayerGui")
+        while not IsDestroyed do
+            pcall(function()
+                for _, obj in ipairs(playerGui:GetDescendants()) do
+                    if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                        and not obj:IsDescendantOf(ScreenGui)
+                        and obj.Active
+                        and IsInstanceVisible(obj, playerGui) then
+                        local txt = ExtractCleanText(obj)
+                        local isDirectAfkBtn = (txt == "i'm here" or txt == "im here" or txt == "i am here"
+                            or txt == "not afk" or txt == "tidak afk" or txt == "unafk" or txt == "un-afk"
+                            or txt == "saya di sini" or txt == "masih di sini" or txt == "masih main"
+                            or txt == "aktif" or txt == "hadir"
+                            or string.find(txt, "i'm here", 1, true)
+                            or string.find(txt, "im here", 1, true)
+                            or string.find(txt, "not afk", 1, true)
+                            or string.find(txt, "tidak afk", 1, true)
+                            or string.find(txt, "masih main", 1, true))
+
+                        local isGenericConfirm = (txt == "ok" or txt == "yes" or txt == "ya"
+                            or txt == "confirm" or txt == "continue" or txt == "lanjut"
+                            or txt == "stay" or txt == "resume" or txt == "kembali" or txt == "dismiss")
+
+                        if isDirectAfkBtn or (isGenericConfirm and ContainerMentionsAfk(obj, playerGui)) then
+                            DismissAfkPopupButton(obj)
+                            SetStatus("Anti-AFK: Popup ditutup!", COLORS.ACCENT)
+                            break
+                        end
+                    end
+                end
+            end)
+            task.wait(2.5)
         end
     end)
 end
@@ -3550,6 +3762,7 @@ local function StartAutoSeatLoop()
     end)
 end
 
+LoadBlacklist()
 LoadDictionary()
 StartAutoDetectLoop()
 StartUsedWordTrackers()

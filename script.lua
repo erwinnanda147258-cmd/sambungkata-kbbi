@@ -16,6 +16,13 @@ local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
+local okPf, PathfindingService = pcall(function()
+    return game:GetService("PathfindingService")
+end)
+if not okPf then
+    PathfindingService = nil
+end
+
 local okVim, VirtualInputManager = pcall(function()
     return game:GetService("VirtualInputManager")
 end)
@@ -62,7 +69,7 @@ end
 local CONFIG = {
     DICTIONARY_URL = "https://raw.githubusercontent.com/erwinnanda147258-cmd/sambungkata-kbbi/refs/heads/main/kbbi.txt",
     MAX_RESULTS = 15,
-    WINDOW_WIDTH = 302,
+    WINDOW_WIDTH = 334,
     HEADER_HEIGHT = 24,
     FILTER_HEIGHT = 22,
     QUICKBAR_HEIGHT = 30,
@@ -72,10 +79,13 @@ local CONFIG = {
     MAX_AUTO_RETRIES_PER_TURN = 4, -- Otomatis coba kata berikutnya jika 1 kata ditolak game
     ANTI_AFK_MIN_INTERVAL = 12,    -- Detak anti-AFK lebih cepat agar tidak terdeteksi AFK in-game
     ANTI_AFK_MAX_INTERVAL = 18,
-    -- Kecepatan Auto-Type (detik per huruf, ada variasi acak agar natural seperti manusia)
+    DEAD_END_SCAN_LIMIT = 140,     -- Jumlah kandidat yang dipindai Dead-End Radar tiap pencarian
+    AUTO_SEAT_SCAN_INTERVAL = 2.2, -- Cek kursi kosong tiap 2.2 detik saat Auto-Seat aktif
+    AUTO_SEAT_ALONE_SWITCH = 45,   -- Pindah meja jika duduk sendirian > 45 detik dan ada meja lain berpenghuni
+    -- Kecepatan Auto-Type (detik per huruf, ada variasi ritme natural & mikro-typo manusiawi)
     TYPE_SPEEDS = {
-        [1] = { name = "NRM", label = "Normal Santai", minDelay = 0.17, maxDelay = 0.25 },
-        [2] = { name = "FST", label = "Lebih Cepat",   minDelay = 0.09, maxDelay = 0.14 },
+        [1] = { name = "NRM", label = "Normal Santai", minDelay = 0.14, maxDelay = 0.24, typoChance = 0.16, hesitateChance = 0.08 },
+        [2] = { name = "FST", label = "Lebih Cepat",   minDelay = 0.08, maxDelay = 0.14, typoChance = 0.06, hesitateChance = 0.03 },
     },
 }
 
@@ -97,6 +107,11 @@ local COLORS = {
     BRUTAL_BG     = Color3.fromRGB(136, 19, 55),   -- #881337 (Rose gelap - Mode Brutal)
     BRUTAL_TEXT   = Color3.fromRGB(253, 164, 175), -- #FDA4AF (Rose terang)
     BRUTAL_STROKE = Color3.fromRGB(244, 63, 94),   -- #F43F5E
+    KO_BG         = Color3.fromRGB(153, 27, 27),   -- #991B1B (Merah menyala - Skakmat / Dead-End)
+    KO_TEXT       = Color3.fromRGB(254, 240, 138), -- #FEF08A (Kuning emas terang)
+    KO_STROKE     = Color3.fromRGB(250, 204, 21),  -- #FACC15 (Emas)
+    SEAT_BG       = Color3.fromRGB(20, 83, 45),    -- #14532D (Hijau aktif Auto-Seat)
+    SEAT_TEXT     = Color3.fromRGB(134, 239, 172), -- #86EFAC
     CUSTOM_BG     = Color3.fromRGB(120, 53, 15),   -- Amber gelap (Custom Suffix match)
     CUSTOM_TEXT   = Color3.fromRGB(252, 211, 77),  -- Amber terang
     CUSTOM_STROKE = Color3.fromRGB(245, 158, 11),  -- #F59E0B
@@ -115,6 +130,10 @@ local Connections = {}
 local BrutalBuckets = {}
 local CasualBuckets = {}
 local WordSet = {}
+local Prefix1Total = {}
+local Prefix2Total = {}
+local Prefix1Remaining = {}
+local Prefix2Remaining = {}
 local UsedWords = {}
 local UsedCount = 0
 local TotalWordsLoaded = 0
@@ -125,6 +144,7 @@ local IsProgrammaticSearch = false
 local IsAutoTyping = false
 local DictMode = "SNT" -- "SNT" = Mode Santai (Harian & Lucu, fallback Brutal), "BRT" = Mode Brutal (Akhiran Sulit)
 local AutoDetectEnabled = true
+local AutoSeatEnabled = false -- Toggle otomatis mencari & duduk di kursi pertandingan
 local AutoTypeMode = 0 -- 0 = OFF, 1 = Normal Santai (NRM), 2 = Sedikit Lebih Cepat (FST)
 local TypingSessionId = 0
 local LastDetectedPrompt = ""
@@ -135,6 +155,7 @@ local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
 local CurrentTopResults = {}
 local TriggerAntiAfkPulse -- Forward declaration agar bisa dipanggil saat Auto-Type
+local ResetUsedWords      -- Forward declaration agar Auto-Seat bisa auto-reset tiap match baru
 
 local function TrackConnection(conn)
     table.insert(Connections, conn)
@@ -542,7 +563,7 @@ DotCorner.Parent = StatusDot
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -193, 1, 0)
+TitleLabel.Size = UDim2.new(1, -226, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -574,6 +595,7 @@ local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textC
     return btn
 end
 
+local SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -206, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
 local ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -173, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
 local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -138, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
 local TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -105, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
@@ -872,7 +894,10 @@ local function SetStatus(text, color)
     if string.sub(text, 1, 8) == "Mengetik"
         or string.sub(text, 1, 9) == "Menghapus"
         or string.sub(text, 1, 8) == "Terkirim"
-        or string.sub(text, 1, 9) == "Auto-Coba" then
+        or string.sub(text, 1, 9) == "Auto-Coba"
+        or string.sub(text, 1, 10) == "Cari kursi"
+        or string.sub(text, 1, 10) == "Menuju kur"
+        or string.sub(text, 1, 5) == "Duduk" then
         TitleLabel.Text = text
         TitleLabel.TextColor3 = color or COLORS.ACCENT_TEXT
     else
@@ -945,8 +970,43 @@ TrackConnection(SuffixBox.FocusLost:Connect(function()
     TweenService:Create(SuffixStroke, TweenInfo.new(0.15), { Color = targetCol }):Play()
 end))
 
--- // 6. LOGIKA RENDER 2 KATA MENGAMBANG + LIST 15 KATA (DENGAN TARGET UJUNG & FALLBACK) //
-local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix)
+-- // 6. LOGIKA RENDER 2 KATA MENGAMBANG + LIST 15 KATA (DEAD-END RADAR, TARGET UJUNG & FALLBACK) //
+local function DecrementPrefixCounts(word)
+    if typeof(word) ~= "string" or #word < 2 then return end
+    local p1 = string.sub(word, 1, 1)
+    local p2 = string.sub(word, 1, 2)
+    if Prefix1Remaining[p1] and Prefix1Remaining[p1] > 0 then
+        Prefix1Remaining[p1] -= 1
+    end
+    if Prefix2Remaining[p2] and Prefix2Remaining[p2] > 0 then
+        Prefix2Remaining[p2] -= 1
+    end
+end
+
+local function RestorePrefixCounts()
+    table.clear(Prefix1Remaining)
+    table.clear(Prefix2Remaining)
+    for k, v in pairs(Prefix1Total) do
+        Prefix1Remaining[k] = v
+    end
+    for k, v in pairs(Prefix2Total) do
+        Prefix2Remaining[k] = v
+    end
+end
+
+-- Hitung sisa kata balasan yang belum terpakai untuk akhiran 2 huruf dari suatu kata
+local function GetRemainingReplies2(word)
+    local len = #word
+    if len < 2 then return 999 end
+    local last2 = string.sub(word, len - 1, len)
+    local rem = Prefix2Remaining[last2] or 0
+    if string.sub(word, 1, 2) == last2 and not UsedWords[word] then
+        rem -= 1
+    end
+    return math.max(0, rem)
+end
+
+local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, rem2)
     if isUsed then
         slot.Button.BackgroundColor3 = COLORS.USED_BG
         slot.Stroke.Color = COLORS.USED_STROKE
@@ -994,7 +1054,19 @@ local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix)
     else
         slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
         slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
-        if entry.tier == 1 then
+        if rem2 ~= nil and rem2 == 0 then
+            slot.Stroke.Color = COLORS.KO_STROKE
+            slot.Stroke.Transparency = 0.1
+            slot.Badge.BackgroundColor3 = COLORS.KO_BG
+            slot.Badge.TextColor3 = COLORS.KO_TEXT
+            slot.Badge.Text = "KO 0"
+        elseif rem2 ~= nil and rem2 <= 3 then
+            slot.Stroke.Color = COLORS.KO_STROKE
+            slot.Stroke.Transparency = 0.2
+            slot.Badge.BackgroundColor3 = COLORS.KO_BG
+            slot.Badge.TextColor3 = COLORS.KO_TEXT
+            slot.Badge.Text = "KO " .. tostring(rem2)
+        elseif entry.tier == 1 then
             slot.Stroke.Color = COLORS.BRUTAL_STROKE
             slot.Stroke.Transparency = 0.25
             slot.Badge.BackgroundColor3 = COLORS.BRUTAL_BG
@@ -1023,6 +1095,7 @@ local function MarkWordAsUsed(word)
     if not UsedWords[word] then
         UsedWords[word] = true
         UsedCount += 1
+        DecrementPrefixCounts(word)
         UpdateUsedCounter()
     end
 
@@ -1062,7 +1135,7 @@ local function ClearResultButtons()
     end
 end
 
-local function CreateWordButton(entry, rank, isCustomMatch, customSuffix)
+local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
     local word = entry.word
     local isUsed = UsedWords[word] == true
 
@@ -1169,7 +1242,21 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix)
             itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
             rankLbl.TextColor3 = COLORS.TEXT_MUTED
             wordLbl.TextColor3 = COLORS.TEXT_PRIMARY
-            if entry.tier == 1 then
+            if rem2 ~= nil and rem2 == 0 then
+                itemStroke.Color = COLORS.KO_STROKE
+                itemStroke.Transparency = 0.15
+                rankLbl.TextColor3 = COLORS.KO_TEXT
+                badge.BackgroundColor3 = COLORS.KO_BG
+                badge.TextColor3 = COLORS.KO_TEXT
+                badge.Text = "SKAKMAT"
+            elseif rem2 ~= nil and rem2 <= 3 then
+                itemStroke.Color = COLORS.KO_STROKE
+                itemStroke.Transparency = 0.25
+                rankLbl.TextColor3 = COLORS.KO_TEXT
+                badge.BackgroundColor3 = COLORS.KO_BG
+                badge.TextColor3 = COLORS.KO_TEXT
+                badge.Text = "MATI (" .. tostring(rem2) .. ")"
+            elseif entry.tier == 1 then
                 itemStroke.Color = COLORS.BRUTAL_STROKE
                 itemStroke.Transparency = 0.3
                 badge.BackgroundColor3 = COLORS.BRUTAL_BG
@@ -1296,25 +1383,85 @@ local function UpdateSuggestions(rawQuery)
         end
     end
 
-    -- PASS 2 (AUTOMATIC FALLBACK): Jika kolom UJUNG kosong, ATAU kata dengan ujung pilihan
-    -- tidak ditemukan / kurang dari batas, otomatis isi dengan kata ujung mematikan lainnya!
+    -- PASS 2 (AUTOMATIC FALLBACK + DEAD-END RADAR):
+    -- Kumpulkan hingga DEAD_END_SCAN_LIMIT kandidat, hitung sisa balasan 2-huruf secara real-time,
+    -- lalu urutkan: Mode BRT mengutamakan SKAKMAT (0-3 balasan), Mode SNT menghindari jalan buntu!
+    local resultsRem2 = {}
+    for idx = 1, #results do
+        resultsRem2[idx] = GetRemainingReplies2(results[idx].word)
+    end
+
     if #results < CONFIG.MAX_RESULTS then
         local alreadyAdded = {}
         for _, e in ipairs(results) do
             alreadyAdded[e.word] = true
         end
 
+        local candidates = {}
+        local scanLimit = CONFIG.DEAD_END_SCAN_LIMIT
         for i = 1, #bucket do
             local entry = bucket[i]
             if not UsedWords[entry.word] and not alreadyAdded[entry.word] then
                 local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix) then
-                    table.insert(results, entry)
-                    isCustomFlag[#results] = false
-                    if #results >= CONFIG.MAX_RESULTS then
+                    local rem2 = GetRemainingReplies2(entry.word)
+                    local dynScore = 0
+                    if DictMode == "BRT" then
+                        -- Dead-End Radar: prioritaskan akhiran yang balasan tersisanya 0 (SKAKMAT) atau 1-3 (MATI)
+                        dynScore = entry.score
+                        if rem2 == 0 then
+                            dynScore += 500
+                        elseif rem2 <= 3 then
+                            dynScore += 300 - (rem2 * 30)
+                        elseif rem2 <= 8 then
+                            dynScore += 140 - (rem2 * 10)
+                        end
+                    else
+                        -- Mode Santai: hindari memberi jalan buntu ke lawan pemula, dan utamakan kata natural 4-6 huruf
+                        dynScore = entry.casualScore
+                        if #entry.word >= 4 and #entry.word <= 6 then
+                            dynScore += 12
+                        end
+                        if rem2 <= 3 and entry.casualScore > 10 then
+                            dynScore -= 85
+                        elseif rem2 >= 15 then
+                            dynScore += 8
+                        end
+                    end
+                    table.insert(candidates, {
+                        entry = entry,
+                        rem2 = rem2,
+                        dynScore = dynScore,
+                    })
+                    if #candidates >= scanLimit then
                         break
                     end
                 end
+            end
+        end
+
+        table.sort(candidates, function(a, b)
+            if a.dynScore ~= b.dynScore then
+                return a.dynScore > b.dynScore
+            end
+            if DictMode == "BRT" then
+                if a.rem2 ~= b.rem2 then
+                    return a.rem2 < b.rem2
+                end
+            else
+                if a.entry.variety ~= b.entry.variety then
+                    return a.entry.variety < b.entry.variety
+                end
+            end
+            return a.entry.word < b.entry.word
+        end)
+
+        for _, cand in ipairs(candidates) do
+            table.insert(results, cand.entry)
+            isCustomFlag[#results] = false
+            resultsRem2[#results] = cand.rem2
+            if #results >= CONFIG.MAX_RESULTS then
+                break
             end
         end
     end
@@ -1334,9 +1481,16 @@ local function UpdateSuggestions(rawQuery)
         end
     else
         if DictMode == "SNT" then
-            HintLabel.Text = "Mode SANTAI (Harian & Lucu) • Fallback otomatis ke Brutal"
+            HintLabel.Text = "Mode SANTAI (Harian & Lucu) • Hindari jalan buntu otomatis"
         else
-            HintLabel.Text = "Mode BRUTAL (Akhiran Mematikan) • Isi UJG untuk target khusus"
+            local topRem = resultsRem2[1]
+            if topRem and topRem == 0 then
+                HintLabel.Text = "RADAR SKAKMAT! Rekomendasi #1 punya 0 kata balasan tersisa!"
+            elseif topRem and topRem <= 3 then
+                HintLabel.Text = "RADAR MATI! Rekomendasi #1 hanya menyisakan " .. tostring(topRem) .. " balasan"
+            else
+                HintLabel.Text = "Mode BRUTAL + Dead-End Radar • Isi UJG untuk target khusus"
+            end
         end
     end
 
@@ -1349,7 +1503,7 @@ local function UpdateSuggestions(rawQuery)
             slot.Entry = entry
             slot.WordLabel.Text = entry.word
             slot.Button.Size = (#results == 1) and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -2, 1, 0)
-            StyleQuickSlot(slot, entry, UsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix)
+            StyleQuickSlot(slot, entry, UsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix, resultsRem2[idx])
             slot.Button.Visible = true
         else
             slot.Entry = nil
@@ -1359,7 +1513,7 @@ local function UpdateSuggestions(rawQuery)
 
     -- Render daftar lengkap (maksimal 15 kata) untuk mode Expand (+)
     for rank, entry in ipairs(results) do
-        CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix)
+        CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank])
     end
 
     return results
@@ -1401,6 +1555,10 @@ local function LoadDictionary()
         table.clear(BrutalBuckets)
         table.clear(CasualBuckets)
         table.clear(WordSet)
+        table.clear(Prefix1Total)
+        table.clear(Prefix2Total)
+        table.clear(Prefix1Remaining)
+        table.clear(Prefix2Remaining)
         local count = 0
 
         local function RegisterWord(rawWord)
@@ -1410,6 +1568,13 @@ local function LoadDictionary()
                 count += 1
 
                 local firstChar = string.sub(word, 1, 1)
+                local firstTwo = string.sub(word, 1, 2)
+                Prefix1Total[firstChar] = (Prefix1Total[firstChar] or 0) + 1
+                Prefix2Total[firstTwo] = (Prefix2Total[firstTwo] or 0) + 1
+                if not UsedWords[word] then
+                    Prefix1Remaining[firstChar] = (Prefix1Remaining[firstChar] or 0) + 1
+                    Prefix2Remaining[firstTwo] = (Prefix2Remaining[firstTwo] or 0) + 1
+                end
                 local brutalBucket = BrutalBuckets[firstChar]
                 if not brutalBucket then
                     brutalBucket = {}
@@ -1541,6 +1706,20 @@ TrackConnection(RetryBtn.MouseButton1Click:Connect(function()
     LoadDictionary()
 end))
 
+-- Toggle Auto-Seat (Otomatis mencari & duduk di kursi pertandingan agar bisa ditinggal tidur)
+TrackConnection(SeatBtn.MouseButton1Click:Connect(function()
+    AutoSeatEnabled = not AutoSeatEnabled
+    if AutoSeatEnabled then
+        SeatBtn.BackgroundColor3 = COLORS.SEAT_BG
+        SeatBtn.TextColor3 = COLORS.SEAT_TEXT
+        SetStatus("Auto-Seat: AKTIF (otomatis cari kursi)", COLORS.SEAT_TEXT)
+    else
+        SeatBtn.BackgroundColor3 = COLORS.BG_SURFACE
+        SeatBtn.TextColor3 = COLORS.TEXT_MUTED
+        SetStatus("Auto-Seat: NONAKTIF", COLORS.TEXT_MUTED)
+    end
+end))
+
 -- Toggle Mode Kamus: SNT (Santai / Harian & Lucu) <-> BRT (Brutal / Akhiran Sulit)
 TrackConnection(ModeBtn.MouseButton1Click:Connect(function()
     if DictMode == "SNT" then
@@ -1611,18 +1790,23 @@ TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
     end
 end))
 
--- Reset Riwayat Kata Terpakai
-TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
+-- Reset Riwayat Kata Terpakai (bisa dipanggil manual lewat RST atau otomatis saat ganti match)
+ResetUsedWords = function(reasonText)
     table.clear(UsedWords)
     UsedCount = 0
+    RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
     LastTypedLength = 0
     TargetBoxHasPrefix = nil
     AutoRetryCount = 0
     UpdateUsedCounter()
-    SetStatus("Riwayat kata terpakai direset!", COLORS.ACCENT)
+    SetStatus(reasonText or "Riwayat kata terpakai direset!", COLORS.ACCENT)
     UpdateSuggestions(SearchBox.Text)
+end
+
+TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
+    ResetUsedWords("Riwayat kata terpakai direset!")
 end))
 
 -- Toggle Compact (2 kata mengambang) <-> Expanded (full 15 kata)
@@ -1690,7 +1874,7 @@ local IGNORED_UI_TOKENS = {
     vip = true, wpm = true, fps = true, ping = true, afk = true,
     new = true, max = true, top = true, off = true, nrm = true,
     fst = true, rst = true, auto = true, used = true, pro = true,
-    snt = true, brt = true, fun = true, hrn = true,
+    snt = true, brt = true, fun = true, hrn = true, seat = true,
     lvl = true, exp = true, win = true, lose = true, rank = true,
     shop = true, play = true, mute = true, chat = true, menu = true,
 }
@@ -2046,6 +2230,46 @@ local function HasActiveGameInput(playerGui)
     return false
 end
 
+-- Peta tombol QWERTY bertetangga untuk simulasi mikro-typo manusiawi yang realistis
+local QWERTY_NEIGHBORS = {
+    a = "sqw", b = "vgn", c = "xdf", d = "sfe", e = "wr",  f = "dgr",
+    g = "fht", h = "gjy", i = "uo",  j = "hku", k = "jli", l = "ko",
+    m = "nj",  n = "bmh", o = "ip",  p = "ol",  q = "wa",  r = "et",
+    s = "adw", t = "ry",  u = "yi",  v = "cb",  w = "qe",  x = "zc",
+    y = "tu",  z = "xs",
+}
+
+local RARE_KEYS = { x = true, z = true, q = true, v = true, f = true, w = true, y = true }
+local FAST_KEYS = { a = true, i = true, u = true, e = true, o = true, n = true, r = true, s = true, t = true, k = true }
+
+local function PickRealisticTypo(ch)
+    local neighbors = QWERTY_NEIGHBORS[ch]
+    if not neighbors or #neighbors == 0 then
+        return nil
+    end
+    local pick = math.random(1, #neighbors)
+    return string.sub(neighbors, pick, pick)
+end
+
+-- Variasi ritme ketik per huruf seperti jari manusia asli
+local function GetHumanCharDelay(ch, prevCh, speed)
+    local base = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
+    if prevCh and ch == prevCh then
+        -- Huruf kembar (misal: kk, nn, tt) biasanya ditekan lebih cepat
+        base *= 0.68
+    elseif RARE_KEYS[ch] then
+        -- Huruf jarang butuh waktu cari lebih lama
+        base *= (1.18 + math.random() * 0.22)
+    elseif FAST_KEYS[ch] then
+        base *= (0.86 + math.random() * 0.18)
+    end
+    -- Sesekali ada jeda mikir sangat singkat di tengah kata agar tidak seperti robot
+    if speed.hesitateChance and math.random() < speed.hesitateChance then
+        base += 0.08 + math.random() * 0.1
+    end
+    return base
+end
+
 AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
     if IsDestroyed or AutoTypeMode == 0 or typeof(word) ~= "string" or #word == 0 then
         return
@@ -2070,13 +2294,23 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
     local mySession = TypingSessionId
     local speed = CONFIG.TYPE_SPEEDS[AutoTypeMode] or CONFIG.TYPE_SPEEDS[1]
 
+    -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (tidak pernah di retry atau huruf pertama/terakhir)
+    local typoIndex = -1
+    if not isRetry and #continuation >= 4 and speed.typoChance and math.random() < speed.typoChance then
+        typoIndex = math.random(2, #continuation - 1)
+    end
+
     task.spawn(function()
         local okExec = pcall(function()
             local localPlayer = Players.LocalPlayer
             local playerGui = localPlayer:FindFirstChild("PlayerGui")
 
             if withReactionDelay then
-                local reactTime = (AutoTypeMode == 1) and (0.45 + math.random() * 0.25) or (0.24 + math.random() * 0.14)
+                -- Jeda reaksi manusiawi (sedikit lebih panjang jika katanya panjang)
+                local lengthFactor = math.min(#word, 10) * 0.025
+                local reactTime = (AutoTypeMode == 1)
+                    and (0.50 + math.random() * 0.42 + lengthFactor)
+                    or (0.22 + math.random() * 0.18)
                 task.wait(reactTime)
                 if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
                     return
@@ -2208,6 +2442,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
 
                 local textToType = continuation
                 local typedCount = 0
+                local prevCh = nil
                 SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
 
                 for idx = 1, #textToType do
@@ -2219,6 +2454,24 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                     end
 
                     local ch = string.sub(textToType, idx, idx)
+
+                    -- Simulasi mikro-typo realistis (salah pencet tombol sebelah -> jeda sadar -> hapus -> ketik benar)
+                    if idx == typoIndex then
+                        local wrongCh = PickRealisticTypo(ch)
+                        if wrongCh then
+                            targetBox.Text = typedBuffer .. wrongCh
+                            task.wait(0.14 + math.random() * 0.11)
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+                                return
+                            end
+                            targetBox.Text = typedBuffer
+                            task.wait(0.08 + math.random() * 0.06)
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+                                return
+                            end
+                        end
+                    end
+
                     typedBuffer = typedBuffer .. ch
                     targetBox.Text = typedBuffer
                     typedCount += 1
@@ -2239,7 +2492,8 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                         end
                     end
 
-                    local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
+                    local delayTime = GetHumanCharDelay(ch, prevCh, speed)
+                    prevCh = ch
                     task.wait(delayTime)
                 end
 
@@ -2311,6 +2565,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 -- Mode Keyboard Layar A-Z: hanya tekan huruf LANJUTAN (tanpa mengulang awalan 1-4 huruf!)
                 local lettersToTap = continuation
                 local typedCount = 0
+                local prevCh = nil
                 SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
 
                 for i = 1, #lettersToTap do
@@ -2318,13 +2573,33 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                         return
                     end
                     local ch = string.sub(lettersToTap, i, i)
+
+                    -- Simulasi mikro-typo realistis di keyboard layar (hanya jika tombol Backspace tersedia)
+                    if i == typoIndex and onScreenKb.backspace then
+                        local wrongCh = PickRealisticTypo(ch)
+                        local wrongBtn = wrongCh and onScreenKb.letters[wrongCh]
+                        if wrongBtn then
+                            ClickGuiButton(wrongBtn)
+                            task.wait(0.14 + math.random() * 0.11)
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                                return
+                            end
+                            ClickGuiButton(onScreenKb.backspace)
+                            task.wait(0.08 + math.random() * 0.06)
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                                return
+                            end
+                        end
+                    end
+
                     local keyBtn = onScreenKb.letters[ch]
                     if keyBtn then
                         ClickGuiButton(keyBtn)
                         typedCount += 1
                         LastTypedLength = typedCount
                     end
-                    local delayTime = speed.minDelay + math.random() * (speed.maxDelay - speed.minDelay)
+                    local delayTime = GetHumanCharDelay(ch, prevCh, speed)
+                    prevCh = ch
                     task.wait(delayTime)
                 end
 
@@ -2459,6 +2734,7 @@ local function MarkExternalWordUsed(word, sourceName)
 
     UsedWords[word] = true
     UsedCount += 1
+    DecrementPrefixCounts(word)
     UpdateUsedCounter()
 
     local tag = sourceName and (" (" .. sourceName .. ")") or ""
@@ -2717,10 +2993,290 @@ local function StartAntiAfk()
     end)
 end
 
+-- // 9E. AUTO-SEAT (OTOMATIS CARI KURSI PERTANDINGAN + AUTO-RESET MATCH) //
+local function StartAutoSeatLoop()
+    local localPlayer = Players.LocalPlayer
+    if not localPlayer then return end
+
+    local function IsValidMatchSeat(seat)
+        if not seat or not seat.Parent then return false end
+        if not (seat:IsA("Seat") or seat:IsA("VehicleSeat")) then return false end
+        if seat.Disabled or seat.Occupant ~= nil then return false end
+        local pos = seat.Position
+        if pos.Y < -50 then return false end
+        local fullLower = string.lower(seat:GetFullName())
+        if string.find(fullLower, "spectat", 1, true)
+            or string.find(fullLower, "shop", 1, true)
+            or string.find(fullLower, "store", 1, true)
+            or string.find(fullLower, "afk", 1, true) then
+            return false
+        end
+        return true
+    end
+
+    local function CollectAllSeats()
+        local allSeats = {}
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if (obj:IsA("Seat") or obj:IsA("VehicleSeat")) and not obj.Disabled and obj.Position.Y >= -50 then
+                table.insert(allSeats, obj)
+            end
+        end
+        return allSeats
+    end
+
+    local function CountNearbyOccupiedSeats(targetSeat, allSeats, radius)
+        local occupied = 0
+        local totalNearby = 0
+        local myChar = localPlayer.Character
+        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+        for _, other in ipairs(allSeats) do
+            if other ~= targetSeat and (other.Position - targetSeat.Position).Magnitude <= radius then
+                totalNearby += 1
+                if other.Occupant ~= nil and other.Occupant ~= myHum then
+                    occupied += 1
+                end
+            end
+        end
+        return occupied, totalNearby
+    end
+
+    local function FindBestAvailableSeat(rootPart, avoidSeat)
+        local allSeats = CollectAllSeats()
+        local bestSeat = nil
+        local bestScore = -1e9
+        local bestOccupied = 0
+
+        for _, seat in ipairs(allSeats) do
+            if seat ~= avoidSeat and IsValidMatchSeat(seat) then
+                local dist = (seat.Position - rootPart.Position).Magnitude
+                if dist <= 650 then
+                    local occupiedNeighbors, totalNeighbors = CountNearbyOccupiedSeats(seat, allSeats, 32)
+                    local score = 0
+
+                    -- Prioritas utama: meja yang sudah ada pemain lain menunggu agar match cepat mulai!
+                    if occupiedNeighbors > 0 then
+                        score += 500 + (occupiedNeighbors * 80)
+                    end
+                    -- Meja pertandingan biasanya punya minimal 1 kursi lain di dekatnya
+                    if totalNeighbors >= 1 then
+                        score += 120
+                    end
+
+                    local fullLower = string.lower(seat:GetFullName())
+                    if string.find(fullLower, "match", 1, true)
+                        or string.find(fullLower, "arena", 1, true)
+                        or string.find(fullLower, "game", 1, true)
+                        or string.find(fullLower, "table", 1, true)
+                        or string.find(fullLower, "meja", 1, true)
+                        or string.find(fullLower, "stage", 1, true)
+                        or string.find(fullLower, "play", 1, true) then
+                        score += 60
+                    end
+
+                    -- Penalti jarak ringan agar memilih yang terdekat di kelas prioritas yang sama
+                    score -= dist * 0.35
+
+                    if score > bestScore then
+                        bestScore = score
+                        bestSeat = seat
+                        bestOccupied = occupiedNeighbors
+                    end
+                end
+            end
+        end
+
+        return bestSeat, bestOccupied, allSeats
+    end
+
+    local function TriggerSeatPromptIfAny(seat)
+        if typeof(fireproximityprompt) ~= "function" or not seat then return end
+        local containers = { seat, seat.Parent }
+        for _, c in ipairs(containers) do
+            if c then
+                for _, child in ipairs(c:GetChildren()) do
+                    if child:IsA("ProximityPrompt") and child.Enabled then
+                        pcall(fireproximityprompt, child)
+                    end
+                end
+            end
+        end
+    end
+
+    local function MoveAndSitOnSeat(character, humanoid, rootPart, seat)
+        if not seat or not seat.Parent or seat.Occupant ~= nil then
+            return false
+        end
+
+        SetStatus("Menuju kursi...", COLORS.SEAT_TEXT)
+
+        -- Coba jalan natural dengan PathfindingService (fallback langsung MoveTo jika path gagal)
+        local waypoints = nil
+        if PathfindingService then
+            pcall(function()
+                local path = PathfindingService:CreatePath({
+                    AgentRadius = 2,
+                    AgentHeight = 5,
+                    AgentCanJump = true,
+                })
+                path:ComputeAsync(rootPart.Position, seat.Position)
+                if path.Status == Enum.PathStatus.Success then
+                    waypoints = path:GetWaypoints()
+                end
+            end)
+        end
+
+        local startTime = os.clock()
+        if waypoints and #waypoints > 1 then
+            for idx = 2, #waypoints do
+                if IsDestroyed or not AutoSeatEnabled or humanoid.Sit or seat.Occupant ~= nil then
+                    break
+                end
+                local wp = waypoints[idx]
+                if wp.Action == Enum.PathWaypointAction.Jump then
+                    humanoid.Jump = true
+                end
+                humanoid:MoveTo(wp.Position)
+                local wpStart = os.clock()
+                while not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and seat.Occupant == nil do
+                    if (rootPart.Position - wp.Position).Magnitude <= 4.5 then
+                        break
+                    end
+                    if (os.clock() - wpStart) > 2.2 or (os.clock() - startTime) > 7.5 then
+                        break
+                    end
+                    task.wait(0.15)
+                end
+            end
+        else
+            humanoid:MoveTo(seat.Position)
+            local lastPos = rootPart.Position
+            local stuckTimer = 0
+            while not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and seat.Occupant == nil do
+                local dist = (rootPart.Position - seat.Position).Magnitude
+                if dist <= 4.5 then
+                    break
+                end
+                if (os.clock() - startTime) > 6.5 then
+                    break
+                end
+                if (rootPart.Position - lastPos).Magnitude < 0.8 then
+                    stuckTimer += 0.2
+                    if stuckTimer >= 1.6 then
+                        humanoid.Jump = true
+                        stuckTimer = 0
+                    end
+                else
+                    lastPos = rootPart.Position
+                    stuckTimer = 0
+                end
+                humanoid:MoveTo(seat.Position)
+                task.wait(0.2)
+            end
+        end
+
+        if IsDestroyed or not AutoSeatEnabled then
+            return false
+        end
+
+        -- Jika sudah dekat kursi, picu ProximityPrompt bila ada
+        if not humanoid.Sit and seat.Parent and seat.Occupant == nil then
+            if (rootPart.Position - seat.Position).Magnitude <= 12 then
+                TriggerSeatPromptIfAny(seat)
+                humanoid:MoveTo(seat.Position)
+                task.wait(0.6)
+            end
+        end
+
+        -- Fallback aman anti-nyangkut: jika terhalang pagar/tembok, posisikan tepat di atas kursi kosong
+        if not humanoid.Sit and seat.Parent and seat.Occupant == nil then
+            pcall(function()
+                character:PivotTo(seat.CFrame * CFrame.new(0, 2.6, 0))
+            end)
+            task.wait(0.35)
+            TriggerSeatPromptIfAny(seat)
+            task.wait(0.35)
+        end
+
+        if humanoid.Sit then
+            SetStatus("Duduk di kursi • Siap main!", COLORS.SEAT_TEXT)
+            return true
+        end
+        return false
+    end
+
+    task.spawn(function()
+        local playerGui = localPlayer:WaitForChild("PlayerGui")
+        local wasSeated = false
+        local seatedSince = 0
+        local unseatedSince = 0
+
+        while not IsDestroyed do
+            local character = localPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+
+            if humanoid and rootPart and humanoid.Health > 0 then
+                local isSeated = humanoid.Sit or (humanoid.SeatPart ~= nil)
+
+                if isSeated then
+                    if not wasSeated then
+                        wasSeated = true
+                        seatedSince = os.clock()
+                    end
+
+                    -- Jika Auto-Seat aktif & duduk sendirian terlalu lama sementara ada meja lain yg berisi pemain -> pindah meja!
+                    if AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui)
+                        and (os.clock() - seatedSince) >= CONFIG.AUTO_SEAT_ALONE_SWITCH then
+                        local curSeat = humanoid.SeatPart
+                        if curSeat then
+                            local otherSeat, otherOccupied, allSeats = FindBestAvailableSeat(rootPart, curSeat)
+                            local curOccupied = CountNearbyOccupiedSeats(curSeat, allSeats, 32)
+                            if curOccupied == 0 and otherSeat and otherOccupied > 0 then
+                                SetStatus("Cari kursi (meja ramai)...", COLORS.SEAT_TEXT)
+                                humanoid.Jump = true
+                                task.wait(0.6)
+                                if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit then
+                                    MoveAndSitOnSeat(character, humanoid, rootPart, otherSeat)
+                                end
+                            else
+                                seatedSince = os.clock()
+                            end
+                        end
+                    end
+                else
+                    if wasSeated then
+                        wasSeated = false
+                        unseatedSince = os.clock()
+                        -- Match baru selesai / berdiri dari kursi: auto-reset riwayat kata agar siap match berikutnya!
+                        if UsedCount > 0 and ResetUsedWords then
+                            ResetUsedWords("Match selesai • Riwayat kata direset!")
+                        end
+                    end
+
+                    -- Jika Auto-Seat aktif, tunggu jeda singkat (2.5 detik) lalu cari & duduki kursi pertandingan!
+                    if AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui) then
+                        local sinceStand = (unseatedSince > 0) and (os.clock() - unseatedSince) or 99
+                        if sinceStand >= 2.5 then
+                            SetStatus("Cari kursi pertandingan...", COLORS.SEAT_TEXT)
+                            local targetSeat = FindBestAvailableSeat(rootPart, nil)
+                            if targetSeat then
+                                MoveAndSitOnSeat(character, humanoid, rootPart, targetSeat)
+                            end
+                        end
+                    end
+                end
+            end
+
+            task.wait(CONFIG.AUTO_SEAT_SCAN_INTERVAL)
+        end
+    end)
+end
+
 LoadDictionary()
 StartAutoDetectLoop()
 StartUsedWordTrackers()
 StartAntiAfk()
+StartAutoSeatLoop()
 
 --[=[
     ============================================================================

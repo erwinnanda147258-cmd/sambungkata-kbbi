@@ -83,7 +83,7 @@ local CONFIG = {
     COMPACT_HEIGHT = 80,       -- Mode default: Compact & ramping agar tidak menghalangi layar
     EXPANDED_HEIGHT = 270,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
     AUTO_DETECT_INTERVAL = 0.28,
-    MAX_AUTO_RETRIES_PER_TURN = 4, -- Otomatis coba kata berikutnya jika 1 kata ditolak game
+    MAX_AUTO_RETRIES_PER_TURN = 6, -- Otomatis coba hingga 6 kata berikutnya jika ditolak game (lebih cepat & aman di Ranked)
     ANTI_AFK_MIN_INTERVAL = 12,    -- Detak anti-AFK lebih cepat agar tidak terdeteksi AFK in-game
     ANTI_AFK_MAX_INTERVAL = 18,
     DEAD_END_SCAN_LIMIT = 140,     -- Jumlah kandidat yang dipindai Dead-End Radar tiap pencarian
@@ -609,53 +609,34 @@ local DAILY_WORDS_LIST = {
     "talaq", "rujuk", "idah", "iddah", "khuluk", "nafkah", "sakinah", "mawaddah", "warahmah",
 }
 
--- Bank kata bawaan: Counter awalan ekstrem (yd, ax, ld, ns, rt, rn, rm, rf, rg, rd, lm, lt, lf, lk, nt, nk, ex, ox, ix, ux, tz, ms, ry) & akhiran brutal
+-- Bank kata bawaan: Counter awalan sulit & dobel (HANYA kata nyata KBBI / Indonesia / serapan ilmiah agar lolos validasi server!)
 local BRUTAL_COUNTER_WORDS_LIST = {
-    -- Counter YD, AX, LD
-    "ydra", "ydria", "ydrium", "ydris", "ydrol", "ydron", "ydrat", "ydraks",
+    -- Counter awalan dobel & konsonan rangkap ASLI (ND, MB, MP, TT, II, EE, OO, AA, UU, LL, SS, NS, NK, NT, LD, AX, RF, RN, TZ)
+    "ndoro", "ndableg", "ndablek", "ndeso", "ndaru", "ndaleman", "ndalango", "ndambu",
+    "ndarame", "ndelis", "ndikar", "ndili", "ndingi", "ndomblong", "ndlosor",
+    "mbah", "mbak", "mbakyu", "mbeling", "mbilung", "mbabane", "mbadek", "mbalung",
+    "mpok", "mpu", "mpasi", "mpiri",
+    "nsaid", "nkri", "nko", "ntus", "rfid", "rna", "rnase", "ldii", "ldopa", "ldpe",
+    "tte", "ttu", "ttki", "iito", "iiu", "iiv", "iia", "iie", "eeg", "eews", "eeata",
+    "oogami", "oogenesis", "oolit", "oologi", "oosfer", "oosit", "oospora", "ooteka", "ookinet", "ookinesis",
+    "ooforitis", "ooforektomi", "oogonium", "oogonia", "ooglea", "aanmaning", "aabi", "uuds", "uupa", "uuspn",
+    "llama", "llano", "llanero", "lloyd", "llaj", "ssat", "sscasn", "ssgi",
     "axial", "axioma", "axis", "axon", "axolotl", "axilla", "axinit", "axite", "axonal", "axoplasm", "axiomatik", "axiomatis", "axoid",
-    "ldopa", "ldpe", "ldraw", "ldir", "ldah", "ldan", "lding", "ldo",
-    -- Counter NS, RF, RG, RT, RN, RM, RD, RB
-    "nsaid", "nsia", "nsial", "nsian", "nsor", "nsuk", "nsur",
-    "rfid", "rfon", "rgan", "rgia", "rgo", "rgon", "rtak", "rtam", "rtik", "rtis", "rtok",
-    "rna", "rnase", "rnia", "rnik", "rnis", "rno", "rmah", "rmak", "rmat", "rmen", "rmik", "rmis",
-    "rdak", "rdam", "rdik", "rdis", "rdon", "rbak", "rban", "rbik", "rbit", "rbon",
-    -- Counter LM, LT, LF, LK, LP, LB, NT, NK
-    "lman", "lmak", "lmas", "lmia", "lmu", "ltak", "ltan", "ltar", "ltik", "ltir", "ltok",
-    "lfa", "lfah", "lfam", "lfik", "lfis", "lfon", "lkah", "lkan", "lkas", "lkik", "lkim", "lkon",
-    "lpak", "lpan", "lpas", "lpik", "lpis", "lpon", "lbak", "lban", "lbik", "lbin", "lbon", "lbum",
-    "ntah", "ntak", "ntal", "ntan", "ntar", "ntas", "ntik", "ntil", "ntin", "ntok", "ntuk",
-    "nkah", "nkai", "nkak", "nkan", "nkar", "nkas", "nkik", "nkin", "nkis", "nkon", "nkur",
-    -- Counter EX, OX, IX, UX, EA, IE, UE, UO, TZ, MS, RY
+    -- Counter EX, OX, IX, UX, EA, TZ, RY, IQ, YL, IV, UF, UZ, UQ, AQ, Q, X, *Y (asli)
     "exim", "exit", "expo", "extra", "exodus", "exotic", "exogen", "exokrin", "exoterm", "express",
     "oxide", "oxidasi", "oxigen", "oxim", "oxalis", "oxford", "oximetri", "oxytocin",
     "ixia", "ixora", "ixodes", "ixodid", "ixion", "uxor", "uxorial", "uxoris", "uxorilokal",
     "eagle", "earphone", "earbud", "earl", "earth", "easter", "eater",
-    "iem", "ien", "ier", "ies", "iet", "uea", "uefa", "uel", "uen", "uer", "ues", "uet",
-    "uok", "uol", "uom", "uon", "uor", "uos", "uot",
-    "tzar", "tzarina", "tzatziki", "tzigane", "tzimmes", "tzaddik", "tzitzit",
-    "msia", "msin", "msir", "mson", "msul",
+    "tzar", "tzarina", "tzatziki", "tzigane", "tzimmes", "tzaddik", "tzitzit", "tsar", "tsunami",
     "rya", "rye", "ryot", "ryu", "ryukyu",
-    -- Penutup celah Ranked: IQ, YL, IV, UF, UZ, UQ, AQ, RF, HT, TT, KM, HM, II, EE, DS, SS, MK, TD, KT, BN, JK, ZZ, DK, HH, HK, LL, LS, Q, X, *Y
     "iqra", "iqbal", "iqamat", "iqrar", "iqab", "iqlim", "iqtidar", "iqamah", "iqta",
-    "ylang", "ylid", "ylide", "ylem", "ylia",
-    "ivori", "ivory", "ivermektin", "ivana", "ivanka", "iverson", "ivoris", "ivorit",
-    "ufuk", "ufo", "ufologi", "ufrat", "ufonia",
+    "ylang", "ylid", "ylide", "ylem",
+    "ivori", "ivory", "ivermektin", "ivana", "ivanka", "iverson",
+    "ufuk", "ufo", "ufologi",
     "uzur", "uzlah", "uzbek", "uzbekistan", "uzi", "uzma", "uzair", "uzlat", "uzbeki",
     "uqbah", "uqab", "uqud", "uqubat", "uqala",
     "aqidah", "aqil", "aqsa", "aqabah", "aquarium", "aquatik", "aquarius", "aquifer", "aqualung",
-    "rfak", "rfan", "rfik", "rfis", "rfonem", "rform",
-    "htan", "htik", "htor", "htung", "htak", "ttak", "ttam", "ttan", "ttik", "ttok", "ttul",
-    "kmak", "kman", "kmir", "kmis", "kmol", "kmun", "hmak", "hman", "hmat", "hmin", "hmon", "hmur",
-    "iing", "iini", "iitu", "iir", "iis", "iit", "iim", "iin",
-    "eel", "eerie", "eels", "eeh", "eek", "eem", "een", "ees",
-    "dsar", "dsin", "dsir", "dson", "dsul", "ssah", "ssak", "ssal", "ssam", "ssan", "ssik", "ssir",
-    "mkah", "mkan", "mkar", "mkik", "mkir", "mkon", "tdak", "tdam", "tdar", "tdik", "tdon", "tdur",
-    "rgam", "rgik", "rgis", "rgul", "ktak", "ktam", "ktan", "ktar", "ktik", "ktir", "ktok", "ktul",
-    "bnai", "bnak", "bnar", "bnik", "bnir", "bnon", "jkak", "jkan", "jkar", "jkik", "jkon", "jkur",
-    "zzap", "zzat", "zzen", "zzig", "zzip", "zzom", "dkat", "dkik", "dkin", "dkir", "dkon", "dkul",
-    "hhah", "hhak", "hhan", "hhik", "hhir", "hhon", "hkam", "hkan", "hkar", "hkik", "hkim", "hkon", "hkum",
-    "llama", "llano", "llanero", "lloyd", "llaman", "lsat", "lsar", "lsin", "lson",
+    "eel", "eerie", "eels",
     "qada", "qadar", "qadim", "qaidah", "qalb", "qalbu", "qamar", "qamariah", "qanaah", "qanun",
     "qari", "qariah", "qasar", "qasidah", "qiblat", "qiraah", "qiraat", "qisas", "qiyam", "qiyas",
     "qudus", "qunut", "qurban", "quraisy", "quad", "quanta", "quantum", "quark", "quart", "quasar",
@@ -3041,7 +3022,7 @@ local function StartAutoDetectLoop()
                         local shouldFirstType = (LastAutoTypedPrompt ~= detected)
                         local shouldAutoRetry = (LastAutoTypedPrompt == detected)
                             and (AutoRetryCount < CONFIG.MAX_AUTO_RETRIES_PER_TURN)
-                            and ((os.clock() - LastAutoTypeFinishTime) >= 1.15)
+                            and ((os.clock() - LastAutoTypeFinishTime) >= 0.90)
 
                         if shouldFirstType or shouldAutoRetry then
                             if shouldAutoRetry then

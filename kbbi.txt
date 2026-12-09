@@ -694,6 +694,7 @@ admiral
 admisi
 admisibilitas
 admitans
+adn
 adnan
 adnasal
 adneksa
@@ -2578,6 +2579,7 @@ alkus
 alkyd
 allah
 allahu
+allahuakbar
 allahuma
 allahumma
 allahyarham
@@ -7673,6 +7675,7 @@ badola
 badong
 bados
 badotui
+badr
 badu
 badud
 badudus
@@ -22925,6 +22928,7 @@ dahulunya
 dahuru
 dahyawan
 dai
+daiah
 daida
 daidan
 daidanco
@@ -24918,12 +24922,14 @@ dewi
 dewulu
 deyuk
 dha
+dhaif
 dhaka
 dhalim
 dharma
 dharmaduta
 dharmasraya
 dhe
+dhuha
 dia
 diabadikan
 diabaikan
@@ -31613,6 +31619,8 @@ dzat
 dzikir
 dzongkha
 dzuhur
+dzulhijjah
+dzulkaidah
 eabagar
 eagle
 eak
@@ -34419,6 +34427,7 @@ faranyao
 fararior
 farbakbuk
 farcir
+fardhu
 fardu
 faret
 farfale
@@ -34499,6 +34508,7 @@ fasilkom
 fasioliasis
 fasiolopsiasis
 fasiotomi
+fasiq
 fasis
 fasisme
 fasistis
@@ -34537,6 +34547,7 @@ fatan
 fatanah
 fatele
 fathah
+fathonah
 fatig
 fatihah
 fatik
@@ -38316,6 +38327,7 @@ ghaib
 ghana
 ghebay
 ghetto
+ghibah
 ghoib
 ghosting
 gia
@@ -39908,6 +39920,7 @@ hadapkan
 hadar
 hadas
 hadat
+hadats
 hadean
 hadefobia
 hadeh
@@ -39922,6 +39935,7 @@ hadirin
 hadirkan
 hadirnya
 hadis
+hadits
 hadomi
 hadrah
 hadramaut
@@ -39946,6 +39960,7 @@ hafalkan
 hafalnya
 hafefobia
 hafen
+hafidz
 hafiz
 hafizah
 haflah
@@ -40645,6 +40660,7 @@ haulalahe
 haumea
 haunt
 haup
+hauqalah
 haur
 hauri
 haus
@@ -40671,6 +40687,7 @@ hawek
 hawiah
 hawik
 hawil
+hawiyah
 hawoan
 hawortia
 hawu
@@ -42820,6 +42837,7 @@ husupana
 hut
 huta
 hutak
+hutamah
 hutan
 hutang
 hutangan
@@ -42974,6 +42992,7 @@ idarah
 idaran
 idas
 idat
+iddah
 ide
 ideal
 idealis
@@ -43682,6 +43701,7 @@ inau
 inaugurasi
 inauguratif
 inawa
+inayah
 inayat
 inbox
 inbreng
@@ -43855,6 +43875,7 @@ infantisida
 infantometer
 infantorium
 infantri
+infaq
 infark
 infarktus
 infauna
@@ -45242,6 +45263,7 @@ istirja
 istislah
 istislam
 istisna
+istisqa
 istitaah
 istiwa
 istora
@@ -45488,6 +45510,7 @@ jaha
 jahakeling
 jahan
 jahanam
+jahannam
 jahar
 jaharu
 jahas
@@ -49574,6 +49597,7 @@ karoka
 karoksak
 karol
 karom
+karomah
 karombian
 karon
 karong
@@ -56225,6 +56249,7 @@ khamir
 khamsin
 khamzab
 khan
+khandaq
 khanggai
 khanjar
 khanzab
@@ -56300,6 +56325,7 @@ khos
 khotbah
 khotbahnya
 khote
+khotib
 khrenovina
 khrushchev
 khubuz
@@ -60942,6 +60968,7 @@ ladou
 ladrang
 ladu
 ladung
+laduni
 ladur
 lae
 laeb
@@ -64788,6 +64815,7 @@ maahalatepa
 maaholal
 maainan
 maakak
+maal
 maalani
 maanau
 maani
@@ -64883,6 +64911,7 @@ madan
 madang
 madani
 madaniah
+madaniyah
 madar
 madarat
 madarsah
@@ -64941,6 +64970,7 @@ madyamaka
 madyan
 madyapada
 madyawisma
+madzhab
 maecenas
 maegilat
 maelao
@@ -64998,6 +65028,7 @@ magetan
 magfirah
 magfirat
 magha
+maghfirah
 maghrib
 magi
 magik
@@ -65945,6 +65976,7 @@ manan
 manana
 mananta
 manapun
+manaqib
 manaru
 manas
 manasai
@@ -66489,6 +66521,7 @@ mapuk
 mapur
 mapurondo
 maputo
+maqam
 maqdaq
 maquis
 mar
@@ -67064,6 +67097,7 @@ matuuta
 mau
 maub
 maudan
+maudu
 mauesi
 maui
 mauizah
@@ -67091,6 +67125,7 @@ mauludan
 maulukaporona
 maulupamulana
 maumere
+maunah
 maung
 mauni
 maunya
@@ -67107,6 +67142,7 @@ mauweng
 mauz
 mawa
 mawadah
+mawaddah
 mawai
 mawaih
 mawajik
@@ -81491,10 +81527,12 @@ mipil
 mipis
 mipmap
 mipster
+miqat
 mir
 mira
 mirah
 mirai
+miraj
 mirakel
 mirakh
 miranda
@@ -82585,6 +82623,7 @@ mubahalah
 mubal
 mubalig
 mubaligah
+mubaligh
 mubalikh
 mubarak
 mubarat
@@ -82668,6 +82707,7 @@ muhami
 muhammad
 muhammadiyah
 muharam
+muharram
 muhasabah
 muhau
 muhdas
@@ -83156,6 +83196,7 @@ munjeng
 munjung
 munjungan
 munjut
+munkar
 munkei
 muno
 munong
@@ -83547,6 +83588,7 @@ muzakar
 muzakarah
 muzaki
 muzakir
+muzakki
 muzamil
 muzaraah
 muzawir
@@ -83718,6 +83760,7 @@ nakhoda
 nakhuh
 naki
 nakib
+nakir
 nako
 nakoda
 nakopol
@@ -83782,6 +83825,7 @@ nambul
 namdur
 nami
 namibia
+namimah
 namla
 namnam
 namoreyau
@@ -85152,6 +85196,7 @@ nidulus
 nidus
 nietig
 nifak
+nifaq
 nifas
 nig
 nigari
@@ -85385,6 +85430,7 @@ nisbah
 nisbahnya
 nisbi
 niscaya
+nisfu
 nisi
 nisin
 niskala
@@ -103471,8 +103517,11 @@ pyro
 python
 pyu
 pyuter
+qabul
 qada
 qadar
+qadha
+qadi
 qadim
 qadiri
 qadiriyah
@@ -103567,6 +103616,7 @@ rabar
 rabas
 rabasnya
 rabat
+rabbi
 rabdofobia
 rabdomiolisis
 rabdomiosarkoma
@@ -104316,6 +104366,7 @@ rapun
 rapung
 rapupu
 rapus
+raqib
 raraban
 raraha
 rarai
@@ -106143,6 +106194,7 @@ riwan
 riwayang
 riwayat
 riwayatnya
+riya
 riyadh
 riyal
 riyankure
@@ -108211,6 +108263,7 @@ saputan
 saputangan
 saputangannya
 sapuyung
+saqar
 sar
 sara
 saraba
@@ -112592,12 +112645,17 @@ sga
 sgi
 sgo
 sgot
+shadaqah
 shadiq
+shaf
 shafaq
 shafiq
+shahih
 shalat
+shalawat
 shams
 shank
+shaum
 shelf
 sherry
 shield
@@ -112744,6 +112802,7 @@ sidang
 sidangan
 sidat
 siddhakarya
+siddiq
 sidekah
 sidenreng
 sider
@@ -116476,6 +116535,7 @@ suttas
 sutura
 sutut
 suudzan
+suudzon
 suuk
 suul
 suulkhatimah
@@ -116828,6 +116888,7 @@ tabla
 tablatur
 tablet
 tablig
+tabligh
 tablo
 tabloid
 tabo
@@ -116879,6 +116940,7 @@ taci
 tacincang
 taco
 tada
+tadabbur
 tadabur
 tadaging
 tadah
@@ -116972,6 +117034,7 @@ tahaka
 tahal
 tahalak
 tahalil
+tahallul
 tahalul
 tahan
 tahana
@@ -116988,10 +117051,12 @@ tahapnya
 tahar
 taharah
 tahasak
+tahayul
 tahbis
 tahbisan
 tahbiskan
 taheheng
+tahfidz
 tahfifah
 tahfiz
 tahi
@@ -117004,6 +117069,7 @@ tahinya
 tahinyaana
 tahir
 tahiti
+tahiyat
 tahkik
 tahkikan
 tahkim
@@ -117487,6 +117553,7 @@ talawuwu
 talbang
 talbiah
 talbis
+talbiyah
 tale
 talea
 taleabrem
@@ -117549,6 +117616,7 @@ taloki
 talombo
 talon
 talondo
+talqin
 talu
 talub
 taluba
@@ -118455,6 +118523,7 @@ tawaf
 tawajuh
 tawak
 tawakal
+tawakkal
 tawal
 tawan
 tawanan
@@ -118493,6 +118562,7 @@ tawur
 tawuran
 tax
 taya
+tayammum
 tayamum
 tayang
 tayangan
@@ -122982,12 +123052,14 @@ tezi
 tfu
 tgipf
 tha
+thaharah
 thai
 thaif
 thailand
 thank
 thariq
 thariqat
+thawaf
 therawada
 theremin
 thereminis
@@ -125820,6 +125892,7 @@ uhf
 uho
 uht
 uhu
+uhud
 uhuk
 uhunduni
 uhup
@@ -127898,6 +127971,7 @@ waqaf
 war
 wara
 warahan
+warahmah
 warahmatullah
 warahmatullahi
 warak
@@ -128806,6 +128880,7 @@ yaitu
 yaja
 yajamana
 yajna
+yajuj
 yajurweda
 yajus
 yak

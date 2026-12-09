@@ -18375,6 +18375,19 @@ blustru
 blusuk
 blusukan
 bluwok
+bma
+bmad
+bmas
+bmd
+bme
+bmi
+bmkg
+bmn
+bmo
+bmt
+bmu
+bmup
+bmx
 boa
 boag
 boalemo
@@ -32176,6 +32189,7 @@ ekspat
 ekspatriasi
 ekspatriat
 ekspedisi
+ekspeditif
 ekspeditor
 ekspeditur
 ekspekstasi
@@ -37860,6 +37874,7 @@ geotektonik
 geoterm
 geotermal
 geotermi
+geotermis
 geotermometer
 geotrop
 geotropik
@@ -41451,6 +41466,7 @@ hidroksizin
 hidrokuinol
 hidrokuinon
 hidrolase
+hidrolik
 hidrolika
 hidrolipid
 hidrolisat
@@ -58007,6 +58023,7 @@ komposter
 kompot
 komprador
 komprang
+komprehensi
 komprehensif
 komprehensivitas
 komprei
@@ -58385,6 +58402,7 @@ konservatorium
 konsesi
 konsesif
 konsesional
+konsideran
 konsiderans
 konsiderasi
 konsideratif
@@ -58460,6 +58478,7 @@ konstruktif
 konstruktivisme
 konstruktivistik
 konstruktivitas
+konstruktor
 konsul
 konsulat
 konsulen
@@ -58502,6 +58521,7 @@ kontemporer
 konten
 kontenan
 kontender
+kontener
 konter
 kontes
 kontestan
@@ -58579,6 +58599,7 @@ kontributif
 kontributor
 kontrol
 kontrolan
+kontroler
 kontrolir
 kontroversi
 kontroversial
@@ -59585,6 +59606,7 @@ kronik
 kroniometri
 kronis
 kronisme
+krono
 kronobiologi
 kronobiotik
 kronofarmakologi
@@ -82734,6 +82756,7 @@ multidosis
 multiefek
 multienzim
 multietnik
+multietnis
 multifaktor
 multifaktorial
 multifase
@@ -82880,6 +82903,7 @@ multitahap
 multitalen
 multitalenta
 multitarif
+multitasking
 multiteisme
 multiteknologi
 multitemporal
@@ -100196,6 +100220,7 @@ plaket
 plakofobia
 plakoid
 plaksegel
+plakton
 plamir
 plan
 planar
@@ -100347,6 +100372,7 @@ plin
 plinplan
 plinteng
 plinti
+plintir
 plintit
 pliometrik
 pliometrika
@@ -101600,6 +101626,7 @@ praovulasi
 prap
 prapabrikasi
 prapalatal
+prapanca
 prapandang
 prapanen
 prapaskah
@@ -101863,6 +101890,7 @@ preoksigenasi
 preokular
 preokupasi
 preoperasi
+preparasi
 preparat
 preparatif
 preparator
@@ -102255,6 +102283,7 @@ propellent
 propemperda
 propena
 propenas
+propensi
 properdin
 properti
 propfan
@@ -102328,6 +102357,7 @@ prospeksi
 prospektif
 prospektor
 prospektus
+prosperitas
 prostagladin
 prostaglandin
 prostat
@@ -113571,6 +113601,7 @@ sistematika
 sistematis
 sistematisasi
 sistematisir
+sistemik
 sistemis
 sistemisasi
 sistemnya
@@ -113856,6 +113887,7 @@ skopometer
 skor
 skorbut
 skoria
+skoring
 skorpio
 skors
 skorsing
@@ -115109,6 +115141,7 @@ stin
 stink
 stint
 stip
+stipel
 stipendium
 stipul
 stipulasi
@@ -115155,6 +115188,7 @@ stoper
 stopkeran
 stopkontak
 stoples
+stopmap
 stopwatch
 stori
 storm
@@ -115204,7 +115238,9 @@ striasi
 striatum
 strigidae
 striker
+striknin
 striktur
+striktura
 strimin
 stringendo
 stringent
@@ -115246,6 +115282,7 @@ studen
 studi
 studinya
 studio
+studium
 stuko
 stum
 stunk
@@ -115430,15 +115467,19 @@ subrutin
 subsatgas
 subsatker
 subsegmen
+subseksi
 subsektor
 subser
+subseri
 subsidens
 subsider
 subsidi
 subsidiaritas
+subsidier
 subsisi
 subsistem
 subsisten
+subsistensi
 subskala
 subskrip
 subsonik
@@ -115463,6 +115504,7 @@ substratum
 substruktur
 subsuku
 subteks
+subtema
 subtes
 subtidal
 subtil
@@ -115475,6 +115517,7 @@ subtraksi
 subtraktif
 subtribus
 subtropik
+subtropis
 subtugas
 subuco
 subuh
@@ -118785,6 +118828,7 @@ teleseismik
 teleseri
 teleskop
 teleskopik
+teleskopis
 teleskopium
 telestesia
 telesurvei
@@ -121380,6 +121424,7 @@ termiskin
 termistor
 termitigasi
 termitisida
+termo
 termobarik
 termobilisasi
 termodali
@@ -124213,6 +124258,7 @@ transkutan
 translasi
 translasional
 translatif
+translator
 transliterasi
 translok
 translokasi
@@ -124346,6 +124392,7 @@ triangulum
 trias
 triase
 triasilgliserol
+triathlon
 triatlon
 tribal
 tribalisme
@@ -124504,6 +124551,7 @@ tripliek
 triplik
 triploblastik
 triploid
+triploit
 tripmeter
 tripod
 tripofobia

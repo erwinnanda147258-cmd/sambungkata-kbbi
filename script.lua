@@ -617,7 +617,8 @@ local BRUTAL_COUNTER_WORDS_LIST = {
     "mbah", "mbak", "mbakyu", "mbeling", "mbilung", "mbabane", "mbadek", "mbalung",
     "mpok", "mpu", "mpasi", "mpiri",
     "nsaid", "nkri", "nko", "ntus", "rfid", "rna", "rnase", "ldii", "ldopa", "ldpe",
-    "tte", "ttu", "ttki", "iito", "iiu", "iiv", "iia", "iie", "eeg", "eews", "eeata",
+    "bmi", "bma", "bme", "bmo", "bmu", "bmad", "bmas", "bmup", "bmkg", "bmn", "bmt", "bmd", "bmx",
+    "tte", "ttu", "ttki", "ttd", "ttg", "iito", "iiu", "iiv", "iia", "iie", "eeg", "eews", "eeata",
     "oogami", "oogenesis", "oolit", "oologi", "oosfer", "oosit", "oospora", "ooteka", "ookinet", "ookinesis",
     "ooforitis", "ooforektomi", "oogonium", "oogonia", "ooglea", "aanmaning", "aabi", "uuds", "uupa", "uuspn",
     "llama", "llano", "llanero", "lloyd", "llaj", "ssat", "sscasn", "ssgi",
@@ -1892,9 +1893,10 @@ local function LoadDictionary()
         table.clear(Prefix2Remaining)
         local count = 0
 
-        local function RegisterWord(rawWord)
+        local function RegisterWord(rawWord, allowAcronym)
             local word = string.lower(string.gsub(rawWord or "", "%s+", ""))
-            if #word >= 3 and not WordSet[word] and string.match(word, "^%a+$") and string.match(word, "[aiueo]") then
+            if #word >= 3 and not WordSet[word] and string.match(word, "^%a+$")
+                and (allowAcronym or string.match(word, "[aiueo]")) then
                 WordSet[word] = true
                 count += 1
 
@@ -1945,7 +1947,7 @@ local function LoadDictionary()
             RegisterWord(w)
         end
         for _, w in ipairs(BRUTAL_COUNTER_WORDS_LIST) do
-            RegisterWord(w)
+            RegisterWord(w, true)
         end
 
         for _, bucket in pairs(BrutalBuckets) do
@@ -2214,14 +2216,15 @@ local IGNORED_UI_TOKENS = {
     shop = true, play = true, mute = true, chat = true, menu = true,
 }
 
-local function ExtractShortPrefix(rawText)
+local function ExtractShortPrefix(rawText, allowAllAlpha)
     if typeof(rawText) ~= "string" then
         return nil
     end
     local stripped = string.gsub(rawText, "<[^>]+>", "")
     local trimmed = string.match(stripped, "^%s*(.-)%s*$") or ""
     local lower = string.lower(trimmed)
-    if #lower >= 1 and #lower <= 4 and string.match(lower, "^%a+$") and not IGNORED_UI_TOKENS[lower] then
+    if #lower >= 1 and #lower <= 5 and string.match(lower, "^%a+$")
+        and (allowAllAlpha or not IGNORED_UI_TOKENS[lower]) then
         return lower
     end
     return nil
@@ -2239,7 +2242,7 @@ local function DetectPromptFromPlayerGui(playerGui)
                 local inline = string.match(lowerText, "starts%s+with%s*:?%s*(%a+)")
                     or string.match(lowerText, "awalan%s*:?%s*(%a+)")
                     or string.match(lowerText, "dimulai%s*:?%s*(%a+)")
-                if inline and #inline >= 1 and #inline <= 4 and not IGNORED_UI_TOKENS[inline] then
+                if inline and #inline >= 1 and #inline <= 5 then
                     return inline
                 end
 
@@ -2251,7 +2254,8 @@ local function DetectPromptFromPlayerGui(playerGui)
                             if sibling ~= obj and sibling:IsA("TextLabel") and IsInstanceVisible(sibling, playerGui) then
                                 local dist = (sibling.AbsolutePosition - originPos).Magnitude
                                 if dist <= 220 then
-                                    local found = ExtractShortPrefix(sibling.Text)
+                                    -- Di samping label "Starts with:" / "Awalan:", izinkan semua 1-5 huruf termasuk ping/menu/auto/pro!
+                                    local found = ExtractShortPrefix(sibling.Text, true)
                                     if found then
                                         return found
                                     end
@@ -3053,7 +3057,51 @@ local function StartAutoDetectLoop()
     end)
 end
 
--- // 9C. AUTO-TRACK KATA TERPAKAI (DIRI SENDIRI & PEMAIN LAIN) //
+-- // 9C. AUTO-TRACK KATA TERPAKAI (KHUSUS SAAT SEDANG DUDUK & HANYA PEMAIN DI MEJA KITA!) //
+local function IsLocalPlayerSeatedInMatch()
+    local lp = Players.LocalPlayer
+    local char = lp and lp.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health <= 0 then
+        return false
+    end
+    return hum.Sit or (hum.SeatPart ~= nil)
+end
+
+local function IsPlayerAtMyTable(otherPlr, maxRadius)
+    if not IsLocalPlayerSeatedInMatch() or not otherPlr then
+        return false
+    end
+    local lp = Players.LocalPlayer
+    if otherPlr == lp then
+        return true
+    end
+
+    local myChar = lp.Character
+    local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+    local myRoot = (myHum and myHum.SeatPart) or (myChar and myChar:FindFirstChild("HumanoidRootPart"))
+    if not myRoot then
+        return false
+    end
+
+    local otherChar = otherPlr.Character
+    local otherHum = otherChar and otherChar:FindFirstChildOfClass("Humanoid")
+    if not otherHum or otherHum.Health <= 0 then
+        return false
+    end
+    -- Pemain lawan harus juga sedang duduk di meja (bukan orang yang lewat di lobi)
+    if not (otherHum.Sit or otherHum.SeatPart ~= nil) then
+        return false
+    end
+
+    local otherRoot = otherHum.SeatPart or otherChar:FindFirstChild("HumanoidRootPart")
+    if not otherRoot then
+        return false
+    end
+
+    return (otherRoot.Position - myRoot.Position).Magnitude <= (maxRadius or 30)
+end
+
 local function ExtractSingleValidWord(rawText)
     if typeof(rawText) ~= "string" then
         return nil
@@ -3069,6 +3117,10 @@ end
 
 local function MarkExternalWordUsed(word, sourceName)
     if IsDestroyed or not IsDictionaryLoaded or not word then
+        return
+    end
+    -- Hanya tandai kata terpakai saat kita benar-benar sedang duduk & main di meja!
+    if not IsLocalPlayerSeatedInMatch() then
         return
     end
     if UsedWords[word] or not WordSet[word] then
@@ -3129,7 +3181,7 @@ local function StartUsedWordTrackers()
     local lastTypedBuffer = ""
 
     local function CommitManualBuffer(textBox)
-        if IsAutoTyping then
+        if IsAutoTyping or not IsLocalPlayerSeatedInMatch() then
             lastTypedBuffer = ""
             return
         end
@@ -3142,7 +3194,7 @@ local function StartUsedWordTrackers()
     end
 
     TrackConnection(UserInputService.TextBoxFocused:Connect(function(textBox)
-        if IsDestroyed or IsAutoTyping or not textBox
+        if IsDestroyed or IsAutoTyping or not IsLocalPlayerSeatedInMatch() or not textBox
             or textBox == SearchBox or textBox == SuffixBox
             or textBox:IsDescendantOf(ScreenGui) then
             return
@@ -3154,7 +3206,7 @@ local function StartUsedWordTrackers()
         lastTypedBuffer = textBox.Text or ""
 
         activeBoxConn = TrackConnection(textBox:GetPropertyChangedSignal("Text"):Connect(function()
-            if IsDestroyed or IsAutoTyping then return end
+            if IsDestroyed or IsAutoTyping or not IsLocalPlayerSeatedInMatch() then return end
             local current = textBox.Text or ""
             if #current > 0 then
                 lastTypedBuffer = current
@@ -3180,11 +3232,23 @@ local function StartUsedWordTrackers()
     if TextChatService then
         pcall(function()
             TrackConnection(TextChatService.MessageReceived:Connect(function(message)
-                if IsDestroyed or not message then return end
+                if IsDestroyed or not message or not IsLocalPlayerSeatedInMatch() then return end
+                local senderPlr = nil
+                if message.TextSource then
+                    if message.TextSource.UserId then
+                        senderPlr = Players:GetPlayerByUserId(message.TextSource.UserId)
+                    end
+                    if not senderPlr and message.TextSource.Name then
+                        senderPlr = Players:FindFirstChild(message.TextSource.Name)
+                    end
+                end
+                -- Abaikan chat dari pemain di meja lain atau pemain yang sedang berdiri di lobi!
+                if not senderPlr or not IsPlayerAtMyTable(senderPlr, 30) then
+                    return
+                end
                 local word = ExtractSingleValidWord(message.Text)
                 if word then
-                    local sender = (message.TextSource and message.TextSource.Name) or "Chat"
-                    MarkExternalWordUsed(word, sender)
+                    MarkExternalWordUsed(word, senderPlr.Name)
                 end
             end))
         end)
@@ -3192,7 +3256,8 @@ local function StartUsedWordTrackers()
 
     local function HookPlayerChat(plr)
         TrackConnection(plr.Chatted:Connect(function(msg)
-            if IsDestroyed then return end
+            if IsDestroyed or not IsLocalPlayerSeatedInMatch() then return end
+            if not IsPlayerAtMyTable(plr, 30) then return end
             local word = ExtractSingleValidWord(msg)
             if word then
                 MarkExternalWordUsed(word, plr.Name)
@@ -3209,40 +3274,43 @@ local function StartUsedWordTrackers()
         local labelState = setmetatable({}, { __mode = "k" })
 
         while not IsDestroyed do
-            if IsDictionaryLoaded then
+            if IsDictionaryLoaded and IsLocalPlayerSeatedInMatch() then
                 for _, plr in ipairs(Players:GetPlayers()) do
-                    local char = plr.Character
-                    if char then
-                        local plrNameLower = string.lower(plr.Name)
-                        local displayLower = string.lower(plr.DisplayName or "")
+                    -- Hanya pantau BillboardGui pemain yang DUDUK DI MEJA KITA (radius 30 stud), abaikan meja lain!
+                    if IsPlayerAtMyTable(plr, 30) then
+                        local char = plr.Character
+                        if char then
+                            local plrNameLower = string.lower(plr.Name)
+                            local displayLower = string.lower(plr.DisplayName or "")
 
-                        for _, obj in ipairs(char:GetDescendants()) do
-                            if obj:IsA("BillboardGui") and obj.Enabled then
-                                for _, child in ipairs(obj:GetDescendants()) do
-                                    if child:IsA("TextLabel") and child.Visible then
-                                        local stripped = string.gsub(child.Text or "", "<[^>]+>", "")
-                                        local curr = string.lower(string.match(stripped, "^%s*(.-)%s*$") or "")
+                            for _, obj in ipairs(char:GetDescendants()) do
+                                if obj:IsA("BillboardGui") and obj.Enabled then
+                                    for _, child in ipairs(obj:GetDescendants()) do
+                                        if child:IsA("TextLabel") and child.Visible then
+                                            local stripped = string.gsub(child.Text or "", "<[^>]+>", "")
+                                            local curr = string.lower(string.match(stripped, "^%s*(.-)%s*$") or "")
 
-                                        if curr ~= plrNameLower and curr ~= displayLower then
-                                            local state = labelState[child]
-                                            if not state then
-                                                labelState[child] = { text = curr, ticks = 0 }
-                                            else
-                                                local prev = state.text
-                                                if curr ~= prev then
-                                                    if #prev >= 3 and WordSet[prev] then
-                                                        local isStillTypingSame = (#curr > #prev and string.sub(curr, 1, #prev) == prev)
-                                                        if not isStillTypingSame then
-                                                            MarkExternalWordUsed(prev, plr.Name)
-                                                        end
-                                                    end
-                                                    state.text = curr
-                                                    state.ticks = 0
+                                            if curr ~= plrNameLower and curr ~= displayLower then
+                                                local state = labelState[child]
+                                                if not state then
+                                                    labelState[child] = { text = curr, ticks = 0 }
                                                 else
-                                                    if #curr >= 3 and WordSet[curr] and not UsedWords[curr] then
-                                                        state.ticks += 1
-                                                        if state.ticks >= 2 then
-                                                            MarkExternalWordUsed(curr, plr.Name)
+                                                    local prev = state.text
+                                                    if curr ~= prev then
+                                                        if #prev >= 3 and WordSet[prev] then
+                                                            local isStillTypingSame = (#curr > #prev and string.sub(curr, 1, #prev) == prev)
+                                                            if not isStillTypingSame then
+                                                                MarkExternalWordUsed(prev, plr.Name)
+                                                            end
+                                                        end
+                                                        state.text = curr
+                                                        state.ticks = 0
+                                                    else
+                                                        if #curr >= 3 and WordSet[curr] and not UsedWords[curr] then
+                                                            state.ticks += 1
+                                                            if state.ticks >= 2 then
+                                                                MarkExternalWordUsed(curr, plr.Name)
+                                                            end
                                                         end
                                                     end
                                                 end
@@ -3254,6 +3322,9 @@ local function StartUsedWordTrackers()
                         end
                     end
                 end
+            else
+                -- Saat belum duduk di meja, bersihkan cache label agar kata lama tidak langsung terdeteksi begitu duduk
+                table.clear(labelState)
             end
             task.wait(0.35)
         end

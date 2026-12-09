@@ -88,7 +88,7 @@ local CONFIG = {
     ANTI_AFK_MAX_INTERVAL = 18,
     DEAD_END_SCAN_LIMIT = 140,     -- Jumlah kandidat yang dipindai Dead-End Radar tiap pencarian
     AUTO_SEAT_SCAN_INTERVAL = 2.2, -- Cek kursi kosong tiap 2.2 detik saat Auto-Seat aktif
-    AUTO_SEAT_ALONE_SWITCH = 45,   -- Pindah meja jika duduk sendirian > 45 detik dan ada meja lain berpenghuni
+    AUTO_SEAT_WAIT_TIMEOUT = 60,   -- Jika duduk 1 menit (60 detik) belum mulai -> tekan Leave & cari kursi lain
     BLACKLIST_FILE = "SambungKataKiller_Blacklist.txt", -- File permanen untuk kata yang ditolak server game
     -- Kecepatan Auto-Type (detik per huruf, ada variasi ritme natural & mikro-typo manusiawi)
     TYPE_SPEEDS = {
@@ -1039,6 +1039,7 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 10) == "Cari kursi"
         or string.sub(text, 1, 10) == "Menuju kur"
         or string.sub(text, 1, 7) == "Menekan"
+        or string.sub(text, 1, 7) == "1 menit"
         or string.sub(text, 1, 5) == "Duduk" then
         TitleLabel.Text = text
         TitleLabel.TextColor3 = color or COLORS.ACCENT_TEXT
@@ -3291,10 +3292,44 @@ local function StartAntiAfk()
     end)
 end
 
--- // 9E. AUTO-SEAT (OTOMATIS CARI KURSI PERTANDINGAN + AUTO-RESET MATCH) //
+-- // 9E. AUTO-SEAT (OTOMATIS CARI KURSI, FILTER JOIN vs SPECTATE, LEAVE 1 MENIT & AUTO-RESET) //
 local function StartAutoSeatLoop()
     local localPlayer = Players.LocalPlayer
     if not localPlayer then return end
+
+    local AvoidTables = {} -- Daftar posisi meja yang baru ditinggalkan (cooldown 50 detik agar tidak balik ke meja yang sama)
+
+    local function ContainsSpectateText(rawStr)
+        if typeof(rawStr) ~= "string" or #rawStr == 0 then return false end
+        local s = string.lower(rawStr)
+        return string.find(s, "spectat", 1, true) ~= nil
+            or string.find(s, "tonton", 1, true) ~= nil
+            or string.find(s, "nonton", 1, true) ~= nil
+            or string.find(s, "penonton", 1, true) ~= nil
+            or string.find(s, "watch", 1, true) ~= nil
+            or string.find(s, "observe", 1, true) ~= nil
+            or string.find(s, "view", 1, true) ~= nil
+            or string.find(s, "lihat", 1, true) ~= nil
+            or string.find(s, "intip", 1, true) ~= nil
+    end
+
+    local function IsTableAvoided(pos)
+        local now = os.clock()
+        for i = #AvoidTables, 1, -1 do
+            local item = AvoidTables[i]
+            if now >= item.untilTime then
+                table.remove(AvoidTables, i)
+            elseif (pos - item.pos).Magnitude <= 26 then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function MarkTableAvoided(pos, duration)
+        if not pos then return end
+        table.insert(AvoidTables, { pos = pos, untilTime = os.clock() + (duration or 50) })
+    end
 
     local function IsValidMatchSeat(seat)
         if not seat or not seat.Parent then return false end
@@ -3302,8 +3337,9 @@ local function StartAutoSeatLoop()
         if seat.Disabled or seat.Occupant ~= nil then return false end
         local pos = seat.Position
         if pos.Y < -50 then return false end
+        if IsTableAvoided(pos) then return false end
         local fullLower = string.lower(seat:GetFullName())
-        if string.find(fullLower, "spectat", 1, true)
+        if ContainsSpectateText(fullLower)
             or string.find(fullLower, "shop", 1, true)
             or string.find(fullLower, "store", 1, true)
             or string.find(fullLower, "afk", 1, true) then
@@ -3439,16 +3475,22 @@ local function StartAutoSeatLoop()
     local function ScoreJoinButton(btn)
         local txt = GetButtonCombinedText(btn)
         local nameLower = string.lower(btn.Name or "")
+        local parentName = btn.Parent and string.lower(btn.Parent.Name or "") or ""
         local fullLower = string.lower(btn:GetFullName())
 
-        -- Abaikan tombol keluar, batal, toko, VIP, spectate, sosial media
-        if string.find(txt, "leave", 1, true) or string.find(txt, "keluar", 1, true)
+        -- KETAT: Tolak SEMUA tombol menonton / spectate / full / sedang main / keluar / toko / VIP
+        if ContainsSpectateText(txt) or ContainsSpectateText(nameLower) or ContainsSpectateText(parentName)
+            or string.find(txt, "full", 1, true) or string.find(txt, "penuh", 1, true)
+            or string.find(txt, "in progress", 1, true) or string.find(txt, "sedang main", 1, true)
+            or string.find(txt, "berlangsung", 1, true)
+            or string.find(txt, "leave", 1, true) or string.find(txt, "keluar", 1, true)
             or string.find(txt, "exit", 1, true) or string.find(txt, "cancel", 1, true)
-            or string.find(txt, "batal", 1, true) or string.find(txt, "shop", 1, true)
+            or string.find(txt, "batal", 1, true) or string.find(txt, "stand", 1, true)
+            or string.find(txt, "berdiri", 1, true) or string.find(txt, "shop", 1, true)
             or string.find(txt, "store", 1, true) or string.find(txt, "vip", 1, true)
-            or string.find(txt, "spectat", 1, true) or string.find(txt, "group", 1, true)
-            or string.find(txt, "discord", 1, true) or string.find(txt, "buy", 1, true)
-            or string.find(txt, "beli", 1, true) or string.find(txt, "robux", 1, true)
+            or string.find(txt, "group", 1, true) or string.find(txt, "discord", 1, true)
+            or string.find(txt, "buy", 1, true) or string.find(txt, "beli", 1, true)
+            or string.find(txt, "robux", 1, true)
             or string.find(fullLower, "shop", 1, true) or string.find(fullLower, "store", 1, true) then
             return -1
         end
@@ -3457,21 +3499,91 @@ local function StartAutoSeatLoop()
         if txt == "join" or txt == "duduk" or txt == "sit" or txt == "gabung"
             or txt == "join table" or txt == "join game" or txt == "join match"
             or txt == "join seat" or txt == "masuk" then
-            return 120
+            return 130
         end
 
         if string.find(txt, "join", 1, true) or string.find(txt, "duduk", 1, true)
             or string.find(txt, "gabung", 1, true) or string.find(txt, "sit", 1, true) then
-            return 90
+            return 95
         end
 
-        if string.find(nameLower, "join", 1, true) or string.find(nameLower, "duduk", 1, true)
+        -- Hanya terima berdasarkan nama tombol jika teksnya kosong (misal tombol ikon) & bukan spectate
+        if #txt == 0 and (string.find(nameLower, "join", 1, true) or string.find(nameLower, "duduk", 1, true)
             or string.find(nameLower, "sitbtn", 1, true) or nameLower == "sit"
-            or string.find(nameLower, "gabung", 1, true) then
-            return 75
+            or string.find(nameLower, "gabung", 1, true)) then
+            return 70
         end
 
         return -1
+    end
+
+    local function FindAndClickLeaveButton(playerGui)
+        if not playerGui then return false end
+        local bestBtn = nil
+        local bestScore = -1
+
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and obj.Active
+                and IsInstanceVisible(obj, playerGui) then
+                local sz = obj.AbsoluteSize
+                if sz.X >= 20 and sz.Y >= 16 then
+                    local txt = GetButtonCombinedText(obj)
+                    local nameLower = string.lower(obj.Name or "")
+                    local sc = -1
+
+                    -- Jangan klik tombol keluar Roblox / menu pengaturan / batal
+                    if not string.find(txt, "roblox", 1, true)
+                        and not string.find(txt, "cancel", 1, true)
+                        and not string.find(txt, "batal", 1, true) then
+                        if txt == "leave" or txt == "leave table" or txt == "leave seat"
+                            or txt == "leave match" or txt == "keluar" or txt == "berdiri"
+                            or txt == "stand" or txt == "stand up" then
+                            sc = 120
+                        elseif string.find(txt, "leave", 1, true) or string.find(txt, "keluar", 1, true)
+                            or string.find(txt, "berdiri", 1, true) or string.find(txt, "stand", 1, true) then
+                            sc = 90
+                        elseif #txt == 0 and (string.find(nameLower, "leave", 1, true)
+                            or string.find(nameLower, "keluar", 1, true)
+                            or string.find(nameLower, "stand", 1, true)) then
+                            sc = 70
+                        end
+                    end
+
+                    if sc > bestScore then
+                        bestScore = sc
+                        bestBtn = obj
+                    end
+                end
+            end
+        end
+
+        if bestBtn then
+            ClickJoinButton(bestBtn)
+            return true
+        end
+        return false
+    end
+
+    local function FindAndClickStopSpectate(playerGui)
+        if not playerGui then return false end
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and obj.Active
+                and IsInstanceVisible(obj, playerGui) then
+                local txt = GetButtonCombinedText(obj)
+                if (string.find(txt, "stop", 1, true) or string.find(txt, "exit", 1, true)
+                    or string.find(txt, "berhenti", 1, true) or string.find(txt, "keluar", 1, true)
+                    or string.find(txt, "leave", 1, true))
+                    and ContainsSpectateText(txt) then
+                    ClickJoinButton(obj)
+                    return true
+                end
+            end
+        end
+        return false
     end
 
     local function FindAndClickJoinButton(playerGui, seat)
@@ -3529,33 +3641,38 @@ local function StartAutoSeatLoop()
             triggered = true
         end
 
-        -- 2. Picu ProximityPrompt di sekitar kursi / karakter (radius 16 stud)
+        -- 2. Picu ProximityPrompt di sekitar kursi / karakter (radius 16 stud) — WAJIB tolak prompt Spectate/Tonton!
         if seat or rootPart then
             local refPos = (seat and seat.Position) or rootPart.Position
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("ProximityPrompt") and obj.Enabled then
-                    local parentPart = obj.Parent
-                    local pPos = nil
-                    if parentPart and parentPart:IsA("BasePart") then
-                        pPos = parentPart.Position
-                    elseif parentPart and parentPart:IsA("Attachment") then
-                        pPos = parentPart.WorldPosition
-                    elseif parentPart and parentPart:IsA("Model") and parentPart.PrimaryPart then
-                        pPos = parentPart.PrimaryPart.Position
-                    end
-                    if pPos and (pPos - refPos).Magnitude <= 16 then
-                        if typeof(fireproximityprompt) == "function" then
-                            pcall(fireproximityprompt, obj)
-                            triggered = true
+                    local promptText = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
+                    if not ContainsSpectateText(promptText) then
+                        local parentPart = obj.Parent
+                        local pPos = nil
+                        if parentPart and parentPart:IsA("BasePart") then
+                            pPos = parentPart.Position
+                        elseif parentPart and parentPart:IsA("Attachment") then
+                            pPos = parentPart.WorldPosition
+                        elseif parentPart and parentPart:IsA("Model") and parentPart.PrimaryPart then
+                            pPos = parentPart.PrimaryPart.Position
                         end
-                        if obj.KeyboardKeyCode and obj.KeyboardKeyCode ~= Enum.KeyCode.Unknown then
-                            SendSingleKey(obj.KeyboardKeyCode)
-                            triggered = true
+                        if pPos and (pPos - refPos).Magnitude <= 16 then
+                            if typeof(fireproximityprompt) == "function" then
+                                pcall(fireproximityprompt, obj)
+                                triggered = true
+                            end
+                            if obj.KeyboardKeyCode and obj.KeyboardKeyCode ~= Enum.KeyCode.Unknown then
+                                SendSingleKey(obj.KeyboardKeyCode)
+                                triggered = true
+                            end
                         end
                     end
                 elseif obj:IsA("ClickDetector") and typeof(fireclickdetector) == "function" then
                     local parentPart = obj.Parent
-                    if parentPart and parentPart:IsA("BasePart") and (parentPart.Position - refPos).Magnitude <= 14 then
+                    if parentPart and parentPart:IsA("BasePart")
+                        and not ContainsSpectateText(parentPart:GetFullName())
+                        and (parentPart.Position - refPos).Magnitude <= 14 then
                         pcall(fireclickdetector, obj)
                         triggered = true
                     end
@@ -3692,6 +3809,7 @@ local function StartAutoSeatLoop()
         local wasSeated = false
         local seatedSince = 0
         local unseatedSince = 0
+        local matchStartedInSeat = false
 
         while not IsDestroyed do
             local character = localPlayer.Character
@@ -3705,30 +3823,52 @@ local function StartAutoSeatLoop()
                     if not wasSeated then
                         wasSeated = true
                         seatedSince = os.clock()
+                        matchStartedInSeat = false
                     end
 
-                    -- Jika Auto-Seat aktif & duduk sendirian terlalu lama sementara ada meja lain yg berisi pemain -> pindah meja!
-                    if AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui)
-                        and (os.clock() - seatedSince) >= CONFIG.AUTO_SEAT_ALONE_SWITCH then
+                    -- Deteksi apakah pertandingan sudah benar-benar mulai di kursi ini
+                    if not matchStartedInSeat then
+                        local activeInput = HasActiveGameInput(playerGui)
+                        local activePrompt = DetectPromptFromPlayerGui(playerGui)
+                        if activeInput or IsAutoTyping or (activePrompt ~= nil and #activePrompt > 0) then
+                            matchStartedInSeat = true
+                        end
+                    end
+
+                    -- Jika Auto-Seat aktif & duduk >= 1 menit (60 detik) belum mulai -> klik tombol LEAVE & cari kursi lain!
+                    if AutoSeatEnabled and not matchStartedInSeat and not IsAutoTyping and not HasActiveGameInput(playerGui)
+                        and (os.clock() - seatedSince) >= CONFIG.AUTO_SEAT_WAIT_TIMEOUT then
                         local curSeat = humanoid.SeatPart
-                        if curSeat then
-                            local otherSeat, otherOccupied, allSeats = FindBestAvailableSeat(rootPart, curSeat)
-                            local curOccupied = CountNearbyOccupiedSeats(curSeat, allSeats, 32)
-                            if curOccupied == 0 and otherSeat and otherOccupied > 0 then
-                                SetStatus("Cari kursi (meja ramai)...", COLORS.SEAT_TEXT)
-                                humanoid.Jump = true
-                                task.wait(0.6)
-                                if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit then
-                                    MoveAndSitOnSeat(character, humanoid, rootPart, otherSeat, playerGui)
-                                end
-                            else
-                                seatedSince = os.clock()
+                        local curPos = (curSeat and curSeat.Position) or rootPart.Position
+                        MarkTableAvoided(curPos, 50)
+
+                        SetStatus("1 menit blm mulai • Leave...", COLORS.CUSTOM_TEXT)
+                        local clickedLeave = FindAndClickLeaveButton(playerGui)
+                        task.wait(0.6)
+                        -- Jika masih duduk (tombol Leave tidak ada atau belum merespons), coba klik lagi + lompat sebagai cadangan
+                        if not IsDestroyed and (humanoid.Sit or humanoid.SeatPart ~= nil) then
+                            if not clickedLeave then
+                                FindAndClickLeaveButton(playerGui)
                             end
+                            humanoid.Jump = true
+                            task.wait(0.6)
+                        end
+
+                        if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit then
+                            wasSeated = false
+                            unseatedSince = os.clock()
+                            local nextSeat = FindBestAvailableSeat(rootPart, curSeat)
+                            if nextSeat then
+                                MoveAndSitOnSeat(character, humanoid, rootPart, nextSeat, playerGui)
+                            end
+                        else
+                            seatedSince = os.clock()
                         end
                     end
                 else
                     if wasSeated then
                         wasSeated = false
+                        matchStartedInSeat = false
                         unseatedSince = os.clock()
                         -- Match baru selesai / berdiri dari kursi: auto-reset riwayat kata agar siap match berikutnya!
                         if UsedCount > 0 and ResetUsedWords then
@@ -3738,9 +3878,15 @@ local function StartAutoSeatLoop()
 
                     -- Jika Auto-Seat aktif, tunggu jeda singkat (2.5 detik) lalu tekan Join / cari kursi pertandingan!
                     if AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui) then
+                        -- Jika tanpa sengaja sedang mode Spectate, otomatis keluar dulu
+                        if FindAndClickStopSpectate(playerGui) then
+                            SetStatus("Keluar mode Spectate...", COLORS.CUSTOM_TEXT)
+                            task.wait(0.5)
+                        end
+
                         local sinceStand = (unseatedSince > 0) and (os.clock() - unseatedSince) or 99
                         if sinceStand >= 2.5 then
-                            -- Cek dulu apakah tombol Join sudah tampil di layar (misal sudah berdiri di dekat kursi)
+                            -- Cek dulu apakah tombol Join (bukan Spectate!) sudah tampil di layar
                             if FindAndClickJoinButton(playerGui, nil) then
                                 SetStatus("Menekan tombol Join...", COLORS.SEAT_TEXT)
                                 task.wait(0.5)

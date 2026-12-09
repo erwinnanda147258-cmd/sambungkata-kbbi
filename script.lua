@@ -1,6 +1,6 @@
 --[[
     ============================================================================
-    SambungKataKiller v3 — Dual Mode (Santai/Lucu & Brutal), Counter & Anti-AFK
+    SambungKataKiller v4 — KBBI Bersih, Target & Counter IF/RF/DS/NT, Auto-Seat & Mode Tidur
     Target Executor : Delta Executor (Roblox Luau - Mobile & PC)
     Theme           : Modern Dark Slate + Emerald / Sky / Rose Mode Accents
     ============================================================================
@@ -44,6 +44,20 @@ if not okTcs then
     TextChatService = nil
 end
 
+local okRs, RunService = pcall(function()
+    return game:GetService("RunService")
+end)
+if not okRs then
+    RunService = nil
+end
+
+local okTp, TeleportService = pcall(function()
+    return game:GetService("TeleportService")
+end)
+if not okTp then
+    TeleportService = nil
+end
+
 local okVu, VirtualUser = pcall(function()
     return game:GetService("VirtualUser")
 end)
@@ -76,12 +90,12 @@ end
 local CONFIG = {
     DICTIONARY_URL = "https://raw.githubusercontent.com/erwinnanda147258-cmd/sambungkata-kbbi/refs/heads/main/kbbi.txt",
     MAX_RESULTS = 15,
-    WINDOW_WIDTH = 334,
+    WINDOW_WIDTH = 352,
     HEADER_HEIGHT = 24,
     FILTER_HEIGHT = 22,
     QUICKBAR_HEIGHT = 30,
-    COMPACT_HEIGHT = 80,       -- Mode default: Compact & ramping agar tidak menghalangi layar
-    EXPANDED_HEIGHT = 270,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
+    COMPACT_HEIGHT = 94,       -- Mode default: Compact (sudah termasuk baris counter SISA AWALAN)
+    EXPANDED_HEIGHT = 284,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
     AUTO_DETECT_INTERVAL = 0.28,
     MAX_AUTO_RETRIES_PER_TURN = 6, -- Otomatis coba hingga 6 kata berikutnya jika ditolak game (lebih cepat & aman di Ranked)
     ANTI_AFK_MIN_INTERVAL = 12,    -- Detak anti-AFK lebih cepat agar tidak terdeteksi AFK in-game
@@ -90,6 +104,20 @@ local CONFIG = {
     AUTO_SEAT_SCAN_INTERVAL = 2.2, -- Cek kursi kosong tiap 2.2 detik saat Auto-Seat aktif
     AUTO_SEAT_WAIT_TIMEOUT = 60,   -- Jika duduk 1 menit (60 detik) belum mulai -> tekan Leave & cari kursi lain
     BLACKLIST_FILE = "SambungKataKiller_Blacklist.txt", -- File permanen untuk kata yang ditolak server game
+    -- Counter awalan: tampilkan sisa kata KBBI yang BERAWALAN IF / RF / DS / NT (= jalan keluar lawan)
+    COUNTER_PREFIXES = { "if", "rf", "ds", "nt" },
+    -- MODE TIDUR (tombol ZZZ): akun tetap main sendiri, cari meja otomatis, hemat baterai & auto-rejoin
+    SLEEP_MAX_RETRIES = 12,        -- coba hingga 12 kata per giliran saat mode tidur aktif
+    SLEEP_FPS_CAP = 12,            -- batasi FPS saat tidur (hemat baterai & suhu HP)
+    SLEEP_FPS_RESTORE = 60,        -- FPS saat mode tidur dimatikan
+    SLEEP_REJOIN = true,           -- otomatis rejoin jika terputus / kena kick saat mode tidur aktif
+    SLEEP_REJOIN_DELAY = 6,
+    SLEEP_HOP_AFTER = 420,         -- detik tanpa match -> pindah server (butuh SCRIPT_URL, 0 = mati)
+    SLEEP_FLAG_FILE = "SambungKataKiller_Sleep.txt", -- penanda agar mode tidur lanjut otomatis setelah rejoin
+    SLEEP_RESUME_WINDOW = 900,     -- detik: lanjutkan mode tidur jika rejoin dalam rentang ini
+    -- Isi dengan URL raw script.lua milikmu agar script otomatis jalan lagi setelah rejoin / pindah server
+    -- (alternatif: simpan script.lua di folder autoexec Delta).
+    SCRIPT_URL = "",
     -- Kecepatan Auto-Type (detik per huruf, ada variasi ritme natural & mikro-typo manusiawi)
     TYPE_SPEEDS = {
         [1] = { name = "NRM", label = "Normal Santai", minDelay = 0.14, maxDelay = 0.24, typoChance = 0.16, hesitateChance = 0.08 },
@@ -125,6 +153,12 @@ local COLORS = {
     CUSTOM_STROKE = Color3.fromRGB(245, 158, 11),  -- #F59E0B
     TIER2_BG      = Color3.fromRGB(19, 78, 74),    -- #134E4A
     TIER2_TEXT    = Color3.fromRGB(94, 234, 212),  -- #5EEAD4
+    SLEEP_BG      = Color3.fromRGB(49, 46, 129),   -- #312E81 (Indigo gelap - Mode Tidur)
+    SLEEP_TEXT    = Color3.fromRGB(199, 210, 254), -- #C7D2FE
+    SLEEP_STROKE  = Color3.fromRGB(129, 140, 248), -- #818CF8
+    COUNTER_BG    = Color3.fromRGB(6, 95, 70),     -- #065F46 (Emerald tegas - Counter Awalan IF)
+    COUNTER_TEXT  = Color3.fromRGB(167, 243, 208), -- #A7F3D0
+    COUNTER_STROKE = Color3.fromRGB(52, 211, 153), -- #34D399
     USED_BG       = Color3.fromRGB(69, 10, 10),    -- #450A0A (Merah Redup)
     USED_STROKE   = Color3.fromRGB(153, 27, 27),   -- #991B1B
     USED_TEXT     = Color3.fromRGB(248, 113, 113), -- #F87171
@@ -165,6 +199,9 @@ local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
 local CurrentTopResults = {}
+local SleepModeEnabled = false -- Mode Tidur (tombol ZZZ): auto seat + auto type + hemat baterai + auto rejoin
+local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0 }
+local SleepRestore -- Forward declaration agar Cleanup bisa mengembalikan grafis/suara
 local TriggerAntiAfkPulse -- Forward declaration agar bisa dipanggil saat Auto-Type
 local ResetUsedWords      -- Forward declaration agar Auto-Seat bisa auto-reset tiap match baru
 
@@ -200,7 +237,7 @@ local function LoadBlacklist()
             local okRead, content = pcall(readfile, CONFIG.BLACKLIST_FILE)
             if okRead and typeof(content) == "string" then
                 for line in string.gmatch(content, "[^\r\n]+") do
-                    local w = string.lower(string.gsub(line, "%s+", ""))
+                    local w = string.lower((string.gsub(line, "%s+", "")))
                     if #w >= 3 and not RejectedWords[w] then
                         RejectedWords[w] = true
                         RejectedCount += 1
@@ -223,7 +260,7 @@ end
 
 local function AddWordToBlacklist(word)
     if typeof(word) ~= "string" then return false end
-    local w = string.lower(string.gsub(word, "%s+", ""))
+    local w = string.lower((string.gsub(word, "%s+", "")))
     if #w < 3 or RejectedWords[w] then
         return false
     end
@@ -243,461 +280,354 @@ local function AddWordToBlacklist(word)
 end
 
 -- // 3. SISTEM SKORING DUAL MODE: SANTAI (HARIAN & LUCU) vs BRUTAL (MEMATIKAN) //
+-- v4: SEMUA akhiran di bawah sudah DIVERIFIKASI punya kata asli di kbbi.txt (KBBI V + perluasan KBBI VI).
+-- Akhiran buatan / kata Inggris yang tidak lolos di game (yd, ax, q, v, w, y, j, ...) sudah DIHAPUS.
+-- Akhiran target utama: IF (602 kata), RF (30 kata), DS (1 kata: aids), NT (8 kata).
 local PRIORITY_1_SUFFIXES = {
-    { suffix = "yd", score = 124 },
-    { suffix = "ax", score = 123 },
-    { suffix = "ld", score = 122 },
-    { suffix = "tz", score = 121 },
-    { suffix = "rf", score = 120 },
-    { suffix = "rg", score = 119 },
-    { suffix = "lf", score = 118 },
-    { suffix = "lb", score = 117 },
-    { suffix = "ks", score = 116 },
-    { suffix = "ps", score = 115 },
-    { suffix = "kh", score = 114 },
-    { suffix = "lm", score = 113 },
-    { suffix = "ns", score = 112 },
-    { suffix = "rn", score = 111 },
-    { suffix = "rt", score = 110 },
-    { suffix = "rm", score = 109 },
-    { suffix = "rd", score = 109 },
+    -- Target utama: IF (lawan cuma punya 9 counter KBBI), RF / DS / NT (0 kata awalan sama = buntu total)
+    { suffix = "if", score = 140 },
+    { suffix = "rf", score = 138 },
+    { suffix = "ds", score = 136 },
+    { suffix = "nt", score = 134 },
+    -- Gugus konsonan asli KBBI V yang tidak punya satupun kata berawalan sama
+    { suffix = "ks", score = 126 },
+    { suffix = "ns", score = 124 },
+    { suffix = "rm", score = 122 },
+    { suffix = "rs", score = 120 },
+    { suffix = "rn", score = 118 },
+    { suffix = "rt", score = 116 },
+    { suffix = "rd", score = 114 },
+    { suffix = "rk", score = 112 },
+    { suffix = "rp", score = 110 },
     { suffix = "lt", score = 108 },
-    { suffix = "nt", score = 108 },
-    { suffix = "nk", score = 108 },
-    { suffix = "x",  score = 108 },
-    { suffix = "q",  score = 107 },
-    { suffix = "z",  score = 106 },
-    { suffix = "v",  score = 104 },
-    { suffix = "f",  score = 100 },
+    { suffix = "lm", score = 107 },
+    { suffix = "nk", score = 106 },
+    { suffix = "ts", score = 105 },
+    { suffix = "lk", score = 104 },
+    { suffix = "lf", score = 103 },
+    { suffix = "rg", score = 102 },
+    { suffix = "tt", score = 101 },
+    { suffix = "rb", score = 100 },
+    { suffix = "ls", score = 99 },
+    { suffix = "nd", score = 98 },
+    { suffix = "tz", score = 97 },
+    { suffix = "lp", score = 96 },
+    { suffix = "lb", score = 95 },
+    { suffix = "ie", score = 94 },
 }
 
-local BONUS_KILLER_SUFFIXES = {
-    "sk", "sp", "st", "kt", "pt", "lk", "lp", "ms", "ex", "ox", "ix", "ux",
-    "rk", "rs", "rb", "rp",
-    "nd", "mp", "mb", "sy", "ny", "w", "y", "j", "c",
-}
+local BONUS_KILLER_SUFFIXES = {} -- v4: dikosongkan (isi lama berupa akhiran yang tidak ada di KBBI)
 
 local PRIORITY_2_SUFFIXES = {
-    { suffix = "ang", score = 62 },
-    { suffix = "ing", score = 61 },
-    { suffix = "ung", score = 60 },
-    { suffix = "eng", score = 59 },
-    { suffix = "ong", score = 58 },
-    { suffix = "eo",  score = 57 },
-    { suffix = "io",  score = 56 },
-    { suffix = "ua",  score = 55 },
-    { suffix = "ia",  score = 54 },
-    { suffix = "eu",  score = 53 },
-    { suffix = "oe",  score = 53 },
-    { suffix = "ue",  score = 53 },
-    { suffix = "uo",  score = 53 },
-    { suffix = "oi",  score = 52 },
-    { suffix = "ui",  score = 52 },
-    { suffix = "ea",  score = 51 },
-    { suffix = "oa",  score = 51 },
-    { suffix = "ie",  score = 51 },
-    { suffix = "ai",  score = 50 },
-    { suffix = "au",  score = 50 },
-    { suffix = "ng",  score = 48 },
+    { suffix = "ue", score = 70 },
+    { suffix = "uo", score = 69 },
+    { suffix = "ii", score = 68 },
+    { suffix = "ea", score = 67 },
+    { suffix = "uu", score = 66 },
+    { suffix = "ee", score = 65 },
+    { suffix = "iu", score = 64 },
+    { suffix = "oa", score = 63 },
+    { suffix = "oe", score = 62 },
+    { suffix = "uz", score = 61 },
+    { suffix = "iz", score = 60 },
+    { suffix = "uf", score = 59 },
+    { suffix = "aa", score = 58 },
+    { suffix = "oo", score = 57 },
+    { suffix = "eo", score = 56 },
+    { suffix = "ia", score = 55 },
+    { suffix = "io", score = 54 },
+    { suffix = "ua", score = 53 },
+    { suffix = "ui", score = 52 },
+    { suffix = "oi", score = 51 },
+    { suffix = "eu", score = 50 },
+    { suffix = "ing", score = 49 },
+    { suffix = "ung", score = 48 },
+    { suffix = "ong", score = 47 },
+    { suffix = "eng", score = 46 },
+    { suffix = "ang", score = 45 },
+    { suffix = "ng", score = 44 },
 }
 
 local PRIORITY_3_SUFFIXES = {
     "ik", "uk", "ok", "ek", "is",
 }
 
--- Bank kata bawaan: Kata Lucu/Seru/Kocak (Mode Santai - Have Fun, mencakup A-Z)
+-- Counter prioritas jika akhiran target (IF/RF/DS/NT) muncul sebagai AWALAN soal dari lawan.
+-- Urutan: kata KBBI V yang 100% pasti lolos lebih dulu (ifrit, iftar, iftitah, ifah, ifumi), baru KBBI VI.
+local TARGET_COUNTER_RANK = {
+    ["ifrit"] = 1, ["iftar"] = 2, ["iftitah"] = 3, ["ifah"] = 4, ["ifumi"] = 5,
+    ["iftirasy"] = 6, ["ifa"] = 7, ["ifaa"] = 8, ["ifut"] = 9,
+}
+
+-- Lema tambahan KBBI VI (khusus -if/-rf/-nt & counter if-): tetap dipakai, tapi kata KBBI V diprioritaskan +6 dulu.
+local KBBI6_EXTRA_SET = {
+    ["abusif"] = true, ["adjudikatif"] = true, ["adrif"] = true, ["aferitif"] = true,
+    ["akreditif"] = true, ["aksentuatif"] = true, ["akulturatif"] = true, ["alienatif"] = true,
+    ["antimorf"] = true, ["antinosiseptif"] = true, ["antipasif"] = true, ["antiproliferatif"] = true,
+    ["atentif"] = true, ["auditif"] = true, ["autoregresif"] = true, ["autoritatif"] = true,
+    ["aversif"] = true, ["awaaktif"] = true, ["basaif"] = true, ["beralomorf"] = true,
+    ["beramorf"] = true, ["beranaglif"] = true, ["berkolektif"] = true, ["berkompetitif"] = true,
+    ["bioadhesif"] = true, ["bioglif"] = true, ["biopreservatif"] = true, ["dekonstruktif"] = true,
+    ["delegatif"] = true, ["deliberatif"] = true, ["depuratif"] = true, ["desisif"] = true,
+    ["difusif"] = true, ["dilutif"] = true, ["dimetomorf"] = true, ["distraktif"] = true,
+    ["divif"] = true, ["divisif"] = true, ["dodikif"] = true, ["dwitransitif"] = true,
+    ["efusif"] = true, ["ekatransitif"] = true, ["eksfoliatif"] = true, ["eksklamatif"] = true,
+    ["ekstrusif"] = true, ["elektrokonvulsif"] = true, ["enumeratif"] = true, ["erosif"] = true,
+    ["evolutif"] = true, ["fasilitatif"] = true, ["filoprogenetif"] = true, ["forint"] = true,
+    ["formulatif"] = true, ["fotoaktif"] = true, ["fotoprotektif"] = true, ["fragmentatif"] = true,
+    ["frekuentif"] = true, ["gastroprotektif"] = true, ["genetif"] = true, ["ginandromorf"] = true,
+    ["glif"] = true, ["hepatoprotektif"] = true, ["heteroaglutinatif"] = true,
+    ["heterofermantif"] = true, ["heteromorf"] = true, ["hidromorf"] = true, ["hiperagresif"] = true,
+    ["hiperreaktif"] = true, ["hipoaktif"] = true, ["hiposensitif"] = true, ["ifa"] = true,
+    ["ifaa"] = true, ["iftirasy"] = true, ["ifut"] = true, ["iluminatif"] = true,
+    ["imperfektif"] = true, ["inaktif"] = true, ["inefektif"] = true, ["ineratif"] = true,
+    ["infiltratif"] = true, ["inflamatif"] = true, ["injektif"] = true, ["inkonklusif"] = true,
+    ["inkuisitif"] = true, ["insensitif"] = true, ["insertif"] = true, ["insisif"] = true,
+    ["inspektif"] = true, ["interpretif"] = true, ["intersubjektif"] = true, ["intimidatif"] = true,
+    ["introspektif"] = true, ["intrusif"] = true, ["judikatif"] = true, ["kalkulatif"] = true,
+    ["kardioprotektif"] = true, ["kardioselektif"] = true, ["kemopreventif"] = true,
+    ["koherensif"] = true, ["kolokatif"] = true, ["komemoratif"] = true, ["kominutif"] = true,
+    ["kompilatif"] = true, ["komplementatif"] = true, ["komutatif"] = true, ["konsiliatif"] = true,
+    ["kontraintuitif"] = true, ["kontrastif"] = true, ["kotif"] = true, ["leitmotif"] = true,
+    ["malaadaptif"] = true, ["maladaptif"] = true, ["mediatif"] = true, ["memotif"] = true,
+    ["menakrif"] = true, ["metakognitif"] = true, ["mint"] = true, ["mukoadhesif"] = true,
+    ["multiobjektif"] = true, ["multitarif"] = true, ["neokonservatif"] = true, ["neomorf"] = true,
+    ["neurodegeneratif"] = true, ["neurogeneratif"] = true, ["nonablatif"] = true,
+    ["nonabrasif"] = true, ["nonadaptif"] = true, ["nonadhesif"] = true, ["nondestruktif"] = true,
+    ["nondirektif"] = true, ["nondiskriminatif"] = true, ["nonefektif"] = true, ["noneksklusif"] = true,
+    ["nonfiguratif"] = true, ["noninteraktif"] = true, ["nonintrusif"] = true, ["noninvasif"] = true,
+    ["nonkognitif"] = true, ["nonkompetitif"] = true, ["nonkomutatif"] = true, ["nonkonduktif"] = true,
+    ["nonkonservatif"] = true, ["nonkumulatif"] = true, ["nonnegatif"] = true, ["nosiseptif"] = true,
+    ["observatif"] = true, ["opresif"] = true, ["overprotektif"] = true, ["pemotif"] = true,
+    ["penetratif"] = true, ["penginisiatif"] = true, ["perioperatif"] = true, ["preemtif"] = true,
+    ["prepotif"] = true, ["prerogratif"] = true, ["proprioseptif"] = true, ["propulsif"] = true,
+    ["punitif"] = true, ["putatif"] = true, ["radiosensitif"] = true, ["redistributif"] = true,
+    ["reedukatif"] = true, ["refleksif"] = true, ["reklusif"] = true, ["rekomendatif"] = true,
+    ["rekursif"] = true, ["renoprotektif"] = true, ["reparatif"] = true, ["replikatif"] = true,
+    ["resiprokatif"] = true, ["resolutif"] = true, ["retroreflektif"] = true, ["rif"] = true,
+    ["rizomorf"] = true, ["seduktif"] = true, ["segmentatif"] = true, ["seinteraktif"] = true,
+    ["semasif"] = true, ["semikuantitatif"] = true, ["serif"] = true, ["seronegatif"] = true,
+    ["seropositif"] = true, ["sirkulatif"] = true, ["sitoprotektif"] = true, ["skizoafektif"] = true,
+    ["statif"] = true, ["submisif"] = true, ["subordinatif"] = true, ["subtraktif"] = true,
+    ["supermasif"] = true, ["taif"] = true, ["takadaptif"] = true, ["takrestriktif"] = true,
+    ["taktransitif"] = true, ["tardif"] = true, ["teradaptif"] = true, ["teraspiratif"] = true,
+    ["teratraktif"] = true, ["terefektif"] = true, ["tereksklusif"] = true, ["tereksplosif"] = true,
+    ["terkolaboratif"] = true, ["terkreatif"] = true, ["ternegatif"] = true, ["terofensif"] = true,
+    ["terpositif"] = true, ["terprimitif"] = true, ["thaif"] = true, ["ultradefensif"] = true,
+    ["ultrakonservatif"] = true, ["vasoaktif"] = true, ["waif"] = true,
+}
+
+-- Bank kata Lucu/Seru (Mode Santai). v4: HANYA kata KBBI V resmi di kbbi.txt.
 local FUNNY_WORDS_LIST = {
-    -- A
-    "absurd", "aduh", "aduhai", "ajaib", "alay", "alamak", "alot", "ambyar", "amburadul",
-    "ampun", "aneh", "anteng", "apek", "apes", "asik", "astaga", "asyik", "awur", "ayun",
-    -- B
-    "badut", "baper", "basi", "bawel", "becek", "begadang", "belagu", "belek", "belo",
-    "bengong", "benjol", "berisik", "bersin", "bete", "bingung", "bisul", "bloon", "bocor",
-    "bogel", "bokek", "bolot", "boncel", "boncos", "bongkok", "bosen", "bosan", "botak",
-    "bubar", "bucin", "budek", "buluk", "buncit", "bungkuk", "burik", "buset", "buyar",
-    -- C
+    "absurd", "aduh", "aduhai", "ajaib", "alamak", "alot", "ambyar", "amburadul", "ampun", "aneh",
+    "anteng", "apek", "apes", "asik", "astaga", "asyik", "awur", "ayun", "badut", "baper", "basi",
+    "bawel", "becek", "begadang", "belagu", "belek", "belo", "bengong", "benjol", "berisik", "bersin",
+    "bingung", "bisul", "bloon", "bocor", "bogel", "bokek", "bolot", "boncel", "bongkok", "bosan",
+    "botak", "bubar", "bucin", "budek", "buluk", "buncit", "bungkuk", "burik", "buset", "buyar",
     "cakep", "canda", "cantik", "capek", "cegukan", "cekikikan", "ceking", "celoteh", "cemberut",
     "cengeng", "cengengesan", "centil", "cerewet", "ceria", "ceroboh", "cie", "cilukba", "cimplung",
-    "cuan", "culun", "cupu", "curhat", "curiga", "cuwek",
-    -- D
-    "dagelan", "dandan", "dekil", "dengkur", "diskon", "dodol", "doyan", "dongkol", "dungu",
-    "dusta", "dugem", "dungu", "durhaka",
-    -- E
-    "edan", "egois", "ejek", "eksis", "elok", "emak", "emosi", "empuk", "enak", "encok",
-    "enggak", "enteng", "eror", "estetik",
-    -- F
-    "fakta", "fana", "fanatik", "fantasi", "foya", "frustasi", "fufufu",
-    -- G
-    "gabut", "gaduh", "gagap", "galak", "galau", "gampang", "ganteng", "garuk", "gatal",
-    "gaul", "gawat", "geblek", "geger", "gelak", "gelap", "geledek", "geli", "gelisah",
-    "gelud", "gemas", "gembel", "gembira", "gembul", "gemes", "gemoy", "gempar", "gemuk",
-    "gendeng", "gendut", "gengsi", "genit", "gerah", "geram", "gerutu", "gila", "girang",
-    "goblok", "gokil", "gombal", "gondok", "gosip", "gosong", "gratis", "greget", "grogi",
-    "gubrak", "gulung", "gurih", "guyon",
-    -- H
-    "hahaha", "halu", "hancur", "hantu", "haru", "haus", "heboh", "hehehe", "heran",
-    "hihi", "hilang", "hoki", "hore", "horor", "hura",
-    -- I
-    "idih", "igau", "iklan", "imut", "ingus", "insaf", "intip", "iseng", "istirahat",
-    -- J
-    "jabrik", "jagoan", "jahil", "jajan", "jail", "jambak", "jangkung", "jatuh", "jeda",
-    "jelek", "jempol", "jengkel", "jenong", "jenuh", "jerawat", "jijik", "jigong", "jitu",
-    "joget", "jomblo", "jompo", "jongkok", "jorok", "jreng", "jujur", "julid", "jumpa",
-    -- K
-    "kabur", "kacau", "kadas", "kaget", "kalap", "kalem", "kambuh", "kandas", "kangen",
-    "kapok", "karbitan", "kocak", "kecut", "kece", "kecewa", "kejedot", "kejepit", "kejut",
-    "kelakar", "kelar", "keliru", "kelit", "kelojotan", "kemaki", "kemaruk", "kemayu", "kembung",
-    "kemproh", "kenyang", "kentut", "kepo", "kepleset", "keram", "kere", "kerempeng", "keren",
-    "keriting", "kesal", "kesandung", "kesel", "kesiangan", "kesleo", "ketabrak", "ketawa",
-    "ketiduran", "ketombe", "khayal", "kidal", "kikir", "kikuk", "kipas", "kirik", "kocak",
-    "kodok", "kojor", "kolor", "komedi", "komedo", "konyol", "koplak", "korslet", "kosong",
-    "kribo", "krik", "kucek", "kucel", "kudet", "kudis", "kaku", "kulit", "kumal",
-    "kumat", "kumis", "kumpul", "kuper", "kurap", "kurus", "kusut", "kutu", "kuy",
-    -- L
-    "labil", "latah", "lawak", "lebay", "lecek", "lecet", "ledek", "lega", "lelah",
-    "lelet", "lemas", "lembek", "lemot", "lengah", "lenyap", "lepek", "lesu", "letih",
-    "libur", "licik", "licin", "lincah", "linglung", "lipat", "lirik", "loyo", "lucu",
-    "ludes", "lugu", "lupa", "luput", "lusuh", "luwes",
-    -- M
-    "mabar", "mabok", "mabuk", "macet", "magabut", "mager", "mahal", "main", "makin",
-    "maklum", "malas", "malu", "mampet", "mampus", "mancung", "mandek", "mangkel", "manja",
-    "mantap", "mantul", "marah", "masam", "matre", "meledek", "melempem", "meler", "meleyot",
-    "melongo", "melotot", "memar", "memble", "menang", "mendengkur", "mengantuk", "menggeliat",
-    "mengigau", "menguap", "menipu", "menjerit", "mentok", "menyengir", "merajuk", "merana",
-    "merinding", "meriang", "merongrong", "mesem", "mewek", "mikir", "mimpikan", "minggat",
-    "miring", "misuh", "modus", "mogok", "molor", "monyong", "mubazir", "mujur", "mules",
-    "mulus", "mumet", "mundur", "mungil", "muntah", "murah", "murung", "musnah",
-    -- N
-    "nakal", "nangis", "narsis", "nekat", "nelangsa", "nempel", "ngacir", "ngaco", "ngakak",
-    "ngalor", "ngambek", "nganggur", "ngantuk", "ngaret", "ngawur", "ngedumel", "ngegas",
-    "ngeyel", "ngibul", "ngikik", "ngiler", "ngintip", "ngobrol", "ngomel", "ngopi", "ngorok",
-    "ngotot", "ngumpet", "ngumpul", "ngeteh", "nongkrong", "norak", "nyanyi", "nyasar",
-    "nyebelin", "nyeleneh", "nyemil", "nyengir", "nyesel", "nyinyir", "nyungsep",
-    -- O
-    "obrol", "ogah", "ojol", "oleng", "omel", "omong", "ompong", "ongkir", "oneng",
-    "oppa", "orak", "orok", "otak",
-    -- P
-    "pamer", "panas", "panik", "pansos", "panu", "parah", "parno", "pasrah", "patah",
-    "payah", "pecah", "pecicilan", "pegal", "pegel", "pekok", "pelit", "pelor", "pelupa",
-    "pemalu", "pemalas", "penasaran", "pendek", "pening", "penyok", "peot", "percaya", "pesek",
-    "peyok", "pikun", "pilek", "pincang", "pingsan", "pintar", "plonga", "plontos", "polos",
-    "pongah", "prihatin", "promo", "puas", "pucat", "pusing", "puyeng",
-    -- R
-    "rajin", "ramai", "rancu", "rapuh", "rawan", "rebahan", "receh", "rehat", "remeh",
-    "rempong", "repot", "resah", "rewel", "riang", "ribet", "ribut", "rileks", "rindu",
-    "ringkih", "risau", "risih", "riuh", "robek", "roboh", "rontok", "rugi", "rusuh", "ruwet",
-    -- S
-    "sabar", "sakit", "salah", "salting", "santai", "santuy", "sarap", "sayang", "sebal",
-    "sebel", "sedih", "segan", "segar", "selow", "semaput", "sembrono", "sempoyongan", "senang",
-    "sendawa", "sendu", "sengit", "sengsara", "senyum", "sepi", "serakah", "seram", "serbu",
-    "serem", "serius", "seru", "sesak", "sesat", "setan", "setia", "sial", "sialan",
-    "sibuk", "sigap", "sikat", "silau", "simpel", "sindiran", "singkat", "sintingan", "sipit",
-    "slengean", "sok", "sombong", "songong", "sopan", "spontan", "stres", "sultan", "sumpek",
-    "sumringah", "sungkan", "suntuk", "supel", "suram", "susah", "syok",
-    -- T
-    "tabrak", "takjub", "takut", "tamak", "tamat", "tampan", "tangis", "tawa", "tebal",
-    "tebar", "tegang", "tegar", "tekor", "telat", "teledor", "tembem", "tenang", "tengil",
-    "tengsin", "tepar", "terbahak", "terbelalak", "tercengang", "tergelak", "terjatuh",
-    "terkejut", "terpeleset", "terpesona", "tersandung", "tersenyum", "tersesat", "tertawa",
-    "tidur", "tirus", "tolol", "tonggos", "tumbang", "tumpah", "tuntas",
-    -- U
-    "ugal", "uhuk", "ujug", "ulah", "ulet", "umpat", "unyu", "upil", "urakan", "usil", "utang",
-    -- V
-    "viral", "vibes", "vokal",
-    -- W
-    "waduh", "wajar", "wakwaw", "wangi", "waras", "waswas", "woles", "wujud",
-    -- Y
-    "yakin", "yatim", "yoi", "yuk",
-    -- Z
-    "zonk", "zombi", "zalim", "zaman",
+    "cuan", "culun", "cupu", "curhat", "curiga", "dagelan", "dandan", "dekil", "dengkur", "diskon",
+    "dodol", "doyan", "dongkol", "dungu", "dusta", "dugem", "durhaka", "edan", "egois", "ejek", "eksis",
+    "elok", "emak", "emosi", "empuk", "enak", "encok", "enggak", "enteng", "eror", "estetik", "fakta",
+    "fana", "fanatik", "fantasi", "foya", "frustasi", "gabut", "gaduh", "gagap", "galak", "galau",
+    "gampang", "ganteng", "garuk", "gatal", "gaul", "gawat", "geblek", "geger", "gelak", "gelap",
+    "geledek", "geli", "gelisah", "gemas", "gembel", "gembira", "gembul", "gempar", "gemuk", "gendeng",
+    "gendut", "gengsi", "genit", "gerah", "geram", "gerutu", "gila", "girang", "gokil", "gombal",
+    "gondok", "gosip", "gosong", "gratis", "greget", "grogi", "gulung", "gurih", "guyon", "halu",
+    "hancur", "hantu", "haru", "haus", "heboh", "heran", "hilang", "hoki", "hore", "horor", "igau",
+    "iklan", "imut", "ingus", "insaf", "intip", "iseng", "istirahat", "jabrik", "jagoan", "jahil",
+    "jajan", "jail", "jambak", "jangkung", "jatuh", "jeda", "jelek", "jempol", "jengkel", "jenong",
+    "jenuh", "jerawat", "jijik", "jigong", "jitu", "joget", "jomblo", "jompo", "jongkok", "jorok",
+    "jujur", "julid", "jumpa", "kabur", "kacau", "kadas", "kaget", "kalap", "kalem", "kambuh", "kandas",
+    "kangen", "kapok", "karbitan", "kocak", "kecut", "kece", "kecewa", "kejut", "kelakar", "kelar",
+    "keliru", "kelit", "kelojotan", "kemaruk", "kemayu", "kembung", "kenyang", "kentut", "kepo",
+    "kepleset", "keram", "kere", "kerempeng", "keren", "keriting", "kesal", "kesandung", "kesel",
+    "kesiangan", "ketawa", "ketiduran", "ketombe", "khayal", "kidal", "kikir", "kikuk", "kipas",
+    "kirik", "kodok", "kojor", "kolor", "komedi", "komedo", "konyol", "kosong", "kribo", "kucek",
+    "kucel", "kudet", "kudis", "kaku", "kulit", "kumal", "kumat", "kumis", "kumpul", "kuper", "kurap",
+    "kurus", "kusut", "kutu", "labil", "latah", "lawak", "lecek", "lecet", "ledek", "lega", "lelah",
+    "lelet", "lemas", "lembek", "lemot", "lengah", "lenyap", "lepek", "lesu", "letih", "libur", "licik",
+    "licin", "lincah", "linglung", "lipat", "lirik", "loyo", "lucu", "ludes", "lugu", "lupa", "luput",
+    "lusuh", "luwes", "mabar", "mabok", "mabuk", "macet", "mager", "mahal", "main", "makin", "maklum",
+    "malas", "malu", "mampet", "mampus", "mancung", "mandek", "mangkel", "manja", "mantap", "mantul",
+    "marah", "masam", "matre", "meledek", "melempem", "meler", "meleyot", "melongo", "melotot", "memar",
+    "memble", "menang", "mendengkur", "mengantuk", "menggeliat", "mengigau", "menguap", "menipu",
+    "menjerit", "mentok", "menyengir", "merajuk", "merana", "merinding", "meriang", "merongrong",
+    "mesem", "mewek", "minggat", "miring", "misuh", "modus", "mogok", "molor", "monyong", "mubazir",
+    "mujur", "mules", "mulus", "mumet", "mundur", "mungil", "muntah", "murah", "murung", "musnah",
+    "nakal", "narsis", "nekat", "nelangsa", "ngawur", "ngiler", "ngorok", "ngotot", "nongkrong",
+    "norak", "nyanyi", "nyeleneh", "nyinyir", "obrol", "ogah", "ojol", "oleng", "omel", "omong",
+    "ompong", "ongkir", "oppa", "orak", "orok", "otak", "pamer", "panas", "panik", "pansos", "panu",
+    "parah", "parno", "pasrah", "patah", "payah", "pecah", "pecicilan", "pegal", "pelit", "pelor",
+    "pelupa", "pemalu", "pemalas", "penasaran", "pendek", "pening", "penyok", "peot", "percaya",
+    "pesek", "pikun", "pilek", "pincang", "pingsan", "pintar", "plontos", "polos", "pongah", "prihatin",
+    "promo", "puas", "pucat", "pusing", "puyeng", "rajin", "ramai", "rancu", "rapuh", "rawan",
+    "rebahan", "receh", "rehat", "remeh", "rempong", "repot", "resah", "rewel", "riang", "ribet",
+    "ribut", "rileks", "rindu", "ringkih", "risau", "risih", "riuh", "robek", "roboh", "rontok", "rugi",
+    "rusuh", "ruwet", "sabar", "sakit", "salah", "salting", "santai", "sarap", "sayang", "sebal",
+    "sebel", "sedih", "segan", "segar", "semaput", "sembrono", "sempoyongan", "senang", "sendawa",
+    "sendu", "sengit", "sengsara", "senyum", "sepi", "serakah", "seram", "serbu", "serius", "seru",
+    "sesak", "sesat", "setan", "setia", "sial", "sialan", "sibuk", "sigap", "sikat", "silau", "simpel",
+    "sindiran", "singkat", "sipit", "sok", "sombong", "songong", "sopan", "spontan", "stres", "sultan",
+    "sumpek", "sungkan", "suntuk", "supel", "suram", "susah", "syok", "tabrak", "takjub", "takut",
+    "tamak", "tamat", "tampan", "tangis", "tawa", "tebal", "tebar", "tegang", "tegar", "tekor", "telat",
+    "teledor", "tembem", "tenang", "tengil", "tepar", "terbahak", "terbelalak", "tercengang",
+    "tergelak", "terjatuh", "terkejut", "terpeleset", "terpesona", "tersandung", "tersenyum",
+    "tersesat", "tertawa", "tidur", "tirus", "tonggos", "tumbang", "tumpah", "tuntas", "ulah", "ulet",
+    "umpat", "unyu", "upil", "urakan", "usil", "utang", "viral", "vokal", "waduh", "wajar", "wangi",
+    "waras", "waswas", "wujud", "yakin", "yatim", "yuk", "zombi", "zalim", "zaman",
 }
 
--- Bank kata bawaan: Kata Kehidupan Sehari-hari (Mode Santai - Ramah Pemula)
+-- Bank kata Harian (Mode Santai). v4: HANYA kata KBBI V resmi di kbbi.txt.
 local DAILY_WORDS_LIST = {
-    -- Makanan & minuman
-    "bakso", "seblak", "cilok", "cireng", "cimol", "cilung", "basreng", "batagor", "siomay",
-    "martabak", "ketoprak", "pecel", "rendang", "soto", "rawon", "gudeg", "opor", "ketupat",
-    "lontong", "pempek", "tekwan", "rujak", "lotek", "karedok", "sate", "gulai", "tongseng",
-    "bakmi", "bihun", "capcay", "nasi", "bubur", "gorengan", "bakwan", "mendoan", "risol",
-    "pastel", "lemper", "onde", "klepon", "cenil", "serabi", "pukis", "bika", "bolu",
-    "donat", "roti", "kerupuk", "keripik", "emping", "rempeyek", "tempe", "tahu", "telur",
-    "ayam", "ikan", "udang", "cumi", "sambal", "kecap", "saus", "kopi", "teh", "susu",
-    "boba", "cendol", "dawet", "cincau", "jus", "sirup", "jamu", "wedang", "bajigur",
-    "bandrek", "sekoteng", "kolak", "puding", "agar", "permen", "cokelat", "coklat", "keju",
-    "mentega", "madu", "gula", "garam", "lada", "bawang", "cabai", "cabe", "tomat", "timun",
-    "wortel", "bayam", "kangkung", "sawi", "kubis", "terong", "kentang", "singkong", "ubi",
-    "jagung", "kacang", "pisang", "mangga", "apel", "jeruk", "anggur", "semangka", "melon",
-    "nanas", "pepaya", "jambu", "durian", "rambutan", "manggis", "salak", "kelapa", "alpukat",
-    "stroberi", "kurma", "sawo",
-    -- Aktivitas & keseharian
-    "makan", "minum", "tidur", "bangun", "mandi", "gosok", "cuci", "jemur", "setrika",
-    "sapu", "pel", "masak", "goreng", "rebus", "kukus", "bakar", "panggang", "potong",
-    "belanja", "bayar", "nabung", "kerja", "lembur", "gajian", "cuti", "libur", "sekolah",
-    "kuliah", "belajar", "baca", "tulis", "hitung", "ujian", "tugas", "skripsi", "wisuda",
-    "kelas", "guru", "dosen", "murid", "teman", "sahabat", "tetangga", "keluarga", "ayah",
-    "ibu", "kakak", "adik", "kakek", "nenek", "paman", "bibi", "sepupu", "pacar", "suami",
-    "istri", "anak", "bayi", "balita", "remaja", "dewasa", "warga", "rakyat", "jalan",
-    "lari", "lompat", "duduk", "berdiri", "jongkok", "tiduran", "senderan", "main", "nonton",
-    "dengar", "nyanyi", "joget", "nari", "gambar", "lukis", "foto", "video", "rekam", "edit",
-    "kirim", "terima", "telepon", "pesan", "status", "komentar", "suka", "bagikan", "simpan",
-    "unduh", "unggah", "cari", "tanya", "jawab", "cerita", "ngobrol", "curhat", "gosip",
-    "becanda", "bercanda", "ketawa", "tertawa", "senyum", "cemberut", "nangis", "menangis",
-    "marah", "kesal", "kaget", "takut", "malu", "bangga", "senang", "bahagia", "sedih",
-    "bingung", "pusing", "capek", "lelah", "ngantuk", "lapar", "haus", "kenyang", "sehat",
-    "sakit", "demam", "batuk", "pilek", "flu", "mual", "pegel", "pegal", "kram", "kesleo",
-    "keseleo", "kurir", "paket", "murah", "mahal",
-    -- Rumah, barang, sekolah, teknologi, kendaraan
-    "rumah", "kamar", "dapur", "teras", "garasi", "taman", "kebun", "pagar", "pintu",
-    "jendela", "atap", "lantai", "dinding", "kasur", "bantal", "guling", "selimut", "sprei",
-    "lemari", "meja", "kursi", "sofa", "karpet", "tirai", "lampu", "kipas", "kulkas",
-    "kompor", "wajan", "panci", "piring", "mangkok", "mangkuk", "gelas", "cangkir", "sendok",
-    "garpu", "pisau", "talenan", "saringan", "ceret", "teko", "termos", "ember", "gayung",
-    "sabun", "sampo", "handuk", "sikat", "pasta", "sisir", "cermin", "bedak", "parfum",
-    "baju", "kaos", "kemeja", "jaket", "celana", "rok", "daster", "piyama", "sarung",
-    "peci", "topi", "kerudung", "jilbab", "sepatu", "sandal", "sendal", "tas", "ransel",
-    "dompet", "kunci", "jam", "kacamata", "payung", "mantel", "helm", "buku", "pena",
-    "pulpen", "pensil", "spidol", "penghapus", "penggaris", "gunting", "lem", "kertas",
-    "map", "kapur", "papan", "komputer", "laptop", "ponsel", "gawai", "layar", "tetikus",
-    "kabel", "colokan", "baterai", "sinyal", "kuota", "wifi", "aplikasi", "gim", "game",
-    "akun", "sandi", "kamera", "speaker", "headset", "motor", "mobil", "sepeda", "becak",
-    "angkot", "bus", "kereta", "pesawat", "kapal", "perahu", "ojek", "taksi", "truk",
-    "bajaj", "delman", "roket",
-    -- Alam, hewan, tempat, olahraga
-    "matahari", "bulan", "bintang", "awan", "langit", "hujan", "gerimis", "petir", "kilat",
-    "angin", "badai", "pelangi", "embun", "kabut", "gunung", "bukit", "lembah", "hutan",
-    "pohon", "daun", "bunga", "rumput", "akar", "batang", "ranting", "sungai", "danau",
-    "laut", "pantai", "ombak", "pasir", "batu", "tanah", "lumpur", "api", "air", "asap",
-    "kucing", "anjing", "burung", "bebek", "angsa", "kambing", "sapi", "kerbau", "kuda",
-    "kelinci", "hamster", "tikus", "cicak", "tokek", "katak", "kodok", "ular", "buaya",
-    "kura", "penyu", "hiu", "paus", "lumba", "gurita", "kepiting", "semut", "nyamuk",
-    "lalat", "lebah", "tawon", "kupu", "capung", "belalang", "jangkrik", "kecoa", "laba",
-    "cacing", "siput", "bekicot", "gajah", "jerapah", "singa", "harimau", "macan", "beruang",
-    "panda", "monyet", "kera", "gorila", "rusa", "kancil", "tupai", "kelelawar", "elang",
-    "gagak", "merpati", "beo", "parkit", "penguin", "unta", "zebra", "pasar", "warung",
-    "toko", "kantin", "restoran", "kafe", "hotel", "kantor", "pabrik", "bengkel", "salon",
-    "klinik", "apotek", "masjid", "gereja", "pura", "vihara", "stasiun", "terminal", "bandara",
-    "pelabuhan", "stadion", "lapangan", "kolam", "bola", "basket", "voli", "tenis", "renang",
-    "silat", "karate", "tinju", "panah", "catur", "karambol", "congklak", "kelereng", "gasing",
-    "layangan", "esok", "lusa", "kemarin", "tadi", "nanti", "aman", "beres", "sabar", "tenang",
-    -- Ekonomi, keuangan, perbankan, bisnis, pasar & perdagangan sehari-hari
-    "ekonomi", "ekonom", "ekonomis", "makroekonomi", "mikroekonomi", "ekonometrika",
-    "inflasi", "deflasi", "stagflasi", "hiperinflasi", "disinflasi", "resesi", "depresi",
-    "devaluasi", "revaluasi", "depresiasi", "apresiasi", "amortisasi", "fluktuasi", "volatilitas",
-    "monopoli", "oligopoli", "duopoli", "monopsoni", "oligopsoni", "kartel", "konglomerasi",
-    "konglomerat", "subsidi", "tarif", "kuota", "embargo", "dumping", "proteksi", "proteksionisme",
-    "deregulasi", "regulasi", "privatisasi", "nasionalisasi", "globalisasi", "liberalisasi",
-    "kapitalisme", "kapitalis", "sosialisme", "merkantilisme", "komoditas", "komoditi",
-    "produksi", "produsen", "produktivitas", "distribusi", "distributor", "konsumsi", "konsumen",
-    "konsumerisme", "konsumtif", "permintaan", "penawaran", "keseimbangan", "elastisitas",
-    "utilitas", "efisiensi", "efektivitas", "kelangkaan", "surplus", "defisit", "neraca",
+    "bakso", "seblak", "cilok", "cireng", "cimol", "basreng", "batagor", "martabak", "ketoprak",
+    "pecel", "rendang", "soto", "rawon", "gudeg", "opor", "ketupat", "lontong", "pempek", "tekwan",
+    "rujak", "lotek", "karedok", "sate", "gulai", "tongseng", "bakmi", "bihun", "nasi", "bubur",
+    "gorengan", "bakwan", "mendoan", "pastel", "lemper", "klepon", "cenil", "serabi", "pukis", "bika",
+    "bolu", "donat", "roti", "kerupuk", "keripik", "emping", "rempeyek", "tempe", "tahu", "telur",
+    "ayam", "ikan", "udang", "sambal", "kecap", "saus", "kopi", "teh", "susu", "boba", "cendol",
+    "dawet", "cincau", "jus", "sirup", "jamu", "wedang", "bajigur", "bandrek", "sekoteng", "kolak",
+    "puding", "agar", "permen", "cokelat", "coklat", "keju", "mentega", "madu", "gula", "garam", "lada",
+    "bawang", "cabai", "cabe", "tomat", "timun", "wortel", "bayam", "kangkung", "sawi", "kubis",
+    "terong", "kentang", "singkong", "ubi", "jagung", "kacang", "pisang", "mangga", "apel", "jeruk",
+    "anggur", "semangka", "melon", "nanas", "pepaya", "jambu", "durian", "rambutan", "manggis", "salak",
+    "kelapa", "alpukat", "stroberi", "kurma", "sawo", "makan", "minum", "bangun", "mandi", "gosok",
+    "cuci", "jemur", "setrika", "sapu", "pel", "masak", "goreng", "rebus", "kukus", "bakar", "panggang",
+    "potong", "belanja", "bayar", "kerja", "lembur", "gajian", "cuti", "sekolah", "kuliah", "belajar",
+    "baca", "tulis", "hitung", "ujian", "tugas", "skripsi", "wisuda", "kelas", "guru", "dosen", "murid",
+    "teman", "sahabat", "tetangga", "keluarga", "ayah", "ibu", "kakak", "adik", "kakek", "nenek",
+    "paman", "bibi", "sepupu", "pacar", "suami", "istri", "anak", "bayi", "balita", "remaja", "dewasa",
+    "warga", "rakyat", "jalan", "lari", "lompat", "duduk", "berdiri", "tiduran", "dengar", "gambar",
+    "lukis", "foto", "video", "rekam", "edit", "kirim", "terima", "telepon", "pesan", "status",
+    "komentar", "suka", "simpan", "unduh", "unggah", "cari", "tanya", "jawab", "cerita", "bercanda",
+    "menangis", "bangga", "bahagia", "lapar", "sehat", "demam", "batuk", "flu", "mual", "kram",
+    "keseleo", "kurir", "paket", "rumah", "kamar", "dapur", "teras", "garasi", "taman", "kebun",
+    "pagar", "pintu", "jendela", "atap", "lantai", "dinding", "kasur", "bantal", "guling", "selimut",
+    "lemari", "meja", "kursi", "sofa", "karpet", "tirai", "lampu", "kulkas", "kompor", "wajan", "panci",
+    "piring", "mangkok", "mangkuk", "gelas", "cangkir", "sendok", "garpu", "pisau", "talenan",
+    "saringan", "ceret", "teko", "termos", "ember", "gayung", "sabun", "sampo", "handuk", "pasta",
+    "sisir", "cermin", "bedak", "parfum", "baju", "kaos", "kemeja", "jaket", "celana", "rok", "daster",
+    "piyama", "sarung", "peci", "topi", "kerudung", "jilbab", "sepatu", "sandal", "sendal", "tas",
+    "ransel", "dompet", "kunci", "jam", "kacamata", "payung", "mantel", "helm", "buku", "pena",
+    "pulpen", "pensil", "spidol", "penghapus", "penggaris", "gunting", "lem", "kertas", "map", "kapur",
+    "papan", "komputer", "laptop", "ponsel", "gawai", "layar", "tetikus", "kabel", "colokan", "baterai",
+    "sinyal", "kuota", "aplikasi", "gim", "akun", "sandi", "kamera", "motor", "mobil", "sepeda",
+    "becak", "angkot", "bus", "kereta", "pesawat", "kapal", "perahu", "ojek", "taksi", "truk", "delman",
+    "roket", "matahari", "bulan", "bintang", "awan", "langit", "hujan", "gerimis", "petir", "kilat",
+    "angin", "badai", "pelangi", "embun", "kabut", "gunung", "bukit", "lembah", "hutan", "pohon",
+    "daun", "bunga", "rumput", "akar", "batang", "ranting", "sungai", "danau", "laut", "pantai",
+    "ombak", "pasir", "batu", "tanah", "lumpur", "api", "air", "asap", "kucing", "burung", "bebek",
+    "angsa", "kambing", "sapi", "kerbau", "kuda", "kelinci", "hamster", "tikus", "cicak", "tokek",
+    "katak", "ular", "buaya", "kura", "penyu", "hiu", "paus", "gurita", "kepiting", "semut", "nyamuk",
+    "lalat", "lebah", "tawon", "kupu", "capung", "belalang", "jangkrik", "kecoa", "laba", "cacing",
+    "siput", "bekicot", "gajah", "jerapah", "singa", "harimau", "macan", "beruang", "panda", "monyet",
+    "kera", "gorila", "rusa", "kancil", "tupai", "kelelawar", "elang", "gagak", "merpati", "beo",
+    "parkit", "penguin", "unta", "zebra", "pasar", "warung", "toko", "kantin", "restoran", "kafe",
+    "hotel", "kantor", "pabrik", "bengkel", "salon", "klinik", "apotek", "masjid", "gereja", "pura",
+    "vihara", "stasiun", "terminal", "bandara", "pelabuhan", "stadion", "lapangan", "kolam", "bola",
+    "basket", "voli", "tenis", "renang", "silat", "karate", "tinju", "panah", "catur", "karambol",
+    "congklak", "kelereng", "gasing", "layangan", "esok", "lusa", "kemarin", "tadi", "nanti", "aman",
+    "beres", "ekonomi", "ekonom", "ekonomis", "makroekonomi", "mikroekonomi", "inflasi", "deflasi",
+    "stagflasi", "hiperinflasi", "resesi", "depresi", "devaluasi", "revaluasi", "depresiasi",
+    "apresiasi", "amortisasi", "fluktuasi", "volatilitas", "monopoli", "oligopoli", "duopoli",
+    "monopsoni", "oligopsoni", "kartel", "konglomerasi", "konglomerat", "subsidi", "tarif", "embargo",
+    "dumping", "proteksi", "proteksionisme", "deregulasi", "regulasi", "privatisasi", "nasionalisasi",
+    "globalisasi", "liberalisasi", "kapitalisme", "kapitalis", "sosialisme", "merkantilisme",
+    "komoditas", "komoditi", "produksi", "produsen", "produktivitas", "distribusi", "distributor",
+    "konsumsi", "konsumen", "konsumerisme", "konsumtif", "permintaan", "penawaran", "keseimbangan",
+    "elastisitas", "utilitas", "efisiensi", "efektivitas", "kelangkaan", "surplus", "defisit", "neraca",
     "fiskal", "moneter", "anggaran", "pendapatan", "pemasukan", "pengeluaran", "pertumbuhan",
-    "pembangunan", "kemiskinan", "pengangguran", "kesejahteraan", "ketimpangan",
-    "bank", "bankir", "perbankan", "nasabah", "tabungan", "menabung", "deposito", "giro",
-    "cek", "bilyet", "wesel", "transfer", "kliring", "valuta", "valas", "kurs", "devisa",
-    "rupiah", "dolar", "euro", "yen", "yuan", "pound", "riyal", "ringgit", "baht", "won",
-    "kredit", "kreditur", "debit", "debitur", "pinjaman", "pinjol", "utang", "hutang", "piutang",
-    "cicilan", "angsuran", "tenor", "bunga", "suku", "margin", "nisbah", "syariah", "riba",
-    "gadai", "pegadaian", "agunan", "jaminan", "hipotek", "fidusia", "kolateral", "likuiditas",
-    "solvabilitas", "rentabilitas", "profitabilitas", "likuid", "likuidasi", "pailit", "bangkrut",
-    "restrukturisasi", "akuisisi", "merger", "divestasi", "investasi", "investor", "portofolio",
-    "saham", "obligasi", "sukuk", "reksadana", "dividen", "kupon", "bursa", "emiten", "ipo",
-    "broker", "pialang", "sekuritas", "spekulan", "spekulasi", "arbitrase", "hedging", "indeks",
-    "kapitalisasi", "valuasi", "prospektus", "kripto", "aset", "ekuitas", "liabilitas", "modal",
-    "permodalan", "ventura", "inkubator", "startup", "rintisan", "korporasi", "perseroan",
-    "koperasi", "umkm", "waralaba", "lisensi", "royalti", "paten", "merek", "hakcipta",
-    "akuntansi", "akuntan", "audit", "auditor", "jurnal", "ledger", "kas", "kasir", "laba",
-    "untung", "rugi", "omzet", "omset", "profit", "bruto", "neto", "netto", "tara", "beban",
-    "biaya", "ongkos", "penyusutan", "akumulasi", "rekonsiliasi", "saldo", "mutasi", "pajak",
-    "perpajakan", "bea", "cukai", "retribusi", "pungutan", "iuran", "sumbangan", "zakat",
-    "infak", "sedekah", "wakaf", "faktur", "invoice", "kuitansi", "kwitansi", "nota", "struk",
-    "bon", "resi", "tagihan", "rekening", "uang", "duit", "kembalian", "tunai", "nontunai",
-    "cashless", "qris", "kartu", "fintech", "asuransi", "premi", "polis", "klaim", "aktuaria",
-    "aktuaris", "dana", "pensiun", "pesangon", "gaji", "upah", "honor", "insentif", "bonus",
-    "tunjangan", "komisi", "bazar", "ekspo", "pameran", "lelang", "tender", "kontrak",
-    "kesepakatan", "transaksi", "dagang", "pedagang", "perdagangan", "niaga", "perniagaan",
-    "bisnis", "pebisnis", "pengusaha", "wirausaha", "wiraswasta", "mitra", "kemitraan",
-    "ekspor", "eksportir", "impor", "importir", "pabean", "logistik", "ekspedisi", "kargo",
-    "kontainer", "gudang", "stok", "persediaan", "inventaris", "pasokan", "pemasok", "suplai",
-    "supplier", "vendor", "agen", "grosir", "eceran", "ritel", "retail", "reseller", "dropship",
-    "kios", "lapak", "gerai", "cabang", "outlet", "mal", "minimarket", "supermarket", "swalayan",
-    "pelanggan", "pembeli", "penjual", "sales", "pemasaran", "marketing", "promosi", "brosur",
-    "katalog", "potongan", "rabat", "cashback", "voucher", "harga", "banderol", "tawar",
-    "menawar", "negosiasi", "deal", "laku", "laris", "obral", "borong", "kulakan", "ecer",
-    "peluang", "risiko", "strategi", "target", "kuartal", "tahunan",
-    -- Profesi, kesehatan, tubuh & kehidupan digital
-    "dokter", "perawat", "bidan", "apoteker", "polisi", "tentara", "hakim", "jaksa", "pengacara",
-    "notaris", "arsitek", "insinyur", "teknisi", "montir", "tukang", "kuli", "petani", "nelayan",
-    "peternak", "penjahit", "koki", "barista", "pelayan", "pramusaji", "satpam", "sopir", "supir",
-    "pilot", "pramugari", "masinis", "nakhoda", "wartawan", "jurnalis", "penulis", "penyanyi",
-    "aktor", "aktris", "pelawak", "komika", "youtuber", "streamer", "desainer", "programmer",
-    "admin", "sekretaris", "manajer", "direktur", "bos", "karyawan", "pegawai", "buruh", "magang",
-    "relawan", "ketua", "wakil", "anggota", "lurah", "camat", "bupati", "walikota", "gubernur",
-    "menteri", "presiden", "kepala", "rambut", "wajah", "muka", "dahi", "alis", "mata", "hidung",
-    "pipi", "telinga", "kuping", "mulut", "bibir", "gigi", "lidah", "dagu", "leher", "bahu",
-    "pundak", "lengan", "siku", "tangan", "jari", "kuku", "dada", "perut", "pinggang", "punggung",
-    "paha", "lutut", "betis", "kaki", "tumit", "jantung", "paru", "hati", "ginjal", "lambung",
-    "usus", "darah", "tulang", "otot", "keringat", "obat", "resep", "vitamin", "vaksin", "suntik",
-    "infus", "perban", "plester", "salep", "tetes", "tablet", "kapsul", "puyer", "puskesmas",
-    "posyandu", "rawat", "inap", "operasi", "internet", "jaringan", "server", "hosting", "domain",
-    "situs", "web", "blog", "email", "surel", "notifikasi", "profil", "beranda", "linimasa",
-    "unggahan", "konten", "balasan", "ikuti", "pengikut", "blokir", "lapor", "privasi", "keamanan",
-    "verifikasi", "kode", "otp", "pin", "login", "daftar", "hapus", "salin", "tempel", "ulang",
-    "sentuh", "tombol", "menu", "opsi", "pengaturan", "suara", "volume", "kecerahan", "pengisi",
-    "daya", "charger", "powerbank", "memori", "penyimpanan", "galeri", "album", "rekaman",
-    "panggilan", "kontak", "kalender", "alarm", "stopwatch", "kalkulator", "catatan", "peta",
-    "navigasi", "rute", "jarak", "lancar", "tol",
-    -- Kosakata Islami (ibadah, Al-Qur'an, akhlak, fikih, pesantren, bulan hijriah & keseharian muslim)
-    "islam", "islami", "muslim", "muslimin", "muslimat", "muslimah", "mukmin", "mukminin", "mukminat",
-    "iman", "tauhid", "syahadat", "salat", "shalat", "sholat", "wudu", "wudhu", "tayamum", "tayammum",
-    "junub", "janabah", "hadats", "hadas", "najis", "thaharah", "taharah", "istinja", "suci",
-    "azan", "adzan", "iqamah", "iqamat", "muazin", "muadzin", "imam", "makmum", "masbuk", "munfarid",
-    "jemaah", "jamaah", "saf", "shaf", "kiblat", "qiblat", "mihrab", "mimbar", "masjid", "musala",
-    "mushola", "surau", "langgar", "sajadah", "mukena", "kopiah", "sorban", "gamis",
-    "rukuk", "ruku", "iktidal", "sujud", "tasyahud", "tahiyat", "salam", "qunut", "kunut", "witir",
-    "tarawih", "tahajud", "duha", "dhuha", "rawatib", "istikharah", "istisqa", "hajat", "taubat",
-    "jumat", "khutbah", "khotbah", "khatib", "khotib", "bilal", "marbot",
-    "puasa", "saum", "shaum", "sahur", "imsak", "iftar", "takjil", "ramadan", "ramadhan",
-    "lailatulqadar", "iktikaf", "itikaf", "fidyah", "kafarat", "kifarat", "qada", "qadha",
-    "fitrah", "maal", "nisab", "haul", "amil", "mustahik", "muzaki", "muzakki",
-    "infaq", "shadaqah", "waqaf", "hibah", "wasiat", "faraid", "waris",
-    "haji", "umrah", "umroh", "ihram", "miqat", "talbiyah", "tawaf", "thawaf", "sai", "tahallul",
-    "tahalul", "wukuf", "arafah", "mina", "muzdalifah", "jumrah", "jamarat", "mabrur",
-    "kabah", "kaabah", "kakbah", "zamzam", "hajar", "maqam", "makkah", "mekah", "madinah", "nabawi",
-    "kurban", "qurban", "akikah", "aqiqah", "sembelih", "halal", "haram", "makruh", "mubah", "sunah",
-    "sunnah", "wajib", "fardu", "fardhu", "ain", "kifayah", "syariat", "fikih", "fiqih",
-    "fatwa", "mufti", "qadi", "kadi", "ijtihad", "ijmak", "ijma", "qiyas", "kias", "mazhab", "madzhab",
-    "quran", "alquran", "mushaf", "wahyu", "ayat", "surah", "surat", "juz", "hizib", "makkiyah",
-    "madaniyah", "tafsir", "mufasir", "tajwid", "makhraj", "qiraah", "qiraat", "qari", "qariah",
-    "tilawah", "tadarus", "tartil", "tahfidz", "tahfiz", "hafiz", "hafidz", "hafizah", "khatam",
-    "hadis", "hadits", "sanad", "matan", "rawi", "sahih", "shahih", "hasan", "daif", "dhaif",
-    "maudu", "mutawatir", "ahad", "sirah", "tarikh", "riwayat",
-    "doa", "zikir", "dzikir", "wirid", "tasbih", "tahmid", "takbir", "tahlil", "istigfar", "istighfar",
-    "hauqalah", "basmalah", "bismillah", "hamdalah", "alhamdulillah", "subhanallah", "insyaallah",
-    "masyaallah", "astagfirullah", "allahuakbar", "selawat", "shalawat", "sholawat", "maulid",
-    "barzanji", "qasidah", "kasidah", "nasyid", "marawis", "hadrah", "rebana", "ratib", "manaqib",
-    "yasin", "yasinan", "tahlilan", "pengajian", "majelis", "taklim", "dakwah", "dai", "daiah",
-    "mubalig", "mubaligh", "ustaz", "ustadz", "ustazah", "ustadzah", "kiai", "kyai", "ulama",
-    "syekh", "syeikh", "habib", "buya", "santri", "santriwati", "pesantren", "madrasah",
-    "akhlak", "adab", "ikhlas", "tawakal", "tawakkal", "syukur", "qanaah", "kanaah",
-    "tawadu", "tawaduk", "wara", "zuhud", "ridha", "rida", "reda", "amanah", "sidik", "siddiq",
-    "tablig", "tabligh", "fatanah", "fathonah", "istiqamah", "istikamah", "ikhtiar", "muhasabah",
-    "tafakur", "tadabur", "tadabbur", "khusyuk", "khusuk", "takwa", "taqwa", "muttaqin", "saleh",
-    "sholeh", "salihah", "sholehah", "solehah", "ihsan", "ukhuwah", "silaturahmi", "silaturahim",
-    "tasamuh", "toleransi", "taawun", "musyawarah", "adil", "rahmat", "rahmah", "barokah", "berkah",
-    "berkat", "hidayah", "taufik", "taufiq", "inayah", "magfirah", "maghfirah", "ampunan", "syafaat",
-    "karamah", "karomah", "mukjizat", "maunah", "irhas", "laduni", "makrifat", "tarekat", "hakikat",
-    "tasawuf", "sufi", "wali", "aulia", "salik", "mursyid", "baiat",
-    "dosa", "maksiat", "syirik", "musyrik", "kufur", "kafir", "munafik", "nifaq", "fasik", "fasiq",
-    "murtad", "bidah", "khurafat", "tahayul", "takhayul", "riya", "ria", "sumah", "ujub", "takabur",
-    "hasad", "dengki", "gibah", "ghibah", "namimah", "fitnah", "zalim", "dzalim", "aniaya", "bakhil",
-    "israf", "tabzir", "mubazir", "suuzan", "husnuzan", "suudzon", "husnudzon",
-    "allah", "ilahi", "rabbi", "rahman", "rahim", "malik", "qudus", "kudus", "khaliq", "razzaq",
-    "malaikat", "jibril", "mikail", "israfil", "izrail", "munkar", "nakir", "raqib", "atid", "ridwan",
-    "jin", "iblis", "syaitan", "dajal", "dajjal", "yajuj", "majuj",
-    "nabi", "rasul", "ululazmi", "tabiin", "khulafa", "khalifah", "khilafah", "ansar",
-    "muhajirin", "quraisy", "badr", "uhud", "khandaq", "hijrah", "hijriah", "isra", "mikraj", "miraj",
-    "taurat", "zabur", "injil", "suhuf", "kitab",
-    "kiamat", "akhirat", "barzakh", "mahsyar", "mizan", "sirat", "hisab", "syurga", "surga", "jannah",
-    "firdaus", "naim", "adn", "neraka", "jahanam", "jahannam", "saqar", "hawiyah", "hutamah",
-    "pahala", "ganjaran", "azab", "siksa", "sakaratul", "wafat", "jenazah", "kafan", "kain", "kubur",
-    "ziarah", "takziah", "talqin", "talkin", "syahid", "syuhada", "jihad", "mujahid", "mujahidin",
-    "muharram", "muharam", "safar", "rabiulawal", "rabiulakhir", "jumadilawal", "jumadilakhir",
-    "rajab", "syaban", "syawal", "zulkaidah", "zulhijah", "dzulkaidah", "dzulhijjah",
-    "idulfitri", "iduladha", "lebaran", "asyura", "nuzulul", "nisfu", "tasyrik",
-    "nikah", "akad", "ijab", "kabul", "qabul", "mahar", "saksi", "walimah", "khitbah",
-    "taaruf", "mahram", "muhrim", "aurat", "hijab", "khimar", "cadar", "niqab", "talak",
-    "talaq", "rujuk", "idah", "iddah", "khuluk", "nafkah", "sakinah", "mawaddah", "warahmah",
+    "pembangunan", "kemiskinan", "pengangguran", "kesejahteraan", "ketimpangan", "bank", "bankir",
+    "perbankan", "nasabah", "tabungan", "menabung", "deposito", "giro", "cek", "bilyet", "wesel",
+    "transfer", "kliring", "valuta", "valas", "kurs", "devisa", "rupiah", "dolar", "euro", "yen",
+    "yuan", "ringgit", "won", "kredit", "kreditur", "debit", "debitur", "pinjaman", "pinjol", "hutang",
+    "piutang", "cicilan", "angsuran", "tenor", "suku", "margin", "nisbah", "syariah", "riba", "gadai",
+    "pegadaian", "agunan", "jaminan", "hipotek", "fidusia", "kolateral", "likuiditas", "solvabilitas",
+    "rentabilitas", "profitabilitas", "likuid", "likuidasi", "pailit", "bangkrut", "restrukturisasi",
+    "akuisisi", "merger", "divestasi", "investasi", "investor", "portofolio", "saham", "obligasi",
+    "sukuk", "reksadana", "dividen", "kupon", "bursa", "emiten", "ipo", "broker", "pialang",
+    "sekuritas", "spekulan", "spekulasi", "arbitrase", "indeks", "kapitalisasi", "valuasi",
+    "prospektus", "aset", "ekuitas", "liabilitas", "modal", "permodalan", "ventura", "inkubator",
+    "rintisan", "korporasi", "perseroan", "koperasi", "waralaba", "lisensi", "royalti", "paten",
+    "merek", "akuntansi", "akuntan", "audit", "auditor", "jurnal", "kas", "kasir", "untung", "omzet",
+    "omset", "profit", "bruto", "neto", "netto", "tara", "beban", "biaya", "ongkos", "penyusutan",
+    "akumulasi", "rekonsiliasi", "saldo", "mutasi", "pajak", "perpajakan", "bea", "cukai", "retribusi",
+    "pungutan", "iuran", "sumbangan", "zakat", "infak", "sedekah", "wakaf", "faktur", "kuitansi",
+    "kwitansi", "nota", "struk", "bon", "resi", "tagihan", "rekening", "uang", "duit", "kembalian",
+    "tunai", "nontunai", "kartu", "asuransi", "premi", "polis", "klaim", "aktuaria", "aktuaris", "dana",
+    "pensiun", "pesangon", "gaji", "upah", "honor", "insentif", "bonus", "tunjangan", "komisi", "bazar",
+    "ekspo", "pameran", "lelang", "tender", "kontrak", "kesepakatan", "transaksi", "dagang", "pedagang",
+    "perdagangan", "niaga", "perniagaan", "bisnis", "pebisnis", "pengusaha", "wirausaha", "wiraswasta",
+    "mitra", "kemitraan", "ekspor", "eksportir", "impor", "importir", "pabean", "logistik", "ekspedisi",
+    "kargo", "kontainer", "gudang", "stok", "persediaan", "inventaris", "pasokan", "pemasok", "suplai",
+    "vendor", "agen", "grosir", "eceran", "ritel", "retail", "kios", "lapak", "gerai", "cabang", "mal",
+    "minimarket", "swalayan", "pelanggan", "pembeli", "penjual", "pemasaran", "promosi", "brosur",
+    "katalog", "potongan", "rabat", "harga", "banderol", "tawar", "menawar", "negosiasi", "laku",
+    "laris", "obral", "borong", "kulakan", "ecer", "peluang", "risiko", "strategi", "target", "kuartal",
+    "tahunan", "dokter", "perawat", "bidan", "apoteker", "polisi", "tentara", "hakim", "jaksa",
+    "pengacara", "notaris", "arsitek", "insinyur", "teknisi", "montir", "tukang", "kuli", "petani",
+    "nelayan", "peternak", "penjahit", "koki", "barista", "pelayan", "pramusaji", "satpam", "sopir",
+    "supir", "pilot", "pramugari", "masinis", "nakhoda", "wartawan", "jurnalis", "penulis", "penyanyi",
+    "aktor", "aktris", "pelawak", "komika", "desainer", "admin", "sekretaris", "manajer", "direktur",
+    "bos", "karyawan", "pegawai", "buruh", "magang", "relawan", "ketua", "wakil", "anggota", "lurah",
+    "camat", "bupati", "walikota", "gubernur", "menteri", "presiden", "kepala", "rambut", "wajah",
+    "muka", "dahi", "alis", "mata", "hidung", "pipi", "telinga", "kuping", "mulut", "bibir", "gigi",
+    "lidah", "dagu", "leher", "bahu", "pundak", "lengan", "siku", "tangan", "jari", "kuku", "dada",
+    "perut", "pinggang", "punggung", "paha", "lutut", "betis", "kaki", "tumit", "jantung", "paru",
+    "hati", "ginjal", "lambung", "usus", "darah", "tulang", "otot", "keringat", "obat", "resep",
+    "vitamin", "vaksin", "suntik", "infus", "perban", "plester", "salep", "tetes", "tablet", "kapsul",
+    "puyer", "rawat", "inap", "operasi", "internet", "jaringan", "server", "domain", "situs", "web",
+    "blog", "email", "notifikasi", "profil", "beranda", "unggahan", "konten", "balasan", "pengikut",
+    "blokir", "lapor", "privasi", "keamanan", "verifikasi", "kode", "pin", "daftar", "hapus", "salin",
+    "tempel", "ulang", "sentuh", "tombol", "menu", "opsi", "pengaturan", "suara", "volume", "kecerahan",
+    "pengisi", "daya", "memori", "penyimpanan", "galeri", "album", "rekaman", "panggilan", "kontak",
+    "kalender", "alarm", "kalkulator", "catatan", "peta", "navigasi", "rute", "jarak", "lancar", "tol",
+    "islam", "islami", "muslim", "muslimin", "muslimat", "mukmin", "mukminin", "mukminat", "iman",
+    "tauhid", "syahadat", "salat", "wudu", "wudhu", "tayamum", "junub", "janabah", "hadas", "najis",
+    "taharah", "istinja", "suci", "azan", "adzan", "iqamat", "muazin", "muadzin", "imam", "makmum",
+    "masbuk", "jemaah", "jamaah", "saf", "kiblat", "mihrab", "mimbar", "musala", "mushola", "surau",
+    "langgar", "sajadah", "mukena", "kopiah", "sorban", "gamis", "rukuk", "ruku", "iktidal", "sujud",
+    "tasyahud", "salam", "kunut", "witir", "tarawih", "tahajud", "duha", "rawatib", "istikharah",
+    "hajat", "taubat", "jumat", "khutbah", "khotbah", "khatib", "bilal", "marbot", "puasa", "saum",
+    "sahur", "imsak", "iftar", "takjil", "ramadan", "ramadhan", "lailatulqadar", "iktikaf", "itikaf",
+    "fidyah", "kafarat", "kifarat", "qada", "fitrah", "nisab", "haul", "amil", "mustahik", "muzaki",
+    "waqaf", "hibah", "wasiat", "faraid", "waris", "haji", "umrah", "umroh", "ihram", "tawaf", "sai",
+    "tahalul", "wukuf", "arafah", "mina", "muzdalifah", "jumrah", "jamarat", "mabrur", "kaabah",
+    "zamzam", "hajar", "makkah", "mekah", "madinah", "nabawi", "kurban", "akikah", "sembelih", "halal",
+    "haram", "makruh", "mubah", "sunah", "sunnah", "wajib", "fardu", "ain", "kifayah", "syariat",
+    "fikih", "fatwa", "mufti", "kadi", "kias", "mazhab", "alquran", "mushaf", "wahyu", "ayat", "surah",
+    "surat", "juz", "hizib", "tafsir", "mufasir", "qiraah", "qiraat", "qari", "qariah", "tilawah",
+    "tadarus", "tartil", "tahfiz", "hafiz", "hafizah", "khatam", "hadis", "sanad", "matan", "rawi",
+    "sahih", "hasan", "daif", "mutawatir", "ahad", "sirah", "tarikh", "riwayat", "doa", "zikir",
+    "dzikir", "wirid", "tasbih", "tahmid", "takbir", "tahlil", "istigfar", "basmalah", "bismillah",
+    "hamdalah", "alhamdulillah", "insyaallah", "masyaallah", "astagfirullah", "selawat", "maulid",
+    "barzanji", "qasidah", "kasidah", "nasyid", "marawis", "hadrah", "rebana", "ratib", "yasin",
+    "tahlilan", "pengajian", "majelis", "taklim", "dakwah", "dai", "mubalig", "ustaz", "ustazah",
+    "ustadzah", "kiai", "ulama", "syekh", "habib", "buya", "santri", "santriwati", "pesantren",
+    "madrasah", "akhlak", "adab", "ikhlas", "tawakal", "syukur", "kanaah", "tawadu", "tawaduk", "wara",
+    "zuhud", "ridha", "rida", "reda", "amanah", "sidik", "tablig", "fatanah", "istiqamah", "istikamah",
+    "ikhtiar", "muhasabah", "tafakur", "tadabur", "khusyuk", "khusuk", "takwa", "saleh", "salihah",
+    "solehah", "ihsan", "silaturahmi", "silaturahim", "tasamuh", "toleransi", "musyawarah", "adil",
+    "rahmat", "berkah", "berkat", "hidayah", "taufik", "magfirah", "ampunan", "syafaat", "karamah",
+    "mukjizat", "makrifat", "tarekat", "hakikat", "tasawuf", "sufi", "wali", "aulia", "salik",
+    "mursyid", "baiat", "dosa", "maksiat", "syirik", "musyrik", "kufur", "kafir", "munafik", "fasik",
+    "murtad", "bidah", "khurafat", "takhayul", "ria", "sumah", "ujub", "takabur", "hasad", "dengki",
+    "gibah", "fitnah", "dzalim", "aniaya", "bakhil", "israf", "tabzir", "suuzan", "husnuzan",
+    "husnudzon", "allah", "ilahi", "rahman", "rahim", "malik", "kudus", "malaikat", "jibril", "mikail",
+    "atid", "jin", "iblis", "syaitan", "dajal", "nabi", "rasul", "ululazmi", "tabiin", "khulafa",
+    "khalifah", "khilafah", "ansar", "muhajirin", "quraisy", "isra", "taurat", "zabur", "injil",
+    "suhuf", "kitab", "kiamat", "akhirat", "barzakh", "mahsyar", "mizan", "sirat", "hisab", "syurga",
+    "surga", "jannah", "firdaus", "naim", "neraka", "jahanam", "pahala", "ganjaran", "azab", "siksa",
+    "wafat", "jenazah", "kafan", "kain", "kubur", "ziarah", "takziah", "talkin", "syahid", "syuhada",
+    "jihad", "mujahid", "mujahidin", "muharam", "safar", "rabiulawal", "rabiulakhir", "jumadilawal",
+    "jumadilakhir", "rajab", "syaban", "syawal", "zulkaidah", "zulhijah", "idulfitri", "iduladha",
+    "lebaran", "asyura", "tasyrik", "nikah", "akad", "ijab", "kabul", "mahar", "saksi", "walimah",
+    "khitbah", "taaruf", "mahram", "muhrim", "aurat", "hijab", "khimar", "cadar", "talak", "rujuk",
+    "idah", "khuluk", "nafkah", "sakinah",
 }
 
--- Bank kata bawaan: Counter awalan sulit & dobel (HANYA kata nyata KBBI / Indonesia / serapan ilmiah agar lolos validasi server!)
-local BRUTAL_COUNTER_WORDS_LIST = {
-    -- Counter awalan dobel & konsonan rangkap ASLI (ND, MB, MP, TT, II, EE, OO, AA, UU, LL, SS, NS, NK, NT, LD, AX, RF, RN, TZ)
-    "ndoro", "ndableg", "ndablek", "ndeso", "ndaru", "ndaleman", "ndalango", "ndambu",
-    "ndarame", "ndelis", "ndikar", "ndili", "ndingi", "ndomblong", "ndlosor",
-    "mbah", "mbak", "mbakyu", "mbeling", "mbilung", "mbabane", "mbadek", "mbalung",
-    "mpok", "mpu", "mpasi", "mpiri",
-    "nsaid", "nkri", "nko", "ntus", "rfid", "rna", "rnase", "ldii", "ldopa", "ldpe",
-    "bmi", "bma", "bme", "bmo", "bmu", "bmad", "bmas", "bmup", "bmkg", "bmn", "bmt", "bmd", "bmx",
-    "tte", "ttu", "ttki", "ttd", "ttg", "iito", "iiu", "iiv", "iia", "iie", "eeg", "eews", "eeata",
-    "oogami", "oogenesis", "oolit", "oologi", "oosfer", "oosit", "oospora", "ooteka", "ookinet", "ookinesis",
-    "ooforitis", "ooforektomi", "oogonium", "oogonia", "ooglea", "aanmaning", "aabi", "uuds", "uupa", "uuspn",
-    "llama", "llano", "llanero", "lloyd", "llaj", "ssat", "sscasn", "ssgi",
-    "axial", "axioma", "axis", "axon", "axolotl", "axilla", "axinit", "axite", "axonal", "axoplasm", "axiomatik", "axiomatis", "axoid",
-    -- Counter EX, OX, IX, UX, EA, TZ, RY, IQ, YL, IV, UF, UZ, UQ, AQ, Q, X, *Y (asli)
-    "exim", "exit", "expo", "extra", "exodus", "exotic", "exogen", "exokrin", "exoterm", "express",
-    "oxide", "oxidasi", "oxigen", "oxim", "oxalis", "oxford", "oximetri", "oxytocin",
-    "ixia", "ixora", "ixodes", "ixodid", "ixion", "uxor", "uxorial", "uxoris", "uxorilokal",
-    "eagle", "earphone", "earbud", "earl", "earth", "easter", "eater",
-    "tzar", "tzarina", "tzatziki", "tzigane", "tzimmes", "tzaddik", "tzitzit", "tsar", "tsunami",
-    "rya", "rye", "ryot", "ryu", "ryukyu",
-    "iqra", "iqbal", "iqamat", "iqrar", "iqab", "iqlim", "iqtidar", "iqamah", "iqta",
-    "ylang", "ylid", "ylide", "ylem",
-    "ivori", "ivory", "ivermektin", "ivana", "ivanka", "iverson",
-    "ufuk", "ufo", "ufologi",
-    "uzur", "uzlah", "uzbek", "uzbekistan", "uzi", "uzma", "uzair", "uzlat", "uzbeki",
-    "uqbah", "uqab", "uqud", "uqubat", "uqala",
-    "aqidah", "aqil", "aqsa", "aqabah", "aquarium", "aquatik", "aquarius", "aquifer", "aqualung",
-    "eel", "eerie", "eels",
-    "qada", "qadar", "qadim", "qaidah", "qalb", "qalbu", "qamar", "qamariah", "qanaah", "qanun",
-    "qari", "qariah", "qasar", "qasidah", "qiblat", "qiraah", "qiraat", "qisas", "qiyam", "qiyas",
-    "qudus", "qunut", "qurban", "quraisy", "quad", "quanta", "quantum", "quark", "quart", "quasar",
-    "queen", "queer", "quell", "query", "quest", "queue", "quick", "quiet", "quill", "quilt",
-    "quinoa", "quint", "quintet", "quip", "quirk", "quite", "quota", "quote", "quorum", "quotient",
-    "xantat", "xanten", "xantin", "xantofil", "xantoma", "xenia", "xenofilia", "xenofobia",
-    "xenogami", "xenolit", "xenon", "xerofit", "xerografi", "xerokopi", "xerosis", "xifoid",
-    "xilem", "xilena", "xilofon", "xilografi", "xilosa", "xanthic", "xanthine", "xanthan",
-    "xenial", "xenoblast", "xenocryst", "xenolith", "xenomorphic", "xenophobe", "xeric",
-    "xeroderma", "xerograph", "xerophile", "xerophyte", "xiphoid", "xylitol", "xylograph",
-    "xylophone", "xylose", "xylyl", "xyster",
-    "myalgia", "myelin", "myeloma", "myopia", "myopic", "myriad", "myrtle", "mystery", "mystic",
-    "cyan", "cyanide", "cyber", "cyberpunk", "cycle", "cyclic", "cyclone", "cylinder", "cymbal", "cynic", "cypress",
-    "dyad", "dyadic", "dynamic", "dynamite", "dynamo", "dynasty", "dysentery", "dyslexia", "dyspepsia", "dystopia",
-    "gypsum", "gyrate", "gyro", "gyroscope", "hyacinth", "hyena", "hybrid", "hydra", "hydrant", "hydrate",
-    "hydraulic", "hydro", "hydrogen", "hygiene", "hype", "hyper", "hyphen", "hypnosis", "hypnotic",
-    "kyai", "kyoto", "kyiv", "kyat", "kyrie", "lychee", "lycra", "lye", "lymphoma", "lyre", "lyric", "lysine",
-    "pylon", "pyramid", "pyre", "pyrex", "pyrite", "pyro", "python",
-    "tycoon", "tyke", "tympani", "type", "typhoid", "typhoon", "typhus", "typical", "typo", "tyrant", "tyro",
-    "vying", "vycor", "wyvern", "xylem", "xylene", "zydeco", "zygoma", "zygote", "zymase", "zymology", "zymurgy",
-    -- Tambahan akhiran mematikan (-ks, -ps, -kh, -lm, -ns, -rn, -rt, -rf, -rg, -rd, -rm, -lt, -lf, -ld, -tz, -ax, -ex, -ix, -ox, -ux, -yd, -z, -q, -v, -f)
-    "indeks", "kompleks", "konteks", "refleks", "lateks", "vorteks", "korteks", "apeks", "kodeks",
-    "dupleks", "tripleks", "simpleks", "multipleks", "teks", "hiperteks", "teleks", "antraks",
-    "toraks", "boraks", "klimaks", "paralaks", "sintaks", "paradoks", "ortodoks", "ekuinoks",
-    "botoks", "detoks", "fluks", "refluks", "influks", "matriks", "serviks", "oniks", "feniks",
-    "sfinks", "heliks", "elips", "eklips", "sinaps", "kolaps", "relaps", "prolaps", "korps",
-    "biseps", "triseps", "forseps", "tarikh", "syekh", "barzakh", "farsakh", "mansukh", "tawarikh",
-    "zirnikh", "film", "mikrofilm", "napalm", "psalm", "sains", "ambulans", "evidens", "frekuens",
-    "insidens", "instans", "kadens", "klirens", "koherens", "kompetens", "konferens", "konfidens",
-    "konsekuens", "konsistens", "kontinens", "nuans", "pasiens", "permanens", "preferens", "presens",
-    "referens", "relevans", "renaisans", "residens", "resistens", "resonans", "romans", "sekuens",
-    "sentens", "silens", "substans", "tolerans", "transparans", "turbulens", "urgens", "valens",
-    "varians", "modern", "postmodern", "intern", "ekstern", "konsern", "subaltern", "eksport",
-    "import", "transport", "pasport", "raport", "resort", "konsort", "suport", "sport", "esport",
-    "yogurt", "yoghurt", "dessert", "konsert", "insert", "alert", "expert", "introvert", "ekstrovert",
-    "morf", "alomorf", "endomorf", "ektomorf", "mesomorf", "polimorf", "isomorf", "metamorf",
-    "cyborg", "siborg", "iceberg", "rekord", "akord", "diskord", "konkord", "billboard", "keyboard",
-    "skateboard", "dashboard", "clipboard", "standard", "biliard", "miliard", "bulevard", "leopard",
-    "wizard", "blizzard", "award", "reward", "oxford", "fjord", "absurd", "norm", "form", "uniform",
-    "platform", "reform", "inform", "conform", "perform", "transform", "kloroform", "isoterm",
-    "endoterm", "eksoterm", "geoterm", "kobalt", "basalt", "asfalt", "gestalt", "default", "result",
-    "volt", "kilovolt", "megavolt", "golf", "wolf", "gulf", "emerald", "herald", "kobold", "marigold",
-    "quartz", "hertz", "kilohertz", "megahertz", "gigahertz", "terahertz", "waltz", "blitz", "ersatz",
-    "climax", "borax", "thorax", "anthrax", "syntax", "relax", "index", "apex", "codex", "cortex",
-    "vortex", "latex", "complex", "duplex", "reflex", "convex", "helix", "matrix", "cervix", "onyx",
-    "phoenix", "prefix", "suffix", "affix", "paradox", "orthodox", "equinox", "botox", "detox",
-    "xerox", "flux", "reflux", "influx", "crux", "linux", "unix", "alkyd", "floyd", "lloyd",
-    "jazz", "quiz", "topaz", "iraq", "talaq", "syafaq", "buraq", "razzaq", "khaliq", "sadiq",
-    "tariq", "faruq", "rafiq", "syafiq", "taufiq", "mutlaq", "haq", "ishaq", "molotov", "pavlov",
-    "aktif", "pasif", "positif", "negatif", "kreatif", "inovatif", "produktif", "efektif", "objektif",
-    "subjektif", "selektif", "kolektif", "protektif", "detektif", "perspektif", "adaptif", "adiktif",
-    "agresif", "alternatif", "atraktif", "defensif", "deskriptif", "destruktif", "edukatif", "eksekutif",
-    "eksklusif", "eksplosif", "ekspresif", "fiktif", "imajinatif", "impulsif", "informatif", "inklusif",
-    "insentif", "inspiratif", "intensif", "interaktif", "intuitif", "kognitif", "kolaboratif",
-    "komunikatif", "kompetitif", "komprehensif", "kondusif", "konservatif", "konstruktif", "konsumtif",
-    "kooperatif", "korektif", "kualitatif", "kuantitatif", "masif", "motif", "naratif", "normatif",
-    "obsesif", "ofensif", "operatif", "persuasif", "posesif", "prediktif", "preventif", "primitif",
-    "proaktif", "progresif", "provokatif", "reaktif", "reflektif", "relatif", "representatif",
-    "responsif", "sensitif", "spekulatif", "sportif", "substantif", "sugestif", "suportif",
-}
+-- v4: BRUTAL_COUNTER_WORDS_LIST DIHAPUS TOTAL (isi lama penuh kata Inggris/karangan seperti quick, queen,
+-- wizard, bmi, ttu, dwarf, surf, accent yang ditolak game). Semua kata kini murni berasal dari kbbi.txt.
 
 local FunnyWordSet = {}
 for _, w in ipairs(FUNNY_WORDS_LIST) do
@@ -719,9 +649,10 @@ local function EndsWith(str, suffix)
 end
 
 local function GetKillerScore(word)
+    local kbbi5Bonus = KBBI6_EXTRA_SET[word] and 0 or 6
     for _, rule in ipairs(PRIORITY_1_SUFFIXES) do
         if EndsWith(word, rule.suffix) then
-            return rule.score, 1, rule.suffix
+            return rule.score + kbbi5Bonus, 1, rule.suffix
         end
     end
     for _, suffix in ipairs(BONUS_KILLER_SUFFIXES) do
@@ -802,6 +733,7 @@ MainFrame.BackgroundColor3 = COLORS.BG_MAIN
 MainFrame.BackgroundTransparency = 0.14
 MainFrame.BorderSizePixel = 0
 MainFrame.ClipsDescendants = true
+MainFrame.ZIndex = 10
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
@@ -855,7 +787,7 @@ DotCorner.Parent = StatusDot
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -226, 1, 0)
+TitleLabel.Size = UDim2.new(1, -258, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -887,6 +819,7 @@ local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textC
     return btn
 end
 
+local SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -236, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
 local SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -206, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
 local ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -173, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
 local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -138, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
@@ -1084,6 +1017,47 @@ local RetryCorner = Instance.new("UICorner")
 RetryCorner.CornerRadius = UDim.new(0, 5)
 RetryCorner.Parent = RetryBtn
 
+-- // 4C2. BARIS COUNTER AWALAN (SISA KATA KBBI BERAWALAN IF / RF / DS / NT + AWALAN SOAL AKTIF) //
+local CounterLabel = Instance.new("TextLabel")
+CounterLabel.Name = "CounterLabel"
+CounterLabel.Size = UDim2.new(1, -12, 0, 14)
+CounterLabel.Position = UDim2.new(0, 6, 0, CONFIG.HEADER_HEIGHT + CONFIG.FILTER_HEIGHT + CONFIG.QUICKBAR_HEIGHT - 3)
+CounterLabel.BackgroundTransparency = 1
+CounterLabel.Font = Enum.Font.GothamMedium
+CounterLabel.RichText = true
+CounterLabel.Text = "SISA AWALAN: memuat KBBI..."
+CounterLabel.TextColor3 = COLORS.TEXT_MUTED
+CounterLabel.TextSize = 9
+CounterLabel.TextXAlignment = Enum.TextXAlignment.Left
+CounterLabel.TextTruncate = Enum.TextTruncate.AtEnd
+CounterLabel.Parent = MainFrame
+
+-- // 4C3. OVERLAY MODE TIDUR (LAYAR HITAM HEMAT BATERAI, TIDAK MENGHALANGI KLIK OTOMATIS KE GAME) //
+local SleepOverlay = Instance.new("Frame")
+SleepOverlay.Name = "SleepOverlay"
+SleepOverlay.Position = UDim2.new(0, 0, 0, -120)
+SleepOverlay.Size = UDim2.new(1, 0, 1, 240)
+SleepOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+SleepOverlay.BorderSizePixel = 0
+SleepOverlay.Active = false
+SleepOverlay.Visible = false
+SleepOverlay.ZIndex = 0
+SleepOverlay.Parent = ScreenGui
+
+local SleepInfoLabel = Instance.new("TextLabel")
+SleepInfoLabel.Name = "SleepInfoLabel"
+SleepInfoLabel.Size = UDim2.new(1, -40, 0, 110)
+SleepInfoLabel.Position = UDim2.new(0, 20, 0.5, -25)
+SleepInfoLabel.BackgroundTransparency = 1
+SleepInfoLabel.Font = Enum.Font.GothamMedium
+SleepInfoLabel.Text = ""
+SleepInfoLabel.TextColor3 = COLORS.SLEEP_TEXT
+SleepInfoLabel.TextTransparency = 0.35
+SleepInfoLabel.TextSize = 13
+SleepInfoLabel.TextWrapped = true
+SleepInfoLabel.ZIndex = 0
+SleepInfoLabel.Parent = SleepOverlay
+
 -- // 4D. EXPANDED BODY (OPSIONAL SAAT TEKAN '+': FULL 15 KATA + FOOTER) //
 local ExpandedBody = Instance.new("Frame")
 ExpandedBody.Name = "ExpandedBody"
@@ -1191,7 +1165,8 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 10) == "Menuju kur"
         or string.sub(text, 1, 7) == "Menekan"
         or string.sub(text, 1, 7) == "1 menit"
-        or string.sub(text, 1, 5) == "Duduk" then
+        or string.sub(text, 1, 5) == "Duduk"
+        or string.sub(text, 1, 5) == "Tidur" then
         TitleLabel.Text = text
         TitleLabel.TextColor3 = color or COLORS.ACCENT_TEXT
     else
@@ -1306,6 +1281,61 @@ local function GetRemainingReplies2(word)
     return math.max(0, rem)
 end
 
+-- Hitung kata KBBI yang BERAWALAN `prefix` (1..n huruf). totalMode=true -> abaikan kata terpakai/ditolak.
+local function CountStartingWith(prefix, totalMode)
+    local n = #prefix
+    if n == 0 then return 0 end
+    if n == 1 then
+        return (totalMode and Prefix1Total or Prefix1Remaining)[prefix] or 0
+    end
+    if n == 2 then
+        return (totalMode and Prefix2Total or Prefix2Remaining)[prefix] or 0
+    end
+    local bucket = BrutalBuckets[string.sub(prefix, 1, 1)]
+    if not bucket then return 0 end
+    local c = 0
+    for i = 1, #bucket do
+        local w = bucket[i].word
+        if string.sub(w, 1, n) == prefix and (totalMode or (not UsedWords[w] and not RejectedWords[w])) then
+            c += 1
+        end
+    end
+    return c
+end
+
+local function CounterHex(n)
+    if n == 0 then return "F87171" end
+    if n <= 3 then return "FACC15" end
+    return "6EE7B7"
+end
+
+-- Bar SISA AWALAN: "IF:9  RF:0  DS:0  NT:0 | XX:n" (merah = buntu, kuning = nyaris habis)
+local function UpdateCounterBar(rawQuery)
+    if IsDestroyed then return end
+    if not IsDictionaryLoaded then
+        CounterLabel.Text = "SISA AWALAN: memuat KBBI..."
+        return
+    end
+    local cleaned = string.lower((string.gsub(rawQuery or "", "[^%a]", "")))
+    local parts = {}
+    local isTarget = false
+    for _, p in ipairs(CONFIG.COUNTER_PREFIXES) do
+        local n = CountStartingWith(p, false)
+        local label = string.upper(p) .. ":" .. tostring(n)
+        if cleaned == p then
+            isTarget = true
+            label = "[" .. label .. "]"
+        end
+        table.insert(parts, '<font color="#' .. CounterHex(n) .. '">' .. label .. "</font>")
+    end
+    local text = "SISA AWALAN  " .. table.concat(parts, "  ")
+    if #cleaned > 0 and not isTarget then
+        local n = CountStartingWith(cleaned, false)
+        text ..= '  |  <b>' .. string.upper(cleaned) .. '</b>:<font color="#' .. CounterHex(n) .. '">' .. tostring(n) .. "</font>"
+    end
+    CounterLabel.Text = text
+end
+
 local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, rem2)
     if isUsed then
         slot.Button.BackgroundColor3 = COLORS.USED_BG
@@ -1323,6 +1353,17 @@ local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, 
         slot.Badge.BackgroundColor3 = COLORS.CUSTOM_BG
         slot.Badge.TextColor3 = COLORS.CUSTOM_TEXT
         slot.Badge.Text = "-" .. string.upper(customSuffix)
+        if rem2 ~= nil and #customSuffix <= 3 then
+            slot.Badge.Text = slot.Badge.Text .. ":" .. tostring(rem2)
+        end
+    elseif TARGET_COUNTER_RANK[entry.word] ~= nil then
+        slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
+        slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
+        slot.Stroke.Color = COLORS.COUNTER_STROKE
+        slot.Stroke.Transparency = 0.15
+        slot.Badge.BackgroundColor3 = COLORS.COUNTER_BG
+        slot.Badge.TextColor3 = COLORS.COUNTER_TEXT
+        slot.Badge.Text = "CTR"
     elseif DictMode == "SNT" then
         slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
         slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
@@ -1409,6 +1450,7 @@ local function MarkWordAsUsed(word)
         UsedCount += 1
         DecrementPrefixCounts(word)
         UpdateUsedCounter()
+        UpdateCounterBar(SearchBox.Text)
     end
 
     if copied then
@@ -1431,7 +1473,7 @@ for _, slot in ipairs(QuickSlots) do
         end
 
         if AutoTypeMode > 0 and AutoTypeWord then
-            local activePrefix = string.lower(string.gsub(SearchBox.Text or "", "[^%a]", ""))
+            local activePrefix = string.lower((string.gsub(SearchBox.Text or "", "[^%a]", "")))
             local needsErase = (LastAutoTypedPrompt == activePrefix and LastTypedLength > 0)
             LastAutoTypedPrompt = activePrefix
             AutoTypeWord(word, activePrefix, false, needsErase)
@@ -1521,6 +1563,18 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
             badge.BackgroundColor3 = COLORS.CUSTOM_BG
             badge.TextColor3 = COLORS.CUSTOM_TEXT
             badge.Text = "UJG -" .. string.upper(customSuffix)
+            if rem2 ~= nil and #customSuffix <= 3 then
+                badge.Text = "-" .. string.upper(customSuffix) .. " sisa:" .. tostring(rem2)
+            end
+        elseif TARGET_COUNTER_RANK[word] ~= nil then
+            itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
+            itemStroke.Color = COLORS.COUNTER_STROKE
+            itemStroke.Transparency = 0.2
+            rankLbl.TextColor3 = COLORS.COUNTER_TEXT
+            wordLbl.TextColor3 = COLORS.TEXT_PRIMARY
+            badge.BackgroundColor3 = COLORS.COUNTER_BG
+            badge.TextColor3 = COLORS.COUNTER_TEXT
+            badge.Text = "COUNTER"
         elseif DictMode == "SNT" then
             itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
             rankLbl.TextColor3 = COLORS.TEXT_MUTED
@@ -1627,7 +1681,7 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
         end
 
         if AutoTypeMode > 0 and AutoTypeWord then
-            local activePrefix = string.lower(string.gsub(SearchBox.Text or "", "[^%a]", ""))
+            local activePrefix = string.lower((string.gsub(SearchBox.Text or "", "[^%a]", "")))
             local needsErase = (LastAutoTypedPrompt == activePrefix and LastTypedLength > 0)
             LastAutoTypedPrompt = activePrefix
             AutoTypeWord(word, activePrefix, false, needsErase)
@@ -1645,14 +1699,14 @@ local function HideQuickSlots(message)
     QuickEmptyLabel.Text = message
 end
 
-local function UpdateSuggestions(rawQuery)
+local function UpdateSuggestionsCore(rawQuery)
     if IsDestroyed then return {} end
 
     ClearResultButtons()
     ResultScroll.CanvasPosition = Vector2.new(0, 0)
 
-    local cleanedPrefix = string.lower(string.gsub(rawQuery or "", "[^%a]", ""))
-    local cleanedSuffix = string.lower(string.gsub(SuffixBox.Text or "", "[^%a]", ""))
+    local cleanedPrefix = string.lower((string.gsub(rawQuery or "", "[^%a]", "")))
+    local cleanedSuffix = string.lower((string.gsub(SuffixBox.Text or "", "[^%a]", "")))
 
     ClearSearchBtn.Visible = #(rawQuery or "") > 0
     ClearSuffixBtn.Visible = #(SuffixBox.Text or "") > 0
@@ -1731,7 +1785,11 @@ local function UpdateSuggestions(rawQuery)
                 if validLength and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix) then
                     local rem2 = GetRemainingReplies2(entry.word)
                     local dynScore = 0
-                    if DictMode == "BRT" then
+                    local ctrRank = TARGET_COUNTER_RANK[entry.word]
+                    if ctrRank ~= nil and cleanedPrefix == "if" then
+                        -- Counter awalan IF: selalu dahulukan kata KBBI V resmi (ifrit, iftar, iftitah, ifah, ifumi)
+                        dynScore = 1000 - (ctrRank * 10)
+                    elseif DictMode == "BRT" then
                         -- Dead-End Radar: prioritaskan akhiran yang balasan tersisanya 0 (SKAKMAT) atau 1-3 (MATI)
                         dynScore = entry.score
                         if rem2 == 0 then
@@ -1780,6 +1838,9 @@ local function UpdateSuggestions(rawQuery)
                 if a.rem2 ~= b.rem2 then
                     return a.rem2 < b.rem2
                 end
+                if #a.entry.word ~= #b.entry.word then
+                    return #a.entry.word < #b.entry.word
+                end
             else
                 if a.entry.variety ~= b.entry.variety then
                     return a.entry.variety < b.entry.variety
@@ -1799,7 +1860,11 @@ local function UpdateSuggestions(rawQuery)
     end
 
     if #results == 0 then
-        HideQuickSlots("Tidak ada kata tersisa untuk \"" .. string.upper(cleanedPrefix) .. "\" (tekan RST)")
+        if CountStartingWith(cleanedPrefix, true) == 0 then
+            HideQuickSlots("BUNTU: 0 kata KBBI asli berawalan \"" .. string.upper(cleanedPrefix) .. "\"")
+        else
+            HideQuickSlots("Tidak ada kata tersisa untuk \"" .. string.upper(cleanedPrefix) .. "\" (tekan RST)")
+        end
         return {}
     end
 
@@ -1851,6 +1916,12 @@ local function UpdateSuggestions(rawQuery)
     return results
 end
 
+local function UpdateSuggestions(rawQuery)
+    local results = UpdateSuggestionsCore(rawQuery)
+    UpdateCounterBar(rawQuery)
+    return results
+end
+
 -- // 7. DOWNLOAD & PARSING KAMUS KBBI VIA game:HttpGet //
 local function LoadDictionary()
     if IsDestroyed then return end
@@ -1894,7 +1965,7 @@ local function LoadDictionary()
         local count = 0
 
         local function RegisterWord(rawWord, allowAcronym)
-            local word = string.lower(string.gsub(rawWord or "", "%s+", ""))
+            local word = string.lower((string.gsub(rawWord or "", "%s+", "")))
             if #word >= 3 and not WordSet[word] and string.match(word, "^%a+$")
                 and (allowAcronym or string.match(word, "[aiueo]")) then
                 WordSet[word] = true
@@ -1939,16 +2010,8 @@ local function LoadDictionary()
             RegisterWord(line)
         end
 
-        -- Gabungkan bank kata bawaan (Lucu, Harian, Counter awalan ekstrem & Brutal) agar langsung aktif
-        for _, w in ipairs(FUNNY_WORDS_LIST) do
-            RegisterWord(w)
-        end
-        for _, w in ipairs(DAILY_WORDS_LIST) do
-            RegisterWord(w)
-        end
-        for _, w in ipairs(BRUTAL_COUNTER_WORDS_LIST) do
-            RegisterWord(w, true)
-        end
+        -- v4: bank bawaan (Lucu/Harian) HANYA dipakai sebagai penanda kategori, TIDAK lagi menyuntikkan kata baru.
+        -- Satu-satunya sumber kata = kbbi.txt (100% KBBI resmi hasil audit).
 
         for _, bucket in pairs(BrutalBuckets) do
             table.sort(bucket, function(a, b)
@@ -2043,18 +2106,309 @@ TrackConnection(RetryBtn.MouseButton1Click:Connect(function()
     LoadDictionary()
 end))
 
--- Toggle Auto-Seat (Otomatis mencari & duduk di kursi pertandingan agar bisa ditinggal tidur)
-TrackConnection(SeatBtn.MouseButton1Click:Connect(function()
-    AutoSeatEnabled = not AutoSeatEnabled
-    if AutoSeatEnabled then
+-- // 8A. KONTROL AUTO-TYPE / AUTO-SEAT / MODE TIDUR //
+local function ApplyAutoDetectState(enabled)
+    AutoDetectEnabled = enabled
+    if enabled then
+        AutoBtn.BackgroundColor3 = COLORS.ACCENT_DARK
+        AutoBtn.TextColor3 = COLORS.ACCENT_TEXT
+        LastDetectedPrompt = ""
+        SetStatus("Auto-Detect: AKTIF", COLORS.ACCENT)
+    else
+        AutoBtn.BackgroundColor3 = COLORS.BG_SURFACE
+        AutoBtn.TextColor3 = COLORS.TEXT_MUTED
+        SetStatus("Auto-Detect: NONAKTIF (manual)", COLORS.TEXT_MUTED)
+    end
+end
+
+-- Auto-Type & 2 kecepatan: 0 = OFF, 1 = NRM (Normal Santai), 2 = FST (Lebih Cepat)
+local function ApplyAutoTypeMode(mode)
+    AutoTypeMode = mode
+    LastAutoTypedPrompt = ""
+    LastTypedLength = 0
+    TargetBoxHasPrefix = nil
+    AutoRetryCount = 0
+    if mode == 0 then
+        TypingSessionId += 1
+        IsAutoTyping = false
+        TypeBtn.Text = "OFF"
+        TypeBtn.BackgroundColor3 = COLORS.BG_SURFACE
+        TypeBtn.TextColor3 = COLORS.TEXT_MUTED
+        SetStatus("Auto-Type: NONAKTIF", COLORS.TEXT_MUTED)
+    elseif mode == 1 then
+        TypeBtn.Text = "NRM"
+        TypeBtn.BackgroundColor3 = COLORS.ACCENT_DARK
+        TypeBtn.TextColor3 = COLORS.ACCENT_TEXT
+        SetStatus("Auto-Type: NORMAL SANTAI", COLORS.ACCENT)
+    else
+        TypeBtn.Text = "FST"
+        TypeBtn.BackgroundColor3 = COLORS.CUSTOM_BG
+        TypeBtn.TextColor3 = COLORS.CUSTOM_TEXT
+        SetStatus("Auto-Type: SEDIKIT LEBIH CEPAT", COLORS.CUSTOM_TEXT)
+    end
+end
+
+-- Auto-Seat = HANDS-FREE: otomatis cari kursi, duduk, DAN main sendiri (Auto-Detect + Auto-Type ikut menyala)
+local function ApplySeatState(enabled)
+    AutoSeatEnabled = enabled
+    if enabled then
         SeatBtn.BackgroundColor3 = COLORS.SEAT_BG
         SeatBtn.TextColor3 = COLORS.SEAT_TEXT
-        SetStatus("Auto-Seat: AKTIF (otomatis cari kursi)", COLORS.SEAT_TEXT)
+        if not AutoDetectEnabled then
+            ApplyAutoDetectState(true)
+        end
+        if AutoTypeMode == 0 then
+            ApplyAutoTypeMode(1)
+        end
+        SetStatus("Auto-Seat: AKTIF • cari kursi & main sendiri", COLORS.SEAT_TEXT)
     else
         SeatBtn.BackgroundColor3 = COLORS.BG_SURFACE
         SeatBtn.TextColor3 = COLORS.TEXT_MUTED
         SetStatus("Auto-Seat: NONAKTIF", COLORS.TEXT_MUTED)
     end
+end
+
+-- // 8B. MODE TIDUR (ZZZ): TINGGAL TIDUR, AKUN TETAP MAIN, CARI MEJA OTOMATIS, HEMAT BATERAI, AUTO REJOIN //
+local SleepSaved = nil
+local SleepRejoining = false
+
+local function SleepFlagWrite(value)
+    if typeof(writefile) == "function" then
+        pcall(writefile, CONFIG.SLEEP_FLAG_FILE, value)
+    end
+end
+
+local function FormatDuration(sec)
+    sec = math.max(0, math.floor(sec))
+    return string.format("%02d:%02d:%02d", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
+end
+
+local function ApplyPowerSaver(on)
+    if on then
+        SleepSaved = SleepSaved or {}
+        if RunService then
+            pcall(function()
+                RunService:Set3dRenderingEnabled(false)
+            end)
+        end
+        if typeof(setfpscap) == "function" then
+            pcall(setfpscap, CONFIG.SLEEP_FPS_CAP)
+        end
+        pcall(function()
+            local rendering = settings().Rendering
+            if SleepSaved.quality == nil then
+                SleepSaved.quality = rendering.QualityLevel
+            end
+            rendering.QualityLevel = Enum.QualityLevel.Level01
+        end)
+        pcall(function()
+            local ugs = UserSettings():GetService("UserGameSettings")
+            if SleepSaved.volume == nil then
+                SleepSaved.volume = ugs.MasterVolume
+            end
+            ugs.MasterVolume = 0
+        end)
+    else
+        if RunService then
+            pcall(function()
+                RunService:Set3dRenderingEnabled(true)
+            end)
+        end
+        if typeof(setfpscap) == "function" then
+            pcall(setfpscap, CONFIG.SLEEP_FPS_RESTORE)
+        end
+        if SleepSaved then
+            pcall(function()
+                if SleepSaved.quality ~= nil then
+                    settings().Rendering.QualityLevel = SleepSaved.quality
+                end
+            end)
+            pcall(function()
+                if SleepSaved.volume ~= nil then
+                    UserSettings():GetService("UserGameSettings").MasterVolume = SleepSaved.volume
+                end
+            end)
+        end
+        SleepSaved = nil
+    end
+end
+
+local function RefreshSleepOverlay()
+    if not SleepModeEnabled or IsDestroyed then return end
+    SleepInfoLabel.Text = "MODE TIDUR AKTIF\n"
+        .. "Durasi " .. FormatDuration(os.clock() - SleepStats.StartTime)
+        .. "  |  Match " .. tostring(SleepStats.Matches)
+        .. "  |  Kata terkirim " .. tostring(SleepStats.Words) .. "\n"
+        .. tostring(StatusLabel.Text) .. "\n\n"
+        .. "(Ketuk tombol ZZZ di HUD atas untuk keluar Mode Tidur)"
+end
+
+local function SetSleepMode(enabled)
+    if IsDestroyed or enabled == SleepModeEnabled then return end
+    SleepModeEnabled = enabled
+    if enabled then
+        SleepStats.StartTime = os.clock()
+        SleepStats.LastMatchAt = os.clock()
+        SleepStats.Matches = 0
+        SleepStats.Words = 0
+        SleepBtn.BackgroundColor3 = COLORS.SLEEP_BG
+        SleepBtn.TextColor3 = COLORS.SLEEP_TEXT
+        ApplySeatState(true)
+        if not AutoDetectEnabled then
+            ApplyAutoDetectState(true)
+        end
+        if AutoTypeMode == 0 then
+            ApplyAutoTypeMode(1)
+        end
+        SleepOverlay.Visible = true
+        ApplyPowerSaver(true)
+        SleepFlagWrite(tostring(os.time()))
+        SetStatus("Tidur: AKTIF • cari meja & main otomatis", COLORS.SLEEP_TEXT)
+        RefreshSleepOverlay()
+    else
+        SleepOverlay.Visible = false
+        ApplyPowerSaver(false)
+        SleepFlagWrite("0")
+        SleepBtn.BackgroundColor3 = COLORS.BG_SURFACE
+        SleepBtn.TextColor3 = COLORS.TEXT_MUTED
+        SetStatus("Tidur: NONAKTIF • layar & grafis dipulihkan", COLORS.TEXT_MUTED)
+    end
+end
+
+SleepRestore = function()
+    if SleepModeEnabled then
+        SleepModeEnabled = false
+        pcall(ApplyPowerSaver, false)
+        SleepFlagWrite("0")
+    end
+end
+
+local function QueueReexecute()
+    if typeof(queue_on_teleport) == "function" and CONFIG.SCRIPT_URL ~= "" then
+        pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. CONFIG.SCRIPT_URL .. '"))()')
+    end
+end
+
+local function SleepRejoin(reason)
+    if IsDestroyed or SleepRejoining or not SleepModeEnabled or not CONFIG.SLEEP_REJOIN or not TeleportService then
+        return
+    end
+    SleepRejoining = true
+    SetStatus("Tidur: terputus (" .. reason .. ") • rejoin...", COLORS.CUSTOM_TEXT)
+    SleepFlagWrite(tostring(os.time()))
+    QueueReexecute()
+    task.wait(CONFIG.SLEEP_REJOIN_DELAY)
+    for attempt = 1, 6 do
+        pcall(function()
+            if game.JobId ~= "" and attempt <= 2 then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, Players.LocalPlayer)
+            else
+                TeleportService:Teleport(game.PlaceId, Players.LocalPlayer)
+            end
+        end)
+        task.wait(12) -- jika teleport berhasil, script ini otomatis hilang & dijalankan ulang di server baru
+    end
+    SleepRejoining = false
+end
+
+local function SleepHopServer()
+    if SleepRejoining or not TeleportService then return end
+    SleepRejoining = true
+    SetStatus("Tidur: tidak ada match • pindah server...", COLORS.CUSTOM_TEXT)
+    SleepStats.LastMatchAt = os.clock()
+    SleepFlagWrite(tostring(os.time()))
+    QueueReexecute()
+    pcall(function()
+        TeleportService:Teleport(game.PlaceId, Players.LocalPlayer)
+    end)
+    task.wait(25)
+    SleepRejoining = false
+end
+
+local function StartSleepWatchdog()
+    -- 1. Auto-rejoin jika koneksi putus / kena kick saat mode tidur aktif
+    if GuiService then
+        pcall(function()
+            TrackConnection(GuiService.ErrorMessageChanged:Connect(function(message)
+                if typeof(message) == "string" and #message > 0 then
+                    task.spawn(SleepRejoin, "error")
+                end
+            end))
+        end)
+    end
+    task.spawn(function()
+        pcall(function()
+            local promptGui = CoreGui:WaitForChild("RobloxPromptGui", 10)
+            local overlay = promptGui and promptGui:WaitForChild("promptOverlay", 10)
+            if overlay then
+                TrackConnection(overlay.ChildAdded:Connect(function(child)
+                    if child.Name == "ErrorPrompt" then
+                        task.spawn(SleepRejoin, "disconnect")
+                    end
+                end))
+            end
+        end)
+    end)
+
+    -- 2. Lanjutkan mode tidur otomatis jika baru saja rejoin (penanda file masih segar)
+    task.spawn(function()
+        if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" then return end
+        local okFlag, content = pcall(function()
+            if isfile(CONFIG.SLEEP_FLAG_FILE) then
+                return readfile(CONFIG.SLEEP_FLAG_FILE)
+            end
+            return nil
+        end)
+        local stamp = okFlag and tonumber(content) or nil
+        if stamp and stamp > 0 and (os.time() - stamp) <= CONFIG.SLEEP_RESUME_WINDOW then
+            for _ = 1, 90 do
+                if IsDestroyed then return end
+                if IsDictionaryLoaded then break end
+                task.wait(1)
+            end
+            task.wait(3)
+            SetSleepMode(true)
+        end
+    end)
+
+    -- 3. Detak mode tidur: segarkan overlay, jaga Seat/Type/Detect tetap hidup, pindah server jika sepi
+    task.spawn(function()
+        local tick = 0
+        while not IsDestroyed do
+            task.wait(1)
+            if SleepModeEnabled then
+                tick += 1
+                if tick % 2 == 0 then
+                    RefreshSleepOverlay()
+                end
+                if tick % 30 == 0 then
+                    SleepFlagWrite(tostring(os.time()))
+                end
+                if not AutoSeatEnabled then
+                    ApplySeatState(true)
+                end
+                if AutoTypeMode == 0 then
+                    ApplyAutoTypeMode(1)
+                end
+                if not AutoDetectEnabled then
+                    ApplyAutoDetectState(true)
+                end
+                if CONFIG.SLEEP_HOP_AFTER > 0 and CONFIG.SCRIPT_URL ~= "" and typeof(queue_on_teleport) == "function"
+                    and not SleepRejoining and (os.clock() - SleepStats.LastMatchAt) > CONFIG.SLEEP_HOP_AFTER then
+                    task.spawn(SleepHopServer)
+                end
+            end
+        end
+    end)
+end
+
+TrackConnection(SleepBtn.MouseButton1Click:Connect(function()
+    SetSleepMode(not SleepModeEnabled)
+end))
+
+-- Toggle Auto-Seat (otomatis cari kursi, duduk, dan main sendiri sehingga HP bisa ditinggal)
+TrackConnection(SeatBtn.MouseButton1Click:Connect(function()
+    ApplySeatState(not AutoSeatEnabled)
 end))
 
 -- Toggle Mode Kamus: SNT (Santai / Harian & Lucu) <-> BRT (Brutal / Akhiran Sulit)
@@ -2079,52 +2433,12 @@ end))
 
 -- Toggle Auto-Detect Soal (1-4 huruf awalan)
 TrackConnection(AutoBtn.MouseButton1Click:Connect(function()
-    AutoDetectEnabled = not AutoDetectEnabled
-    if AutoDetectEnabled then
-        AutoBtn.BackgroundColor3 = COLORS.ACCENT_DARK
-        AutoBtn.TextColor3 = COLORS.ACCENT_TEXT
-        LastDetectedPrompt = ""
-        SetStatus("Auto-Detect: AKTIF", COLORS.ACCENT)
-    else
-        AutoBtn.BackgroundColor3 = COLORS.BG_SURFACE
-        AutoBtn.TextColor3 = COLORS.TEXT_MUTED
-        SetStatus("Auto-Detect: NONAKTIF (manual)", COLORS.TEXT_MUTED)
-    end
+    ApplyAutoDetectState(not AutoDetectEnabled)
 end))
 
 -- Toggle Auto-Type & 2 Mode Kecepatan: OFF -> NRM (Normal Santai) -> FST (Lebih Cepat)
 TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
-    AutoTypeMode = (AutoTypeMode + 1) % 3
-    if AutoTypeMode == 0 then
-        TypingSessionId += 1
-        IsAutoTyping = false
-        LastAutoTypedPrompt = ""
-        LastTypedLength = 0
-        TargetBoxHasPrefix = nil
-        AutoRetryCount = 0
-        TypeBtn.Text = "OFF"
-        TypeBtn.BackgroundColor3 = COLORS.BG_SURFACE
-        TypeBtn.TextColor3 = COLORS.TEXT_MUTED
-        SetStatus("Auto-Type: NONAKTIF", COLORS.TEXT_MUTED)
-    elseif AutoTypeMode == 1 then
-        LastAutoTypedPrompt = ""
-        LastTypedLength = 0
-        TargetBoxHasPrefix = nil
-        AutoRetryCount = 0
-        TypeBtn.Text = "NRM"
-        TypeBtn.BackgroundColor3 = COLORS.ACCENT_DARK
-        TypeBtn.TextColor3 = COLORS.ACCENT_TEXT
-        SetStatus("Auto-Type: NORMAL SANTAI", COLORS.ACCENT)
-    else
-        LastAutoTypedPrompt = ""
-        LastTypedLength = 0
-        TargetBoxHasPrefix = nil
-        AutoRetryCount = 0
-        TypeBtn.Text = "FST"
-        TypeBtn.BackgroundColor3 = COLORS.CUSTOM_BG
-        TypeBtn.TextColor3 = COLORS.CUSTOM_TEXT
-        SetStatus("Auto-Type: SEDIKIT LEBIH CEPAT", COLORS.CUSTOM_TEXT)
-    end
+    ApplyAutoTypeMode((AutoTypeMode + 1) % 3)
 end))
 
 -- Reset Riwayat Kata Terpakai (bisa dipanggil manual lewat RST atau otomatis saat ganti match)
@@ -2164,6 +2478,10 @@ local function Cleanup()
     IsDestroyed = true
     TypingSessionId += 1
     IsAutoTyping = false
+
+    if SleepRestore then
+        pcall(SleepRestore)
+    end
 
     for _, conn in ipairs(Connections) do
         if conn and conn.Connected then
@@ -2614,7 +2932,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
         return
     end
 
-    local cleanPrefix = string.lower(string.gsub(expectedPrefix or "", "[^%a]", ""))
+    local cleanPrefix = string.lower((string.gsub(expectedPrefix or "", "[^%a]", "")))
     if #cleanPrefix > 0 and string.sub(word, 1, #cleanPrefix) ~= cleanPrefix then
         SetStatus("Dibatalkan: kata tidak cocok awalan " .. string.upper(cleanPrefix), COLORS.USED_TEXT)
         return
@@ -2707,7 +3025,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 end
 
                 local existingRaw = targetBox.Text or ""
-                local existingClean = string.lower(string.gsub(existingRaw, "%s+", ""))
+                local existingClean = string.lower((string.gsub(existingRaw, "%s+", "")))
 
                 -- Deteksi di percobaan pertama apakah TextBox memang menyimpan huruf awalan di dalamnya
                 if not isRetry and TargetBoxHasPrefix == nil then
@@ -2767,7 +3085,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
 
                 -- Re-cek isi TextBox setelah dibersihkan: SELALU ketik lanjutannya saja (tanpa mengulang awalan!)
                 local currentRaw = targetBox.Text or ""
-                local currentClean = string.lower(string.gsub(currentRaw, "%s+", ""))
+                local currentClean = string.lower((string.gsub(currentRaw, "%s+", "")))
                 local typedBuffer = ""
                 if #cleanPrefix > 0 and currentClean == cleanPrefix then
                     typedBuffer = currentRaw
@@ -2866,6 +3184,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                     end
                 end
 
+                SleepStats.Words += 1
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
                 -- Detak aktivitas nyata setelah submit (fokus sudah dilepas) agar tidak terdeteksi AFK
                 task.wait(0.06)
@@ -2952,6 +3271,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 else
                     SendSingleKey(Enum.KeyCode.Return)
                 end
+                SleepStats.Words += 1
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
                 task.wait(0.06)
                 if TriggerAntiAfkPulse then
@@ -3025,7 +3345,7 @@ local function StartAutoDetectLoop()
                     elseif AutoTypeMode > 0 and not IsAutoTyping then
                         local shouldFirstType = (LastAutoTypedPrompt ~= detected)
                         local shouldAutoRetry = (LastAutoTypedPrompt == detected)
-                            and (AutoRetryCount < CONFIG.MAX_AUTO_RETRIES_PER_TURN)
+                            and (AutoRetryCount < (SleepModeEnabled and CONFIG.SLEEP_MAX_RETRIES or CONFIG.MAX_AUTO_RETRIES_PER_TURN))
                             and ((os.clock() - LastAutoTypeFinishTime) >= 0.90)
 
                         if shouldFirstType or shouldAutoRetry then
@@ -3430,7 +3750,7 @@ local function StartAntiAfk()
             if c and c ~= playerGui and not c:IsA("ScreenGui") then
                 for _, desc in ipairs(c:GetDescendants()) do
                     if desc:IsA("TextLabel") and desc.Visible then
-                        local t = string.lower(string.gsub(desc.Text or "", "<[^>]+>", ""))
+                        local t = string.lower((string.gsub(desc.Text or "", "<[^>]+>", "")))
                         if string.find(t, "afk", 1, true)
                             or string.find(t, "idle", 1, true)
                             or string.find(t, "inactive", 1, true)
@@ -3552,13 +3872,13 @@ local function StartAutoSeatLoop()
         table.insert(AvoidTables, { pos = pos, untilTime = os.clock() + (duration or 50) })
     end
 
-    local function IsValidMatchSeat(seat)
+    local function IsValidMatchSeat(seat, ignoreAvoid)
         if not seat or not seat.Parent then return false end
         if not (seat:IsA("Seat") or seat:IsA("VehicleSeat")) then return false end
         if seat.Disabled or seat.Occupant ~= nil then return false end
         local pos = seat.Position
         if pos.Y < -50 then return false end
-        if IsTableAvoided(pos) then return false end
+        if not ignoreAvoid and IsTableAvoided(pos) then return false end
         local fullLower = string.lower(seat:GetFullName())
         if ContainsSpectateText(fullLower)
             or string.find(fullLower, "shop", 1, true)
@@ -3595,16 +3915,17 @@ local function StartAutoSeatLoop()
         return occupied, totalNearby
     end
 
-    local function FindBestAvailableSeat(rootPart, avoidSeat)
+    local function FindBestAvailableSeat(rootPart, avoidSeat, ignoreAvoid)
         local allSeats = CollectAllSeats()
+        local maxDist = SleepModeEnabled and 5000 or 650
         local bestSeat = nil
         local bestScore = -1e9
         local bestOccupied = 0
 
         for _, seat in ipairs(allSeats) do
-            if seat ~= avoidSeat and IsValidMatchSeat(seat) then
+            if seat ~= avoidSeat and IsValidMatchSeat(seat, ignoreAvoid) then
                 local dist = (seat.Position - rootPart.Position).Magnitude
-                if dist <= 650 then
+                if dist <= maxDist then
                     local occupiedNeighbors, totalNeighbors = CountNearbyOccupiedSeats(seat, allSeats, 32)
                     local score = 0
 
@@ -3638,6 +3959,11 @@ local function StartAutoSeatLoop()
                     end
                 end
             end
+        end
+
+        -- Jika semua meja kosong sedang kena cooldown avoid, lakukan 1 kali fallback agar tidak menganggur
+        if not bestSeat and not ignoreAvoid and #AvoidTables > 0 then
+            return FindBestAvailableSeat(rootPart, avoidSeat, true)
         end
 
         return bestSeat, bestOccupied, allSeats
@@ -4025,6 +4351,80 @@ local function StartAutoSeatLoop()
         return false
     end
 
+    -- Tutup layar hasil pertandingan (Win / Lose / Eliminated) jika muncul agar langsung lanjut cari meja
+    local function DismissMatchEndPopup(playerGui)
+        if not playerGui then return false end
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and obj.Active
+                and IsInstanceVisible(obj, playerGui) then
+                local txt = GetButtonCombinedText(obj)
+                local isDirectNext = (txt == "play again" or txt == "main lagi"
+                    or txt == "back to lobby" or txt == "kembali ke lobby"
+                    or txt == "lobby" or txt == "return to lobby")
+                local isOkClose = (txt == "ok" or txt == "continue" or txt == "lanjut"
+                    or txt == "close" or txt == "tutup" or txt == "claim" or txt == "klaim")
+                local inResultModal = false
+                if isOkClose then
+                    local container = obj.Parent and (obj.Parent.Parent or obj.Parent)
+                    if container and container ~= playerGui and not container:IsA("ScreenGui") then
+                        for _, desc in ipairs(container:GetDescendants()) do
+                            if desc:IsA("TextLabel") and desc.Visible and typeof(desc.Text) == "string" then
+                                local lt = string.lower((string.gsub(desc.Text, "<[^>]+>", "")))
+                                if string.find(lt, "menang", 1, true) or string.find(lt, "kalah", 1, true)
+                                    or string.find(lt, "winner", 1, true) or string.find(lt, "victory", 1, true)
+                                    or string.find(lt, "defeat", 1, true) or string.find(lt, "eliminat", 1, true)
+                                    or string.find(lt, "game over", 1, true) or string.find(lt, "round over", 1, true)
+                                    or string.find(lt, "pemenang", 1, true) or string.find(lt, "babak selesai", 1, true) then
+                                    inResultModal = true
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+                if isDirectNext or inResultModal then
+                    ClickJoinButton(obj)
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    -- MODE TIDUR: jika belum ada meja/kursi valid, jelajahi map secara acak sampai menemukan meja kosong
+    local function WanderForTables(humanoid, rootPart)
+        SetStatus("Cari kursi: jelajah map...", COLORS.SEAT_TEXT)
+        local angle = math.random() * math.pi * 2
+        local dist = math.random(35, 90)
+        local target = rootPart.Position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
+        humanoid:MoveTo(target)
+
+        local startT = os.clock()
+        local lastPos = rootPart.Position
+        local stuck = 0
+        while not IsDestroyed and SleepModeEnabled and AutoSeatEnabled and not humanoid.Sit
+            and (os.clock() - startT) < 7 do
+            if (rootPart.Position - target).Magnitude < 5 then
+                break
+            end
+            if (rootPart.Position - lastPos).Magnitude < 0.6 then
+                stuck += 0.25
+                if stuck >= 1.0 then
+                    humanoid.Jump = true
+                    if stuck >= 2.0 then
+                        break
+                    end
+                end
+            else
+                lastPos = rootPart.Position
+                stuck = 0
+            end
+            task.wait(0.25)
+        end
+    end
+
     task.spawn(function()
         local playerGui = localPlayer:WaitForChild("PlayerGui")
         local wasSeated = false
@@ -4056,6 +4456,10 @@ local function StartAutoSeatLoop()
                         end
                     end
 
+                    if matchStartedInSeat or IsAutoTyping then
+                        SleepStats.LastMatchAt = os.clock()
+                    end
+
                     -- Jika Auto-Seat aktif & duduk >= 1 menit (60 detik) belum mulai -> klik tombol LEAVE & cari kursi lain!
                     if AutoSeatEnabled and not matchStartedInSeat and not IsAutoTyping and not HasActiveGameInput(playerGui)
                         and (os.clock() - seatedSince) >= CONFIG.AUTO_SEAT_WAIT_TIMEOUT then
@@ -4081,6 +4485,8 @@ local function StartAutoSeatLoop()
                             local nextSeat = FindBestAvailableSeat(rootPart, curSeat)
                             if nextSeat then
                                 MoveAndSitOnSeat(character, humanoid, rootPart, nextSeat, playerGui)
+                            elseif SleepModeEnabled then
+                                WanderForTables(humanoid, rootPart)
                             end
                         else
                             seatedSince = os.clock()
@@ -4089,6 +4495,9 @@ local function StartAutoSeatLoop()
                 else
                     if wasSeated then
                         wasSeated = false
+                        if matchStartedInSeat then
+                            SleepStats.Matches += 1
+                        end
                         matchStartedInSeat = false
                         unseatedSince = os.clock()
                         -- Match baru selesai / berdiri dari kursi: auto-reset riwayat kata agar siap match berikutnya!
@@ -4105,6 +4514,12 @@ local function StartAutoSeatLoop()
                             task.wait(0.5)
                         end
 
+                        -- Jika ada popup hasil match (Menang/Kalah/Lobby), tutup otomatis agar lanjut cari meja
+                        if DismissMatchEndPopup(playerGui) then
+                            SetStatus("Tutup layar hasil match...", COLORS.SEAT_TEXT)
+                            task.wait(0.5)
+                        end
+
                         local sinceStand = (unseatedSince > 0) and (os.clock() - unseatedSince) or 99
                         if sinceStand >= 2.5 then
                             -- Cek dulu apakah tombol Join (bukan Spectate!) sudah tampil di layar
@@ -4117,6 +4532,8 @@ local function StartAutoSeatLoop()
                                 local targetSeat = FindBestAvailableSeat(rootPart, nil)
                                 if targetSeat then
                                     MoveAndSitOnSeat(character, humanoid, rootPart, targetSeat, playerGui)
+                                elseif SleepModeEnabled then
+                                    WanderForTables(humanoid, rootPart)
                                 end
                             end
                         end
@@ -4135,6 +4552,7 @@ StartAutoDetectLoop()
 StartUsedWordTrackers()
 StartAntiAfk()
 StartAutoSeatLoop()
+StartSleepWatchdog()
 
 --[=[
     ============================================================================

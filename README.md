@@ -1,76 +1,60 @@
-# SambungKataKiller
+# SambungKataKiller v4
 
-**Word Suggester & Auto-Copy Helper** berbasis KBBI untuk game **Sambung Kata** di Roblox, dirancang khusus untuk **Delta Executor** (Mobile & PC) dengan antarmuka gelap modern beraksen **Emerald Green (`#10B981`)**.
+**Word Suggester, Auto-Type, Auto-Seat & Mode Tidur** berbasis **KBBI resmi** untuk game **Sambung Kata** di Roblox, dirancang khusus untuk **Delta Executor** (Mobile & PC) dengan antarmuka gelap modern.
 
 ---
 
 ## Struktur Proyek
 
-- `script.lua` — Script utama Roblox Luau (Floating GUI di `CoreGui`, sistem skoring `GetKillerScore`, auto-copy `setclipboard`, pelacakan kata terpakai, anti memory leak, dan template opsional Auto-Detect via Dark Dex).
-- `kbbi.txt` — Database kosakata baku KBBI berisi **29.476 kata** (1 kata per baris, huruf kecil semua, tanpa spasi/tanda baca), mencakup awalan sulit (`A-Z`, `IF`, `EX`/`EKS`, `KS`, `PS`, `NG`, `NY`, `KH`, `SY`, `SK`, `SP`, `ST`, `TR`, `PR`, `KL`, `KR`, `FR`, `FL`, `GL`, `GR`, `UA`, `IA`, `IO`, `EO`, `IKH`, `ANG`, `ING`, `UNG`) dan prioritas akhiran mematikan.
+- `script.lua` — Script utama Roblox Luau v4 (Floating HUD di `CoreGui`, Dual Mode Santai/Brutal, Counter Awalan `IF/RF/DS/NT`, Auto-Detect, Auto-Type manusiawi + Auto-Blacklist, Auto-Seat hands-free, Anti-AFK, dan Mode Tidur `ZZZ`).
+- `kbbi.txt` — Database **69.418 kata KBBI resmi** hasil audit (1 kata per baris, huruf kecil semua, tanpa spasi/tanda baca):
+  - Inti **69.206 kata KBBI V** (dikonfirmasi silang dengan KBBI VI) — bersih dari kata bahasa Inggris mentah, kata karangan, singkatan/kode non-kata, dan kata vulgar.
+  - Perluasan **212 lema resmi KBBI VI** khusus untuk memperkaya akhiran target (`-if`, `-rf`, `-nt`) dan counter awalan (`if-`), dengan prioritas otomatis pada kata KBBI V terlebih dahulu agar tingkat lolos maksimal di semua server Sambung Kata Roblox.
 - `README.md` — Panduan setup & penggunaan.
 
 ---
 
-## Sistem Prioritas Akhiran (`GetKillerScore`)
+## Target Akhiran & Counter Awalan (`IF`, `RF`, `DS`, `NT`)
 
-Setiap kali kamu mengetik 1–3 huruf awalan, maksimal **15 rekomendasi teratas** otomatis diurutkan berdasarkan tingkat kesulitan akhiran untuk lawan:
+### Jumlah Kata Asli KBBI di `kbbi.txt`
 
-| Prioritas | Akhiran Target | Badge di GUI |
+| Target | Jumlah Kata Berakhiran Target | Sisa Counter Awalan KBBI | Keterangan |
+| :--- | :--- | :--- | :--- |
+| **`IF`** | **602 kata** (405 KBBI V + 197 KBBI VI) | **9 kata** (`ifrit`, `iftar`, `iftitah`, `ifah`, `ifumi`, `iftirasy`, `ifa`, `ifaa`, `ifut`) | Prioritas counter KBBI V otomatis di puncak (`CTR`) saat awalan `IF` muncul |
+| **`RF`** | **30 kata** (`morf`, `amorf`, `alomorf`, `metamorf`, `polimorf`, dst.) | **0 kata** | Buntu total di KBBI (mode 2 huruf) |
+| **`DS`** | **1 kata** (`aids`) | **0 kata** | Buntu total di KBBI (tanpa kata karangan) |
+| **`NT`** | **8 kata** (`front`, `sprint`, `vent`, `deodorant`, `litigant`, `antarsprint`, `forint`, `mint`) | **0 kata** | Buntu total di KBBI (kata Inggris palsu seperti `accent`/`agent` dihapus) |
+
+### Sistem Prioritas Akhiran (`GetKillerScore`)
+
+| Prioritas | Akhiran Target (100% Terverifikasi KBBI) | Badge di GUI |
 | :--- | :--- | :--- |
-| **Prioritas 1** | `-ks`, `-ps`, `-kh`, `-lm`, `-ns`, `-rn`, `-rt`, `-z`, `-f` | Hijau Emerald (`P1 -KS`, `P1 -Z`, dst.) |
-| **Prioritas 2** | `-ang`, `-ing`, `-ung`, `-eo`, `-io`, `-ua`, `-ia`, `-ng` | Teal (`P2 -ANG`, `P2 -NG`, dst.) |
-| **Normal** | Akhiran lainnya | Abu-abu (jumlah huruf) |
+| **Target Utama** | `-if`, `-rf`, `-ds`, `-nt` | `KO 0` / `P1 -IF` / `P1 -RF` / `P1 -DS` / `P1 -NT` |
+| **Prioritas 1** | `-ks`, `-ns`, `-rm`, `-rs`, `-rn`, `-rt`, `-rd`, `-rk`, `-rp`, `-lt`, `-lm`, `-nk`, `-ts`, `-lk`, `-lf`, `-rg`, `-tt`, `-rb`, `-ls`, `-nd`, `-tz`, `-lp`, `-lb`, `-ie` | `KO 0` / `P1 -KS`, dst. |
+| **Prioritas 2** | `-ue`, `-uo`, `-ii`, `-ea`, `-uu`, `-ee`, `-iu`, `-oa`, `-oe`, `-uz`, `-iz`, `-uf`, `-aa`, `-oo`, `-eo`, `-ia`, `-io`, `-ua`, `-ui`, `-oi`, `-eu`, `-ing`, `-ung`, `-ong`, `-eng`, `-ang`, `-ng` | `P2 -UE`, `P2 -NG`, dst. |
+| **Counter Awalan** | Bar **`SISA AWALAN`** real-time di HUD (`IF:9  RF:0  DS:0  NT:0 \| AWAL:n`) + prioritas badge **`CTR`** jika awalan `IF` muncul | `CTR` / `COUNTER` |
 
 ---
 
 ## Cara Upload `kbbi.txt` ke GitHub Raw
 
-1. Buka [github.com](https://github.com) lalu login ke akun GitHub kamu.
-2. Buat repository baru dengan klik tombol **New** (misalnya beri nama `sambungkata-kbbi`), pastikan visibilitasnya **Public**, lalu klik **Create repository**.
-3. Di halaman repository baru tersebut, klik **uploading an existing file** (atau **Add file → Upload files**).
-4. Drag & drop file `kbbi.txt` dari folder proyek ini, lalu klik **Commit changes**.
-5. Klik file `kbbi.txt` yang sudah ter-upload di GitHub, lalu klik tombol **Raw** di pojok kanan atas tampilan file.
-6. Salin URL yang muncul di address bar browser. Formatnya akan terlihat seperti ini:
-   ```text
-   https://raw.githubusercontent.com/NAMA_USER/sambungkata-kbbi/main/kbbi.txt
-   ```
+1. Upload file `kbbi.txt` terbaru dari folder ini ke repository GitHub kamu (ganti/timpa file `kbbi.txt` yang lama lalu **Commit changes**).
+2. Buka file `kbbi.txt` di GitHub, klik tombol **Raw**, lalu salin URL-nya ke `CONFIG.DICTIONARY_URL` di `script.lua`.
+3. (Opsional untuk **Auto-Rejoin Mode Tidur**) Upload juga `script.lua` ke GitHub Raw dan tempel URL raw-nya di `CONFIG.SCRIPT_URL` — atau taruh `script.lua` di folder `autoexec` Delta Executor agar otomatis jalan kembali setelah rejoin.
 
 ---
 
-## Cara Menjalankan `script.lua` di Delta Executor
+## Kontrol HUD (`script.lua`)
 
-1. Buka file `script.lua` dengan editor teks (Notepad / VS Code / editor di HP).
-2. Cari bagian `CONFIG` di dekat baris paling atas dan ganti URL-nya dengan URL GitHub Raw milikmu:
-   ```lua
-   local CONFIG = {
-       DICTIONARY_URL = "https://raw.githubusercontent.com/NAMA_USER/sambungkata-kbbi/main/kbbi.txt",
-       MAX_RESULTS = 15,
-       ...
-   }
-   ```
-3. Buka Roblox dan masuk ke game **Sambung Kata**.
-4. Buka panel **Delta Executor**, salin seluruh isi `script.lua`, lalu tempel ke tab **Script Editor**.
-5. Tekan tombol **Execute**.
-6. Floating GUI **SambungKataKiller** akan langsung muncul dan mengunduh `kbbi.txt` secara otomatis (tunggu hingga indikator footer menunjukkan `Siap • 29476 kata KBBI`).
-
----
-
-## Cara Menggunakan GUI
-
-- **Drag / Geser**: Seret bagian header atas (mendukung sentuhan layar HP maupun mouse PC).
-- **Cari Cepat**: Ketik 1, 2, atau 3 huruf awalan di kolom pencarian; daftar kata akan langsung ter-filter secara real-time.
-- **Auto-Copy & Tandai Terpakai**: Klik salah satu tombol kata untuk langsung menyalinnya ke clipboard (`setclipboard`), lalu paste ke kolom chat/jawaban game. Kata tersebut otomatis berubah menjadi **merah redup (`TERPAKAI`)** dan tidak akan muncul lagi pada pencarian ronde berikutnya.
-- **Reset Riwayat (`RST`)**: Klik tombol **`RST`** di header untuk mengosongkan daftar `UsedWords` saat memulai pertandingan baru.
-- **Minimize (`-` / `+`) & Close (`X`)**: Perkecil jendela agar tidak menghalangi layar, atau tutup permanen (semua event connection otomatis dibersihkan tanpa memory leak).
-
----
-
-## Opsional: Mengaktifkan Auto-Detect Soal (via Dark Dex)
-
-Di bagian paling bawah `script.lua`, terdapat blok kode yang dikomentari (`--[=[ ... ]=]`) untuk menghubungkan `TargetLabel:GetPropertyChangedSignal("Text")` dari `PlayerGui`.
-
-1. Jalankan **Dark Dex** di dalam game Sambung Kata untuk mencari lokasi `TextLabel` yang menampilkan huruf/kata soal di dalam `Players.LocalPlayer.PlayerGui`.
-2. Hapus pembuka `--[=[` dan penutup `]=]` di bagian bawah `script.lua`.
-3. Ganti path `WaitForChild(...)` sesuai hierarki GUI game yang ditemukan di Dark Dex.
-4. Simpan dan jalankan ulang `script.lua` — UI lama akan dibersihkan otomatis sebelum UI baru dimuat.
+- **`ZZZ` (Mode Tidur)**: Sekali klik untuk meninggalkan HP semalaman:
+  - Otomatis menyalakan **Auto-Seat + Auto-Detect + Auto-Type (`NRM`)**.
+  - Menutup layar dengan overlay hitam + mematikan render 3D + membatasi FPS ke 12 + mute audio untuk menghemat baterai & menjaga suhu HP.
+  - Otomatis mencari meja kosong (dan **menjelajahi map** jika belum ada meja kosong di dekat karakter), menutup popup hasil match (Menang/Kalah), keluar dari mode Spectate, serta **Leave** dan pindah meja jika 60 detik belum mulai.
+  - Otomatis mencoba hingga **12 kata** per giliran dan **Auto-Rejoin** jika terputus/ter-kick (serta melanjutkan Mode Tidur otomatis saat masuk lagi).
+  - Ketuk **`ZZZ`** lagi (atau **`X`**) untuk keluar dari Mode Tidur dan memulihkan layar, FPS, grafis, dan volume.
+- **`SEAT` (Auto-Seat Hands-Free)**: Otomatis mencari kursi, duduk, menyalakan **Auto-Detect + Auto-Type** agar akun langsung bermain sendiri saat HP ditinggal (tanpa menggelapkan layar).
+- **`SNT` / `BRT`**: Ganti Mode Santai (kata harian & lucu KBBI) ↔ Mode Brutal (akhiran mematikan `-if`/`-rf`/`-ds`/`-nt` + Dead-End Radar).
+- **`AUTO`**: Toggle Auto-Detect awalan soal (1–4 huruf).
+- **`OFF` / `NRM` / `FST`**: Mode Auto-Type (Mati / Normal Santai / Lebih Cepat).
+- **`RST`**: Reset riwayat kata terpakai (otomatis reset juga setiap selesai match).
+- **`+` / `-` & `X`**: Perluas daftar ke Top 15 atau tutup permanen tanpa memory leak.

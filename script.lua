@@ -16,6 +16,13 @@ local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
+local okGs, GuiService = pcall(function()
+    return game:GetService("GuiService")
+end)
+if not okGs then
+    GuiService = nil
+end
+
 local okPf, PathfindingService = pcall(function()
     return game:GetService("PathfindingService")
 end)
@@ -242,33 +249,111 @@ local PRIORITY_3_SUFFIXES = {
     "ik", "uk", "ok", "ek", "is",
 }
 
--- Bank kata bawaan: Kata Lucu/Seru (Mode Santai - Have Fun)
+-- Bank kata bawaan: Kata Lucu/Seru/Kocak (Mode Santai - Have Fun, mencakup A-Z)
 local FUNNY_WORDS_LIST = {
-    "kocak", "ngakak", "receh", "lawak", "lucu", "gokil", "seru", "asik", "asyik",
-    "mantap", "mantul", "keren", "kece", "cakep", "ganteng", "cantik", "imut", "gemas",
-    "gemoy", "unyu", "santuy", "santai", "kalem", "adem", "gabut", "mager", "magabut",
-    "baper", "galau", "halu", "kepo", "bucin", "jomblo", "julid", "pansos", "sultan",
-    "bokek", "kere", "pelit", "kikir", "ngambek", "merajuk", "cengeng", "manja", "lebay",
-    "alay", "norak", "kudet", "kuper", "cupu", "culun", "polos", "lugu", "pikun",
-    "pelupa", "ceroboh", "teledor", "usil", "iseng", "jahil", "nakal", "bandel", "ngeyel",
-    "bawel", "cerewet", "nyinyir", "sombong", "songong", "belagu", "tengil", "nyeleneh",
-    "absurd", "aneh", "ajaib", "kentut", "ngorok", "dengkur", "cegukan", "sendawa", "bersin",
-    "menguap", "meler", "ingus", "upil", "belek", "jigong", "ketombe", "panu", "kadas",
-    "kurap", "bisul", "jerawat", "komedo", "benjol", "memar", "lecet", "kudis", "gatal",
-    "apek", "kecut", "basi", "gosong", "alot", "lembek", "becek", "kucel", "buluk",
-    "dekil", "kumal", "lusuh", "lecek", "kusut", "amburadul", "ambyar", "gembul", "buncit",
-    "gendut", "gemuk", "kurus", "kerempeng", "ceking", "botak", "plontos", "kribo", "keriting",
-    "jabrik", "ompong", "tonggos", "pesek", "mancung", "belo", "sipit", "jenong", "tembem",
-    "tirus", "boncel", "bogel", "pendek", "jangkung", "kidal", "pincang", "bongkok", "bungkuk",
-    "peot", "peyok", "penyok", "meleyot", "oleng", "nyungsep", "kepleset", "terpeleset",
-    "tersandung", "kesandung", "kejepit", "kejedot", "ketabrak", "nyasar", "tersesat",
-    "ketiduran", "kesiangan", "telat", "molor", "ngaret", "zonk", "apes", "sial", "hoki",
-    "mujur", "cuan", "boncos", "tekor", "ludes", "kandas", "bubar", "kelar", "tamat",
-    "waduh", "astaga", "alamak", "ampun", "aduh", "buset", "heboh", "ribet", "rempong",
-    "ruwet", "puyeng", "mumet", "pening", "stres", "panik", "bosen", "bosan", "jenuh",
-    "bete", "kesel", "sebel", "dongkol", "gondok", "mangkel", "cekikikan", "terbahak",
-    "ngikik", "nyengir", "mesem", "sumringah", "ceria", "rebahan", "mabar", "nongkrong",
-    "nyemil", "ngopi", "ngeteh", "jajan", "ojol", "ongkir", "diskon", "promo", "gratis",
+    -- A
+    "absurd", "aduh", "aduhai", "ajaib", "alay", "alamak", "alot", "ambyar", "amburadul",
+    "ampun", "aneh", "anteng", "apek", "apes", "asik", "astaga", "asyik", "awur", "ayun",
+    -- B
+    "badut", "baper", "basi", "bawel", "becek", "begadang", "belagu", "belek", "belo",
+    "bengong", "benjol", "berisik", "bersin", "bete", "bingung", "bisul", "bloon", "bocor",
+    "bogel", "bokek", "bolot", "boncel", "boncos", "bongkok", "bosen", "bosan", "botak",
+    "bubar", "bucin", "budek", "buluk", "buncit", "bungkuk", "burik", "buset", "buyar",
+    -- C
+    "cakep", "canda", "cantik", "capek", "cegukan", "cekikikan", "ceking", "celoteh", "cemberut",
+    "cengeng", "cengengesan", "centil", "cerewet", "ceria", "ceroboh", "cie", "cilukba", "cimplung",
+    "cuan", "culun", "cupu", "curhat", "curiga", "cuwek",
+    -- D
+    "dagelan", "dandan", "dekil", "dengkur", "diskon", "dodol", "doyan", "dongkol", "dungu",
+    "dusta", "dugem", "dungu", "durhaka",
+    -- E
+    "edan", "egois", "ejek", "eksis", "elok", "emak", "emosi", "empuk", "enak", "encok",
+    "enggak", "enteng", "eror", "estetik",
+    -- F
+    "fakta", "fana", "fanatik", "fantasi", "foya", "frustasi", "fufufu",
+    -- G
+    "gabut", "gaduh", "gagap", "galak", "galau", "gampang", "ganteng", "garuk", "gatal",
+    "gaul", "gawat", "geblek", "geger", "gelak", "gelap", "geledek", "geli", "gelisah",
+    "gelud", "gemas", "gembel", "gembira", "gembul", "gemes", "gemoy", "gempar", "gemuk",
+    "gendeng", "gendut", "gengsi", "genit", "gerah", "geram", "gerutu", "gila", "girang",
+    "goblok", "gokil", "gombal", "gondok", "gosip", "gosong", "gratis", "greget", "grogi",
+    "gubrak", "gulung", "gurih", "guyon",
+    -- H
+    "hahaha", "halu", "hancur", "hantu", "haru", "haus", "heboh", "hehehe", "heran",
+    "hihi", "hilang", "hoki", "hore", "horor", "hura",
+    -- I
+    "idih", "igau", "iklan", "imut", "ingus", "insaf", "intip", "iseng", "istirahat",
+    -- J
+    "jabrik", "jagoan", "jahil", "jajan", "jail", "jambak", "jangkung", "jatuh", "jeda",
+    "jelek", "jempol", "jengkel", "jenong", "jenuh", "jerawat", "jijik", "jigong", "jitu",
+    "joget", "jomblo", "jompo", "jongkok", "jorok", "jreng", "jujur", "julid", "jumpa",
+    -- K
+    "kabur", "kacau", "kadas", "kaget", "kalap", "kalem", "kambuh", "kandas", "kangen",
+    "kapok", "karbitan", "kocak", "kecut", "kece", "kecewa", "kejedot", "kejepit", "kejut",
+    "kelakar", "kelar", "keliru", "kelit", "kelojotan", "kemaki", "kemaruk", "kemayu", "kembung",
+    "kemproh", "kenyang", "kentut", "kepo", "kepleset", "keram", "kere", "kerempeng", "keren",
+    "keriting", "kesal", "kesandung", "kesel", "kesiangan", "kesleo", "ketabrak", "ketawa",
+    "ketiduran", "ketombe", "khayal", "kidal", "kikir", "kikuk", "kipas", "kirik", "kocak",
+    "kodok", "kojor", "kolor", "komedi", "komedo", "konyol", "koplak", "korslet", "kosong",
+    "kribo", "krik", "kucek", "kucel", "kudet", "kudis", "kaku", "kulit", "kumal",
+    "kumat", "kumis", "kumpul", "kuper", "kurap", "kurus", "kusut", "kutu", "kuy",
+    -- L
+    "labil", "latah", "lawak", "lebay", "lecek", "lecet", "ledek", "lega", "lelah",
+    "lelet", "lemas", "lembek", "lemot", "lengah", "lenyap", "lepek", "lesu", "letih",
+    "libur", "licik", "licin", "lincah", "linglung", "lipat", "lirik", "loyo", "lucu",
+    "ludes", "lugu", "lupa", "luput", "lusuh", "luwes",
+    -- M
+    "mabar", "mabok", "mabuk", "macet", "magabut", "mager", "mahal", "main", "makin",
+    "maklum", "malas", "malu", "mampet", "mampus", "mancung", "mandek", "mangkel", "manja",
+    "mantap", "mantul", "marah", "masam", "matre", "meledek", "melempem", "meler", "meleyot",
+    "melongo", "melotot", "memar", "memble", "menang", "mendengkur", "mengantuk", "menggeliat",
+    "mengigau", "menguap", "menipu", "menjerit", "mentok", "menyengir", "merajuk", "merana",
+    "merinding", "meriang", "merongrong", "mesem", "mewek", "mikir", "mimpikan", "minggat",
+    "miring", "misuh", "modus", "mogok", "molor", "monyong", "mubazir", "mujur", "mules",
+    "mulus", "mumet", "mundur", "mungil", "muntah", "murah", "murung", "musnah",
+    -- N
+    "nakal", "nangis", "narsis", "nekat", "nelangsa", "nempel", "ngacir", "ngaco", "ngakak",
+    "ngalor", "ngambek", "nganggur", "ngantuk", "ngaret", "ngawur", "ngedumel", "ngegas",
+    "ngeyel", "ngibul", "ngikik", "ngiler", "ngintip", "ngobrol", "ngomel", "ngopi", "ngorok",
+    "ngotot", "ngumpet", "ngumpul", "ngeteh", "nongkrong", "norak", "nyanyi", "nyasar",
+    "nyebelin", "nyeleneh", "nyemil", "nyengir", "nyesel", "nyinyir", "nyungsep",
+    -- O
+    "obrol", "ogah", "ojol", "oleng", "omel", "omong", "ompong", "ongkir", "oneng",
+    "oppa", "orak", "orok", "otak",
+    -- P
+    "pamer", "panas", "panik", "pansos", "panu", "parah", "parno", "pasrah", "patah",
+    "payah", "pecah", "pecicilan", "pegal", "pegel", "pekok", "pelit", "pelor", "pelupa",
+    "pemalu", "pemalas", "penasaran", "pendek", "pening", "penyok", "peot", "percaya", "pesek",
+    "peyok", "pikun", "pilek", "pincang", "pingsan", "pintar", "plonga", "plontos", "polos",
+    "pongah", "prihatin", "promo", "puas", "pucat", "pusing", "puyeng",
+    -- R
+    "rajin", "ramai", "rancu", "rapuh", "rawan", "rebahan", "receh", "rehat", "remeh",
+    "rempong", "repot", "resah", "rewel", "riang", "ribet", "ribut", "rileks", "rindu",
+    "ringkih", "risau", "risih", "riuh", "robek", "roboh", "rontok", "rugi", "rusuh", "ruwet",
+    -- S
+    "sabar", "sakit", "salah", "salting", "santai", "santuy", "sarap", "sayang", "sebal",
+    "sebel", "sedih", "segan", "segar", "selow", "semaput", "sembrono", "sempoyongan", "senang",
+    "sendawa", "sendu", "sengit", "sengsara", "senyum", "sepi", "serakah", "seram", "serbu",
+    "serem", "serius", "seru", "sesak", "sesat", "setan", "setia", "sial", "sialan",
+    "sibuk", "sigap", "sikat", "silau", "simpel", "sindiran", "singkat", "sintingan", "sipit",
+    "slengean", "sok", "sombong", "songong", "sopan", "spontan", "stres", "sultan", "sumpek",
+    "sumringah", "sungkan", "suntuk", "supel", "suram", "susah", "syok",
+    -- T
+    "tabrak", "takjub", "takut", "tamak", "tamat", "tampan", "tangis", "tawa", "tebal",
+    "tebar", "tegang", "tegar", "tekor", "telat", "teledor", "tembem", "tenang", "tengil",
+    "tengsin", "tepar", "terbahak", "terbelalak", "tercengang", "tergelak", "terjatuh",
+    "terkejut", "terpeleset", "terpesona", "tersandung", "tersenyum", "tersesat", "tertawa",
+    "tidur", "tirus", "tolol", "tonggos", "tumbang", "tumpah", "tuntas",
+    -- U
+    "ugal", "uhuk", "ujug", "ulah", "ulet", "umpat", "unyu", "upil", "urakan", "usil", "utang",
+    -- V
+    "viral", "vibes", "vokal",
+    -- W
+    "waduh", "wajar", "wakwaw", "wangi", "waras", "waswas", "woles", "wujud",
+    -- Y
+    "yakin", "yatim", "yoi", "yuk",
+    -- Z
+    "zonk", "zombi", "zalim", "zaman",
 }
 
 -- Bank kata bawaan: Kata Kehidupan Sehari-hari (Mode Santai - Ramah Pemula)
@@ -897,6 +982,7 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 9) == "Auto-Coba"
         or string.sub(text, 1, 10) == "Cari kursi"
         or string.sub(text, 1, 10) == "Menuju kur"
+        or string.sub(text, 1, 7) == "Menekan"
         or string.sub(text, 1, 5) == "Duduk" then
         TitleLabel.Text = text
         TitleLabel.TextColor3 = color or COLORS.ACCENT_TEXT
@@ -3088,21 +3174,187 @@ local function StartAutoSeatLoop()
         return bestSeat, bestOccupied, allSeats
     end
 
-    local function TriggerSeatPromptIfAny(seat)
-        if typeof(fireproximityprompt) ~= "function" or not seat then return end
-        local containers = { seat, seat.Parent }
-        for _, c in ipairs(containers) do
-            if c then
-                for _, child in ipairs(c:GetChildren()) do
-                    if child:IsA("ProximityPrompt") and child.Enabled then
-                        pcall(fireproximityprompt, child)
+    local function GetButtonCombinedText(btn)
+        local parts = {}
+        if btn:IsA("TextButton") and typeof(btn.Text) == "string" and #btn.Text > 0 then
+            table.insert(parts, btn.Text)
+        end
+        for _, desc in ipairs(btn:GetDescendants()) do
+            if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
+                if typeof(desc.Text) == "string" and #desc.Text > 0 then
+                    table.insert(parts, desc.Text)
+                end
+            end
+        end
+        local joined = string.lower(table.concat(parts, " "))
+        joined = string.gsub(joined, "<[^>]+>", "")
+        joined = string.match(joined, "^%s*(.-)%s*$") or ""
+        return joined
+    end
+
+    local function ClickJoinButton(btn)
+        if not btn or not btn.Parent then return false end
+        -- 1. Fire semua event sinyal Lua tombol
+        ClickGuiButton(btn)
+        -- 2. Klik nyata via VirtualInputManager di tengah tombol (untuk game yang memakai InputBegan / TouchTap)
+        if VirtualInputManager then
+            pcall(function()
+                local pos = btn.AbsolutePosition
+                local sz = btn.AbsoluteSize
+                if pos and sz and sz.X > 0 and sz.Y > 0 then
+                    local insetY = 0
+                    if GuiService then
+                        local okInset, topLeft = pcall(function()
+                            return GuiService:GetGuiInset()
+                        end)
+                        if okInset and topLeft then
+                            insetY = topLeft.Y
+                        end
+                    end
+                    local cx = math.floor(pos.X + sz.X * 0.5)
+                    local cy = math.floor(pos.Y + sz.Y * 0.5 + insetY)
+                    VirtualInputManager:SendMouseMoveEvent(cx, cy, game)
+                    task.wait(0.02)
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+                    task.wait(0.04)
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+                end
+            end)
+        end
+        return true
+    end
+
+    local function ScoreJoinButton(btn)
+        local txt = GetButtonCombinedText(btn)
+        local nameLower = string.lower(btn.Name or "")
+        local fullLower = string.lower(btn:GetFullName())
+
+        -- Abaikan tombol keluar, batal, toko, VIP, spectate, sosial media
+        if string.find(txt, "leave", 1, true) or string.find(txt, "keluar", 1, true)
+            or string.find(txt, "exit", 1, true) or string.find(txt, "cancel", 1, true)
+            or string.find(txt, "batal", 1, true) or string.find(txt, "shop", 1, true)
+            or string.find(txt, "store", 1, true) or string.find(txt, "vip", 1, true)
+            or string.find(txt, "spectat", 1, true) or string.find(txt, "group", 1, true)
+            or string.find(txt, "discord", 1, true) or string.find(txt, "buy", 1, true)
+            or string.find(txt, "beli", 1, true) or string.find(txt, "robux", 1, true)
+            or string.find(fullLower, "shop", 1, true) or string.find(fullLower, "store", 1, true) then
+            return -1
+        end
+
+        -- Cocok persis teks tombol Join / Duduk / Sit / Gabung
+        if txt == "join" or txt == "duduk" or txt == "sit" or txt == "gabung"
+            or txt == "join table" or txt == "join game" or txt == "join match"
+            or txt == "join seat" or txt == "masuk" then
+            return 120
+        end
+
+        if string.find(txt, "join", 1, true) or string.find(txt, "duduk", 1, true)
+            or string.find(txt, "gabung", 1, true) or string.find(txt, "sit", 1, true) then
+            return 90
+        end
+
+        if string.find(nameLower, "join", 1, true) or string.find(nameLower, "duduk", 1, true)
+            or string.find(nameLower, "sitbtn", 1, true) or nameLower == "sit"
+            or string.find(nameLower, "gabung", 1, true) then
+            return 75
+        end
+
+        return -1
+    end
+
+    local function FindAndClickJoinButton(playerGui, seat)
+        local bestBtn = nil
+        local bestScore = -1
+
+        -- 1. Pindai tombol Join/Duduk yang muncul di PlayerGui
+        if playerGui then
+            for _, obj in ipairs(playerGui:GetDescendants()) do
+                if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                    and not obj:IsDescendantOf(ScreenGui)
+                    and obj.Active
+                    and IsInstanceVisible(obj, playerGui) then
+                    local sz = obj.AbsoluteSize
+                    if sz.X >= 20 and sz.Y >= 16 then
+                        local sc = ScoreJoinButton(obj)
+                        if sc > bestScore then
+                            bestScore = sc
+                            bestBtn = obj
+                        end
                     end
                 end
             end
         end
+
+        -- 2. Pindai juga BillboardGui/SurfaceGui di sekitar kursi/meja (jika tombol Join menempel di meja 3D)
+        if not bestBtn and seat and seat.Parent then
+            local tableRoot = seat.Parent.Parent or seat.Parent
+            if tableRoot and tableRoot ~= workspace then
+                for _, obj in ipairs(tableRoot:GetDescendants()) do
+                    if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                        and IsInstanceVisible(obj, tableRoot) then
+                        local sc = ScoreJoinButton(obj)
+                        if sc > bestScore then
+                            bestScore = sc
+                            bestBtn = obj
+                        end
+                    end
+                end
+            end
+        end
+
+        if bestBtn then
+            ClickJoinButton(bestBtn)
+            return true
+        end
+        return false
     end
 
-    local function MoveAndSitOnSeat(character, humanoid, rootPart, seat)
+    local function TriggerSeatInteract(seat, rootPart, playerGui)
+        local triggered = false
+
+        -- 1. Klik tombol GUI "Join" / "Duduk" / "Sit" / "Gabung" jika muncul di layar
+        if FindAndClickJoinButton(playerGui, seat) then
+            triggered = true
+        end
+
+        -- 2. Picu ProximityPrompt di sekitar kursi / karakter (radius 16 stud)
+        if seat or rootPart then
+            local refPos = (seat and seat.Position) or rootPart.Position
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("ProximityPrompt") and obj.Enabled then
+                    local parentPart = obj.Parent
+                    local pPos = nil
+                    if parentPart and parentPart:IsA("BasePart") then
+                        pPos = parentPart.Position
+                    elseif parentPart and parentPart:IsA("Attachment") then
+                        pPos = parentPart.WorldPosition
+                    elseif parentPart and parentPart:IsA("Model") and parentPart.PrimaryPart then
+                        pPos = parentPart.PrimaryPart.Position
+                    end
+                    if pPos and (pPos - refPos).Magnitude <= 16 then
+                        if typeof(fireproximityprompt) == "function" then
+                            pcall(fireproximityprompt, obj)
+                            triggered = true
+                        end
+                        if obj.KeyboardKeyCode and obj.KeyboardKeyCode ~= Enum.KeyCode.Unknown then
+                            SendSingleKey(obj.KeyboardKeyCode)
+                            triggered = true
+                        end
+                    end
+                elseif obj:IsA("ClickDetector") and typeof(fireclickdetector) == "function" then
+                    local parentPart = obj.Parent
+                    if parentPart and parentPart:IsA("BasePart") and (parentPart.Position - refPos).Magnitude <= 14 then
+                        pcall(fireclickdetector, obj)
+                        triggered = true
+                    end
+                end
+            end
+        end
+
+        return triggered
+    end
+
+    local function MoveAndSitOnSeat(character, humanoid, rootPart, seat, playerGui)
         if not seat or not seat.Parent or seat.Occupant ~= nil then
             return false
         end
@@ -3138,6 +3390,13 @@ local function StartAutoSeatLoop()
                 humanoid:MoveTo(wp.Position)
                 local wpStart = os.clock()
                 while not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and seat.Occupant == nil do
+                    if (rootPart.Position - seat.Position).Magnitude <= 14 then
+                        -- Jika tombol Join sudah muncul saat mendekat, langsung klik!
+                        if FindAndClickJoinButton(playerGui, seat) then
+                            task.wait(0.35)
+                            if humanoid.Sit then break end
+                        end
+                    end
                     if (rootPart.Position - wp.Position).Magnitude <= 4.5 then
                         break
                     end
@@ -3153,6 +3412,12 @@ local function StartAutoSeatLoop()
             local stuckTimer = 0
             while not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and seat.Occupant == nil do
                 local dist = (rootPart.Position - seat.Position).Magnitude
+                if dist <= 14 then
+                    if FindAndClickJoinButton(playerGui, seat) then
+                        task.wait(0.35)
+                        if humanoid.Sit then break end
+                    end
+                end
                 if dist <= 4.5 then
                     break
                 end
@@ -3178,23 +3443,29 @@ local function StartAutoSeatLoop()
             return false
         end
 
-        -- Jika sudah dekat kursi, picu ProximityPrompt bila ada
-        if not humanoid.Sit and seat.Parent and seat.Occupant == nil then
-            if (rootPart.Position - seat.Position).Magnitude <= 12 then
-                TriggerSeatPromptIfAny(seat)
+        -- Begitu sampai dekat kursi, coba tekan tombol Join / Prompt hingga 3 kali
+        for _ = 1, 3 do
+            if IsDestroyed or not AutoSeatEnabled or humanoid.Sit or not seat.Parent or seat.Occupant ~= nil then
+                break
+            end
+            if (rootPart.Position - seat.Position).Magnitude <= 16 then
+                SetStatus("Menekan tombol Join...", COLORS.SEAT_TEXT)
+                TriggerSeatInteract(seat, rootPart, playerGui)
                 humanoid:MoveTo(seat.Position)
-                task.wait(0.6)
+                task.wait(0.45)
+            else
+                break
             end
         end
 
-        -- Fallback aman anti-nyangkut: jika terhalang pagar/tembok, posisikan tepat di atas kursi kosong
+        -- Fallback aman anti-nyangkut: jika terhalang pagar/tembok atau belum duduk, posisikan tepat di kursi lalu tekan Join
         if not humanoid.Sit and seat.Parent and seat.Occupant == nil then
             pcall(function()
                 character:PivotTo(seat.CFrame * CFrame.new(0, 2.6, 0))
             end)
             task.wait(0.35)
-            TriggerSeatPromptIfAny(seat)
-            task.wait(0.35)
+            TriggerSeatInteract(seat, rootPart, playerGui)
+            task.wait(0.45)
         end
 
         if humanoid.Sit then
@@ -3236,7 +3507,7 @@ local function StartAutoSeatLoop()
                                 humanoid.Jump = true
                                 task.wait(0.6)
                                 if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit then
-                                    MoveAndSitOnSeat(character, humanoid, rootPart, otherSeat)
+                                    MoveAndSitOnSeat(character, humanoid, rootPart, otherSeat, playerGui)
                                 end
                             else
                                 seatedSince = os.clock()
@@ -3253,14 +3524,21 @@ local function StartAutoSeatLoop()
                         end
                     end
 
-                    -- Jika Auto-Seat aktif, tunggu jeda singkat (2.5 detik) lalu cari & duduki kursi pertandingan!
+                    -- Jika Auto-Seat aktif, tunggu jeda singkat (2.5 detik) lalu tekan Join / cari kursi pertandingan!
                     if AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui) then
                         local sinceStand = (unseatedSince > 0) and (os.clock() - unseatedSince) or 99
                         if sinceStand >= 2.5 then
-                            SetStatus("Cari kursi pertandingan...", COLORS.SEAT_TEXT)
-                            local targetSeat = FindBestAvailableSeat(rootPart, nil)
-                            if targetSeat then
-                                MoveAndSitOnSeat(character, humanoid, rootPart, targetSeat)
+                            -- Cek dulu apakah tombol Join sudah tampil di layar (misal sudah berdiri di dekat kursi)
+                            if FindAndClickJoinButton(playerGui, nil) then
+                                SetStatus("Menekan tombol Join...", COLORS.SEAT_TEXT)
+                                task.wait(0.5)
+                            end
+                            if not humanoid.Sit and AutoSeatEnabled and not IsDestroyed then
+                                SetStatus("Cari kursi pertandingan...", COLORS.SEAT_TEXT)
+                                local targetSeat = FindBestAvailableSeat(rootPart, nil)
+                                if targetSeat then
+                                    MoveAndSitOnSeat(character, humanoid, rootPart, targetSeat, playerGui)
+                                end
                             end
                         end
                     end

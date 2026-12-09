@@ -22739,6 +22739,7 @@ cutin
 cutinya
 cutlery
 cuwai
+cuwek
 cuwil
 cuwiri
 cuy
@@ -35723,6 +35724,7 @@ fuer
 fufil
 fufu
 fufud
+fufufu
 fufun
 fugasitas
 fugitif
@@ -37298,6 +37300,7 @@ geloyor
 gelpa
 gelper
 gelpot
+gelud
 geluduk
 gelug
 geluga
@@ -37441,6 +37444,7 @@ gemerlapan
 gemertak
 gemertuk
 gemerusuk
+gemes
 gemet
 gemetar
 gemetaran
@@ -39898,6 +39902,7 @@ hagiologi
 hagiomania
 hagoran
 haha
+hahaha
 hahala
 hahalan
 hahalang
@@ -40663,6 +40668,7 @@ hegi
 hegoge
 hegol
 hehe
+hehehe
 hei
 heiho
 heikin
@@ -41497,6 +41503,7 @@ higroskopisitas
 higrotermograf
 higrotermogram
 higrotermoskop
+hihi
 hihian
 hihid
 hihiere
@@ -42693,6 +42700,7 @@ hupak
 hupang
 hupla
 huput
+hura
 hurah
 huras
 huri
@@ -52667,6 +52675,7 @@ kemak
 kemakan
 kemakbulan
 kemakhlukan
+kemaki
 kemakluman
 kemakmuran
 kemaknaan
@@ -53087,6 +53096,7 @@ kemponan
 kempos
 kempot
 kemprit
+kemproh
 kempu
 kempuh
 kempul
@@ -58853,6 +58863,7 @@ korset
 korsi
 korsik
 korsis
+korslet
 korsleting
 korsot
 korsvet
@@ -59250,6 +59261,7 @@ krida
 krifoli
 krigaji
 kriging
+krik
 kriket
 krikik
 krikoid
@@ -81123,6 +81135,7 @@ mimiso
 mimosa
 mimpi
 mimpian
+mimpikan
 mimpiku
 mimpimu
 mimping
@@ -84171,6 +84184,7 @@ nemoek
 nemofili
 nemofilia
 nempalan
+nempel
 nempih
 nempil
 nemplo
@@ -84502,6 +84516,8 @@ ngabuburit
 ngabur
 ngaceng
 ngaci
+ngacir
+ngaco
 ngada
 ngadap
 ngadaton
@@ -84549,6 +84565,7 @@ ngaliusen
 ngalo
 ngalogai
 ngalok
+ngalor
 ngalua
 ngalum
 ngamak
@@ -84582,6 +84599,7 @@ ngangampaho
 ngangan
 ngangap
 nganges
+nganggur
 ngangkep
 ngangkis
 nganglang
@@ -84670,6 +84688,7 @@ ngedulup
 ngedumel
 ngedus
 ngefi
+ngegas
 ngeger
 ngeget
 ngeh
@@ -84803,6 +84822,7 @@ ngguntar
 ngiang
 ngibah
 ngibau
+ngibul
 ngida
 ngidam
 ngigel
@@ -84822,6 +84842,7 @@ nging
 ngingkol
 nginin
 nginsak
+ngintip
 ngintis
 nginyik
 ngirip
@@ -84850,6 +84871,7 @@ ngolo
 ngolohpit
 ngolot
 ngomar
+ngomel
 ngomong
 ngomonyik
 ngonah
@@ -84892,6 +84914,8 @@ ngumang
 ngumban
 ngumbuk
 ngumpai
+ngumpet
+ngumpul
 ngumul
 ngunai
 ngundam
@@ -86192,6 +86216,7 @@ nyawau
 nyawen
 nyawit
 nyayak
+nyebelin
 nyebeng
 nyebit
 nyecah
@@ -86257,6 +86282,7 @@ nyerod
 nyerogak
 nyertatat
 nyeruku
+nyesel
 nyesil
 nyeungceum
 nyi
@@ -87027,6 +87053,7 @@ ondol
 ondolan
 ondos
 ondu
+oneng
 ong
 ongae
 ongahangih
@@ -90871,6 +90898,7 @@ pekiwan
 peko
 pekoe
 pekojan
+pekok
 pekolak
 pekon
 pekong
@@ -100323,6 +100351,7 @@ plonci
 plonco
 ploncon
 plong
+plonga
 plonk
 plonto
 plontos
@@ -110061,6 +110090,7 @@ selosoh
 selot
 selotip
 selotong
+selow
 seloyak
 seloyang
 seloyong
@@ -111514,6 +111544,7 @@ serejang
 serekup
 serela
 serelanya
+serem
 serembah
 serembai
 seremban
@@ -125552,6 +125583,7 @@ uju
 ujub
 ujud
 ujudnya
+ujug
 ujuk
 ujul
 ujung
@@ -126923,6 +126955,7 @@ viabilitas
 viaduk
 vial
 viatis
+vibes
 vibran
 vibrasi
 vibratif
@@ -127383,6 +127416,7 @@ wakun
 wakuna
 wakwak
 wakwakan
+wakwaw
 wakyepra
 wala
 walaapulu
@@ -128180,6 +128214,7 @@ wolai
 wolanda
 wolani
 wole
+woles
 wolf
 wolfis
 wolfram

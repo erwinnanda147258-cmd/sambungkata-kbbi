@@ -47,14 +47,20 @@
 ## Kontrol HUD (`script.lua`)
 
 - **`ZZZ` (Mode Tidur)**: Sekali klik untuk meninggalkan HP semalaman:
-  - Otomatis menyalakan **Auto-Seat + Auto-Detect + Auto-Type (`NRM`)**.
-  - Menutup layar dengan overlay hitam + mematikan render 3D + membatasi FPS ke 12 + mute audio untuk menghemat baterai & menjaga suhu HP.
+  - Otomatis menyalakan **Auto-Seat + Auto-Detect + Auto-Type Adaptif Ronde (`RND`)**.
+  - **Otomatis berpindah kemampuan `SNT` ↔ `BRT` dengan rasio 65:35** (65% mode santai/mudah, 35% mode brutal) di setiap giliran agar permainan bervariasi dan tidak terpaku pada satu gaya saja.
+  - **Kecepatan ketik otomatis mengikuti ronde**: Ronde **1–10** memakai **`SLW`** (sedikit di bawah normal), Ronde **11–40** memakai **`NRM`** (normal), dan Ronde **41+** memakai **`FST`** (cepat).
+  - Menutup layar dengan overlay hitam (menampilkan durasi, match, kata, mode aktif 65/35, dan ronde → kecepatan) + mematikan render 3D + membatasi FPS ke 12 + mute audio untuk menghemat baterai & menjaga suhu HP.
   - Otomatis mencari meja kosong (dan **menjelajahi map** jika belum ada meja kosong di dekat karakter), menutup popup hasil match (Menang/Kalah), keluar dari mode Spectate, serta **Leave** dan pindah meja jika 60 detik belum mulai.
   - Otomatis mencoba hingga **12 kata** per giliran dan **Auto-Rejoin** jika terputus/ter-kick (serta melanjutkan Mode Tidur otomatis saat masuk lagi).
   - Ketuk **`ZZZ`** lagi (atau **`X`**) untuk keluar dari Mode Tidur dan memulihkan layar, FPS, grafis, dan volume.
-- **`SEAT` (Auto-Seat Hands-Free)**: Otomatis mencari kursi, duduk, menyalakan **Auto-Detect + Auto-Type** agar akun langsung bermain sendiri saat HP ditinggal (tanpa menggelapkan layar).
+- **`SEAT` (Auto-Seat Hands-Free)**: Otomatis mencari kursi, duduk, menyalakan **Auto-Detect + Auto-Type Adaptif Ronde (`RND`)** agar akun langsung bermain sendiri saat HP ditinggal (tanpa menggelapkan layar).
 - **`SNT` / `BRT`**: Ganti Mode Santai (kata harian & lucu KBBI) ↔ Mode Brutal (akhiran mematikan `-if`/`-rf`/`-ds`/`-nt` + Dead-End Radar).
 - **`AUTO`**: Toggle Auto-Detect awalan soal (1–4 huruf).
-- **`OFF` / `NRM` / `FST`**: Mode Auto-Type (Mati / Normal Santai / Lebih Cepat).
-- **`RST`**: Reset riwayat kata terpakai (otomatis reset juga setiap selesai match).
+- **`OFF` / `RND` / `SLW` / `NRM` / `FST`**: Mode Auto-Type:
+  - **`RND` (Adaptif Ronde)**: Otomatis menyesuaikan kecepatan — Ronde **1–10 → `SLW`**, Ronde **11–40 → `NRM`**, Ronde **41+ → `FST`** (otomatis mendeteksi label ronde dari UI game, dengan penghitung giliran cadangan jika UI tidak menampilkan ronde).
+  - **`SLW` (Pelan Santai)**: Sedikit lebih pelan di bawah Normal (`0.20–0.32 dtk/huruf`).
+  - **`NRM` (Normal Santai)**: Kecepatan manusiawi normal (`0.14–0.24 dtk/huruf`).
+  - **`FST` (Lebih Cepat)**: Lebih sigap untuk ronde lanjut (`0.08–0.14 dtk/huruf`).
+- **`RST`**: Reset riwayat kata terpakai & penghitung ronde (otomatis reset juga setiap selesai match).
 - **`+` / `-` & `X`**: Perluas daftar ke Top 15 atau tutup permanen tanpa memory leak.

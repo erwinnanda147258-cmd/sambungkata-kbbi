@@ -107,6 +107,7 @@ local CONFIG = {
     -- Counter awalan: tampilkan sisa kata KBBI yang BERAWALAN IF / RF / DS / NT (= jalan keluar lawan)
     COUNTER_PREFIXES = { "if", "rf", "ds", "nt" },
     -- MODE TIDUR (tombol ZZZ): akun tetap main sendiri, cari meja otomatis, hemat baterai & auto-rejoin
+    SLEEP_CASUAL_CHANCE = 0.65,    -- Perbandingan Mode Tidur: 65% Santai (mudah) : 35% Brutal
     SLEEP_MAX_RETRIES = 12,        -- coba hingga 12 kata per giliran saat mode tidur aktif
     SLEEP_FPS_CAP = 12,            -- batasi FPS saat tidur (hemat baterai & suhu HP)
     SLEEP_FPS_RESTORE = 60,        -- FPS saat mode tidur dimatikan
@@ -118,10 +119,15 @@ local CONFIG = {
     -- Isi dengan URL raw script.lua milikmu agar script otomatis jalan lagi setelah rejoin / pindah server
     -- (alternatif: simpan script.lua di folder autoexec Delta).
     SCRIPT_URL = "",
+    -- Batas ronde untuk kecepatan mengetik adaptif (Mode RND & Mode Tidur):
+    -- Ronde 1-10 -> SLW (di bawah normal), Ronde 11-40 -> NRM (normal), Ronde 41+ -> FST (cepat)
+    ROUND_SLOW_MAX = 10,
+    ROUND_NORMAL_MAX = 40,
     -- Kecepatan Auto-Type (detik per huruf, ada variasi ritme natural & mikro-typo manusiawi)
     TYPE_SPEEDS = {
-        [1] = { name = "NRM", label = "Normal Santai", minDelay = 0.14, maxDelay = 0.24, typoChance = 0.16, hesitateChance = 0.08 },
-        [2] = { name = "FST", label = "Lebih Cepat",   minDelay = 0.08, maxDelay = 0.14, typoChance = 0.06, hesitateChance = 0.03 },
+        [1] = { name = "SLW", label = "Pelan Santai",  minDelay = 0.20, maxDelay = 0.32, typoChance = 0.18, hesitateChance = 0.12 },
+        [2] = { name = "NRM", label = "Normal Santai", minDelay = 0.14, maxDelay = 0.24, typoChance = 0.16, hesitateChance = 0.08 },
+        [3] = { name = "FST", label = "Lebih Cepat",   minDelay = 0.08, maxDelay = 0.14, typoChance = 0.06, hesitateChance = 0.03 },
     },
 }
 
@@ -189,7 +195,9 @@ local IsAutoTyping = false
 local DictMode = "SNT" -- "SNT" = Mode Santai (Harian & Lucu, fallback Brutal), "BRT" = Mode Brutal (Akhiran Sulit, fallback Santai)
 local AutoDetectEnabled = true
 local AutoSeatEnabled = false -- Toggle otomatis mencari & duduk di kursi pertandingan
-local AutoTypeMode = 0 -- 0 = OFF, 1 = Normal Santai (NRM), 2 = Sedikit Lebih Cepat (FST)
+local AutoTypeMode = 0 -- 0 = OFF, 1 = Pelan (SLW), 2 = Normal (NRM), 3 = Cepat (FST), 4 = Adaptif Ronde (RND: 1-10 SLW, 11-40 NRM, 41+ FST)
+local CurrentMatchRound = 1
+local PromptTurnCount = 0
 local TypingSessionId = 0
 local LastDetectedPrompt = ""
 local LastAutoTypedPrompt = ""
@@ -200,8 +208,16 @@ local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
 local CurrentTopResults = {}
 local SleepModeEnabled = false -- Mode Tidur (tombol ZZZ): auto seat + auto type + hemat baterai + auto rejoin
-local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0 }
+local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0, SntTurns = 0, BrtTurns = 0 }
 local SleepRestore -- Forward declaration agar Cleanup bisa mengembalikan grafis/suara
+local DetectRoundFromPlayerGui -- Forward declaration untuk deteksi ronde dari GUI game
+local GetCurrentMatchRound     -- Forward declaration untuk nomor ronde aktif
+local GetEffectiveSpeedIndex   -- Forward declaration untuk kecepatan ketik efektif (1=SLW, 2=NRM, 3=FST)
+local RollSleepDictMode        -- Forward declaration untuk acak 65% SNT : 35% BRT di Mode Tidur
+
+pcall(function()
+    math.randomseed(os.time() + math.floor(os.clock() * 1000))
+end)
 local TriggerAntiAfkPulse -- Forward declaration agar bisa dipanggil saat Auto-Type
 local ResetUsedWords      -- Forward declaration agar Auto-Seat bisa auto-reset tiap match baru
 
@@ -2121,7 +2137,71 @@ local function ApplyAutoDetectState(enabled)
     end
 end
 
--- Auto-Type & 2 kecepatan: 0 = OFF, 1 = NRM (Normal Santai), 2 = FST (Lebih Cepat)
+-- Ganti Mode Kamus: "SNT" (Santai/Mudah) <-> "BRT" (Brutal/Akhiran Sulit)
+local function ApplyDictMode(newMode, refreshSuggestions, statusText)
+    if newMode ~= "BRT" then
+        newMode = "SNT"
+    end
+    DictMode = newMode
+    if DictMode == "BRT" then
+        ModeBtn.Text = "BRT"
+        ModeBtn.BackgroundColor3 = COLORS.BRUTAL_BG
+        ModeBtn.TextColor3 = COLORS.BRUTAL_TEXT
+        TopAccentBar.BackgroundColor3 = COLORS.BRUTAL_STROKE
+        if statusText ~= false then
+            SetStatus(statusText or "Mode: BRUTAL (Akhiran Sulit)", COLORS.BRUTAL_TEXT)
+        end
+    else
+        ModeBtn.Text = "SNT"
+        ModeBtn.BackgroundColor3 = COLORS.CASUAL_BG
+        ModeBtn.TextColor3 = COLORS.CASUAL_TEXT
+        TopAccentBar.BackgroundColor3 = COLORS.CASUAL_STROKE
+        if statusText ~= false then
+            SetStatus(statusText or "Mode: SANTAI (Harian & Lucu)", COLORS.CASUAL_TEXT)
+        end
+    end
+    if refreshSuggestions then
+        UpdateSuggestions(SearchBox.Text)
+    end
+end
+
+-- Acak mode di Mode Tidur: 65% Santai (mudah) : 35% Brutal
+RollSleepDictMode = function(refreshSuggestions)
+    local chance = CONFIG.SLEEP_CASUAL_CHANCE or 0.65
+    local chosen = (math.random() < chance) and "SNT" or "BRT"
+    if chosen == "SNT" then
+        SleepStats.SntTurns += 1
+    else
+        SleepStats.BrtTurns += 1
+    end
+    ApplyDictMode(chosen, refreshSuggestions == true, false)
+    return chosen
+end
+
+-- Pilih indeks kecepatan ketik berdasarkan nomor ronde:
+-- Ronde 1-10 -> 1 (SLW), Ronde 11-40 -> 2 (NRM), Ronde 41+ -> 3 (FST)
+local function GetRoundBasedSpeedIndex(roundNum)
+    local r = math.max(1, tonumber(roundNum) or 1)
+    if r <= CONFIG.ROUND_SLOW_MAX then
+        return 1
+    elseif r <= CONFIG.ROUND_NORMAL_MAX then
+        return 2
+    else
+        return 3
+    end
+end
+
+GetEffectiveSpeedIndex = function(playerGui)
+    if AutoTypeMode == 1 or AutoTypeMode == 2 or AutoTypeMode == 3 then
+        return AutoTypeMode, CurrentMatchRound
+    elseif AutoTypeMode == 4 then
+        local r = GetCurrentMatchRound and GetCurrentMatchRound(playerGui) or CurrentMatchRound
+        return GetRoundBasedSpeedIndex(r), r
+    end
+    return 2, CurrentMatchRound
+end
+
+-- Auto-Type & 4 Mode Aktif: 0 = OFF, 1 = SLW (Pelan), 2 = NRM (Normal), 3 = FST (Cepat), 4 = RND (Adaptif Ronde)
 local function ApplyAutoTypeMode(mode)
     AutoTypeMode = mode
     LastAutoTypedPrompt = ""
@@ -2136,19 +2216,29 @@ local function ApplyAutoTypeMode(mode)
         TypeBtn.TextColor3 = COLORS.TEXT_MUTED
         SetStatus("Auto-Type: NONAKTIF", COLORS.TEXT_MUTED)
     elseif mode == 1 then
+        TypeBtn.Text = "SLW"
+        TypeBtn.BackgroundColor3 = COLORS.CASUAL_BG
+        TypeBtn.TextColor3 = COLORS.CASUAL_TEXT
+        SetStatus("Auto-Type: PELAN SANTAI (di bawah Normal)", COLORS.CASUAL_TEXT)
+    elseif mode == 2 then
         TypeBtn.Text = "NRM"
         TypeBtn.BackgroundColor3 = COLORS.ACCENT_DARK
         TypeBtn.TextColor3 = COLORS.ACCENT_TEXT
         SetStatus("Auto-Type: NORMAL SANTAI", COLORS.ACCENT)
-    else
+    elseif mode == 3 then
         TypeBtn.Text = "FST"
         TypeBtn.BackgroundColor3 = COLORS.CUSTOM_BG
         TypeBtn.TextColor3 = COLORS.CUSTOM_TEXT
         SetStatus("Auto-Type: SEDIKIT LEBIH CEPAT", COLORS.CUSTOM_TEXT)
+    else
+        TypeBtn.Text = "RND"
+        TypeBtn.BackgroundColor3 = COLORS.SLEEP_BG
+        TypeBtn.TextColor3 = COLORS.SLEEP_TEXT
+        SetStatus("Auto-Type: ADAPTIF RONDE (1-10 SLW, 11-40 NRM, 41+ FST)", COLORS.SLEEP_TEXT)
     end
 end
 
--- Auto-Seat = HANDS-FREE: otomatis cari kursi, duduk, DAN main sendiri (Auto-Detect + Auto-Type ikut menyala)
+-- Auto-Seat = HANDS-FREE: otomatis cari kursi, duduk, DAN main sendiri (Auto-Detect + Auto-Type Adaptif Ronde ikut menyala)
 local function ApplySeatState(enabled)
     AutoSeatEnabled = enabled
     if enabled then
@@ -2158,7 +2248,7 @@ local function ApplySeatState(enabled)
             ApplyAutoDetectState(true)
         end
         if AutoTypeMode == 0 then
-            ApplyAutoTypeMode(1)
+            ApplyAutoTypeMode(4)
         end
         SetStatus("Auto-Seat: AKTIF • cari kursi & main sendiri", COLORS.SEAT_TEXT)
     else
@@ -2235,10 +2325,18 @@ end
 
 local function RefreshSleepOverlay()
     if not SleepModeEnabled or IsDestroyed then return end
+    local localPlayer = Players.LocalPlayer
+    local playerGui = localPlayer and localPlayer:FindFirstChild("PlayerGui")
+    local effIdx, curRound = GetEffectiveSpeedIndex(playerGui)
+    local effSpeed = CONFIG.TYPE_SPEEDS[effIdx] or CONFIG.TYPE_SPEEDS[2]
+    local speedTag = (AutoTypeMode == 4)
+        and ("Ronde " .. tostring(curRound) .. " -> " .. effSpeed.name)
+        or (effSpeed.name .. " (Ronde " .. tostring(curRound) .. ")")
     SleepInfoLabel.Text = "MODE TIDUR AKTIF\n"
         .. "Durasi " .. FormatDuration(os.clock() - SleepStats.StartTime)
         .. "  |  Match " .. tostring(SleepStats.Matches)
-        .. "  |  Kata terkirim " .. tostring(SleepStats.Words) .. "\n"
+        .. "  |  Kata " .. tostring(SleepStats.Words) .. "\n"
+        .. "Mode: " .. DictMode .. " (Auto 65/35)  |  Ketik: " .. speedTag .. "\n"
         .. tostring(StatusLabel.Text) .. "\n\n"
         .. "(Ketuk tombol ZZZ di HUD atas untuk keluar Mode Tidur)"
 end
@@ -2251,19 +2349,22 @@ local function SetSleepMode(enabled)
         SleepStats.LastMatchAt = os.clock()
         SleepStats.Matches = 0
         SleepStats.Words = 0
+        SleepStats.SntTurns = 0
+        SleepStats.BrtTurns = 0
         SleepBtn.BackgroundColor3 = COLORS.SLEEP_BG
         SleepBtn.TextColor3 = COLORS.SLEEP_TEXT
         ApplySeatState(true)
         if not AutoDetectEnabled then
             ApplyAutoDetectState(true)
         end
-        if AutoTypeMode == 0 then
-            ApplyAutoTypeMode(1)
-        end
+        -- Di Mode Tidur, aktifkan kecepatan adaptif ronde (1-10 SLW, 11-40 NRM, 41+ FST)
+        ApplyAutoTypeMode(4)
+        -- Acak mode awal 65% Santai : 35% Brutal
+        RollSleepDictMode(true)
         SleepOverlay.Visible = true
         ApplyPowerSaver(true)
         SleepFlagWrite(tostring(os.time()))
-        SetStatus("Tidur: AKTIF • cari meja & main otomatis", COLORS.SLEEP_TEXT)
+        SetStatus("Tidur: AKTIF • 65/35 SNT/BRT & adaptif ronde", COLORS.SLEEP_TEXT)
         RefreshSleepOverlay()
     else
         SleepOverlay.Visible = false
@@ -2388,7 +2489,7 @@ local function StartSleepWatchdog()
                     ApplySeatState(true)
                 end
                 if AutoTypeMode == 0 then
-                    ApplyAutoTypeMode(1)
+                    ApplyAutoTypeMode(4)
                 end
                 if not AutoDetectEnabled then
                     ApplyAutoDetectState(true)
@@ -2413,22 +2514,7 @@ end))
 
 -- Toggle Mode Kamus: SNT (Santai / Harian & Lucu) <-> BRT (Brutal / Akhiran Sulit)
 TrackConnection(ModeBtn.MouseButton1Click:Connect(function()
-    if DictMode == "SNT" then
-        DictMode = "BRT"
-        ModeBtn.Text = "BRT"
-        ModeBtn.BackgroundColor3 = COLORS.BRUTAL_BG
-        ModeBtn.TextColor3 = COLORS.BRUTAL_TEXT
-        TopAccentBar.BackgroundColor3 = COLORS.BRUTAL_STROKE
-        SetStatus("Mode: BRUTAL (Akhiran Sulit)", COLORS.BRUTAL_TEXT)
-    else
-        DictMode = "SNT"
-        ModeBtn.Text = "SNT"
-        ModeBtn.BackgroundColor3 = COLORS.CASUAL_BG
-        ModeBtn.TextColor3 = COLORS.CASUAL_TEXT
-        TopAccentBar.BackgroundColor3 = COLORS.CASUAL_STROKE
-        SetStatus("Mode: SANTAI (Harian & Lucu)", COLORS.CASUAL_TEXT)
-    end
-    UpdateSuggestions(SearchBox.Text)
+    ApplyDictMode(DictMode == "SNT" and "BRT" or "SNT", true)
 end))
 
 -- Toggle Auto-Detect Soal (1-4 huruf awalan)
@@ -2436,15 +2522,18 @@ TrackConnection(AutoBtn.MouseButton1Click:Connect(function()
     ApplyAutoDetectState(not AutoDetectEnabled)
 end))
 
--- Toggle Auto-Type & 2 Mode Kecepatan: OFF -> NRM (Normal Santai) -> FST (Lebih Cepat)
+-- Toggle Auto-Type & 4 Mode Kecepatan: OFF -> RND (Adaptif Ronde) -> SLW (Pelan) -> NRM (Normal) -> FST (Cepat) -> OFF
+local TYPE_MODE_NEXT = { [0] = 4, [4] = 1, [1] = 2, [2] = 3, [3] = 0 }
 TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
-    ApplyAutoTypeMode((AutoTypeMode + 1) % 3)
+    ApplyAutoTypeMode(TYPE_MODE_NEXT[AutoTypeMode] or 0)
 end))
 
 -- Reset Riwayat Kata Terpakai (bisa dipanggil manual lewat RST atau otomatis saat ganti match)
 ResetUsedWords = function(reasonText)
     table.clear(UsedWords)
     UsedCount = 0
+    CurrentMatchRound = 1
+    PromptTurnCount = 0
     RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
@@ -2528,11 +2617,57 @@ end
 local IGNORED_UI_TOKENS = {
     vip = true, wpm = true, fps = true, ping = true, afk = true,
     new = true, max = true, top = true, off = true, nrm = true,
+    slw = true, rnd = true, zzz = true, ctr = true,
     fst = true, rst = true, auto = true, used = true, pro = true,
     snt = true, brt = true, fun = true, hrn = true, seat = true,
     lvl = true, exp = true, win = true, lose = true, rank = true,
     shop = true, play = true, mute = true, chat = true, menu = true,
 }
+
+-- Deteksi nomor ronde aktif dari UI game (mis: "Round 12", "Ronde: 15", "Turn 8", "Babak 22")
+DetectRoundFromPlayerGui = function(playerGui)
+    if not playerGui then return nil end
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
+            local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+            local lowerText = string.lower(raw)
+            local numStr = string.match(lowerText, "round%s*[:#%-]?%s*(%d+)")
+                or string.match(lowerText, "ronde%s*[:#%-]?%s*(%d+)")
+                or string.match(lowerText, "babak%s*[:#%-]?%s*(%d+)")
+                or string.match(lowerText, "giliran%s*[:#%-]?%s*(%d+)")
+                or string.match(lowerText, "turn%s*[:#%-]?%s*(%d+)")
+                or string.match(lowerText, "kata%s+ke[%s%-:]*(%d+)")
+            if not numStr then
+                local nameLower = string.lower(obj.Name or "")
+                if string.find(nameLower, "round", 1, true)
+                    or string.find(nameLower, "ronde", 1, true)
+                    or string.find(nameLower, "babak", 1, true)
+                    or string.find(nameLower, "turn", 1, true) then
+                    numStr = string.match(lowerText, "^%s*(%d+)")
+                end
+            end
+            if numStr then
+                local n = tonumber(numStr)
+                if n and n >= 1 and n <= 999 then
+                    return n
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Nomor ronde aktif: utamakan pembacaan langsung UI game, fallback ke penghitung giliran/kata match ini
+GetCurrentMatchRound = function(playerGui)
+    local uiRound = DetectRoundFromPlayerGui(playerGui)
+    if uiRound then
+        CurrentMatchRound = uiRound
+        return uiRound
+    end
+    local est = math.max(1, UsedCount + 1, PromptTurnCount)
+    CurrentMatchRound = est
+    return est
+end
 
 local function ExtractShortPrefix(rawText, allowAllAlpha)
     if typeof(rawText) ~= "string" then
@@ -2949,7 +3084,13 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
 
     TypingSessionId += 1
     local mySession = TypingSessionId
-    local speed = CONFIG.TYPE_SPEEDS[AutoTypeMode] or CONFIG.TYPE_SPEEDS[1]
+    local lpInit = Players.LocalPlayer
+    local pgInit = lpInit and lpInit:FindFirstChild("PlayerGui")
+    local speedIdx, activeRound = GetEffectiveSpeedIndex(pgInit)
+    local speed = CONFIG.TYPE_SPEEDS[speedIdx] or CONFIG.TYPE_SPEEDS[2]
+    local speedBadge = (AutoTypeMode == 4)
+        and (speed.name .. "•R" .. tostring(activeRound))
+        or speed.name
 
     -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (tidak pernah di retry atau huruf pertama/terakhir)
     local typoIndex = -1
@@ -2963,11 +3104,16 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
             local playerGui = localPlayer:FindFirstChild("PlayerGui")
 
             if withReactionDelay then
-                -- Jeda reaksi manusiawi (sedikit lebih panjang jika katanya panjang)
+                -- Jeda reaksi manusiawi menyesuaikan mode kecepatan (SLW lebih santai, NRM sedang, FST sigap)
                 local lengthFactor = math.min(#word, 10) * 0.025
-                local reactTime = (AutoTypeMode == 1)
-                    and (0.50 + math.random() * 0.42 + lengthFactor)
-                    or (0.22 + math.random() * 0.18)
+                local reactTime
+                if speedIdx == 1 then
+                    reactTime = 0.70 + math.random() * 0.48 + lengthFactor
+                elseif speedIdx == 2 then
+                    reactTime = 0.50 + math.random() * 0.42 + lengthFactor
+                else
+                    reactTime = 0.22 + math.random() * 0.18
+                end
                 task.wait(reactTime)
                 if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
                     return
@@ -3100,7 +3246,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 local textToType = continuation
                 local typedCount = 0
                 local prevCh = nil
-                SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
+                SetStatus("Mengetik (" .. speedBadge .. "): " .. word, COLORS.ACCENT)
 
                 for idx = 1, #textToType do
                     if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
@@ -3224,7 +3370,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 local lettersToTap = continuation
                 local typedCount = 0
                 local prevCh = nil
-                SetStatus("Mengetik (" .. speed.name .. "): " .. word, COLORS.ACCENT)
+                SetStatus("Mengetik (" .. speedBadge .. "): " .. word, COLORS.ACCENT)
 
                 for i = 1, #lettersToTap do
                     if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
@@ -3314,6 +3460,8 @@ local function StartAutoDetectLoop()
                 if ok and detected then
                     if detected ~= LastDetectedPrompt then
                         LastDetectedPrompt = detected
+                        PromptTurnCount += 1
+                        GetCurrentMatchRound(playerGui)
                         LastAutoTypedPrompt = ""
                         LastAutoTypedWord = ""
                         LastTypedLength = 0
@@ -3332,8 +3480,8 @@ local function StartAutoDetectLoop()
 
                     -- Hands-free Auto-Type:
                     -- 1. Jika bukan giliran kita (input tidak tampil), reset kunci giliran agar giliran berikutnya siap!
-                    -- 2. Jika giliran kita aktif & belum ketik -> ketik rekomendasi #1.
-                    -- 3. AUTO-RECOVERY + AUTO-BLACKLIST: Jika setelah 1.15 detik kata yang baru dikirim ditolak game
+                    -- 2. Jika giliran kita aktif & belum ketik -> di Mode Tidur, acak 65% SNT : 35% BRT lalu ketik #1!
+                    -- 3. AUTO-RECOVERY + AUTO-BLACKLIST: Jika setelah 0.90 detik kata yang baru dikirim ditolak game
                     --    (input masih terbuka & awalan masih sama), masukkan kata tsb ke Blacklist permanen lalu coba kata berikutnya!
                     local inputActive = HasActiveGameInput(playerGui)
                     if not inputActive then
@@ -3349,7 +3497,11 @@ local function StartAutoDetectLoop()
                             and ((os.clock() - LastAutoTypeFinishTime) >= 0.90)
 
                         if shouldFirstType or shouldAutoRetry then
-                            if shouldAutoRetry then
+                            if shouldFirstType and SleepModeEnabled then
+                                -- Mode Tidur: otomatis ganti antara Santai (65%) dan Brutal (35%) setiap giliran kita!
+                                RollSleepDictMode(false)
+                                UpdateSuggestions(detected)
+                            elseif shouldAutoRetry then
                                 AutoRetryCount += 1
                                 -- Kata yang baru dikirim ditolak server game -> Auto-Blacklist permanen!
                                 if #LastAutoTypedWord >= 3 then
@@ -4445,6 +4597,8 @@ local function StartAutoSeatLoop()
                         wasSeated = true
                         seatedSince = os.clock()
                         matchStartedInSeat = false
+                        CurrentMatchRound = 1
+                        PromptTurnCount = 0
                     end
 
                     -- Deteksi apakah pertandingan sudah benar-benar mulai di kursi ini
@@ -4500,6 +4654,8 @@ local function StartAutoSeatLoop()
                         end
                         matchStartedInSeat = false
                         unseatedSince = os.clock()
+                        CurrentMatchRound = 1
+                        PromptTurnCount = 0
                         -- Match baru selesai / berdiri dari kursi: auto-reset riwayat kata agar siap match berikutnya!
                         if UsedCount > 0 and ResetUsedWords then
                             ResetUsedWords("Match selesai • Riwayat kata direset!")

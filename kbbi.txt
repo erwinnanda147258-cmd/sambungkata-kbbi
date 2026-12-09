@@ -93,6 +93,7 @@ abdominal
 abdominis
 abdominoplasti
 abdu
+abduk
 abduksi
 abduktor
 abdul
@@ -253,6 +254,7 @@ abrosfer
 abrosia
 abrul
 abrupsi
+abrupt
 abs
 absah
 absen
@@ -371,7 +373,10 @@ acau
 acawi
 acc
 accelerando
+accent
+accept
 accoord
+account
 acd
 ace
 aceh
@@ -450,6 +455,7 @@ adangang
 adangiyah
 adanya
 adap
+adapt
 adaptabel
 adaptabilitas
 adaptasi
@@ -524,6 +530,7 @@ adenosis
 adenosit
 adenovirus
 adep
+adept
 aderang
 adermatoglifia
 adesi
@@ -663,6 +670,7 @@ adiwisma
 adiwiyata
 adiyuga
 adiyuswa
+adjacent
 adjektif
 adjektiva
 adjektival
@@ -698,6 +706,7 @@ adodui
 adoh
 adok
 adolesens
+adolf
 adolu
 adom
 adon
@@ -709,6 +718,7 @@ adong
 adonkan
 adopsi
 adopsian
+adopt
 adoptif
 adora
 adoral
@@ -741,6 +751,7 @@ adriatik
 adrif
 adronitis
 adrostral
+adsorb
 adsorbat
 adsorben
 adsorpi
@@ -765,6 +776,7 @@ aduksi
 aduktor
 adularia
 adularisasi
+adult
 adulterasi
 adum
 adumla
@@ -778,9 +790,11 @@ adutan
 advantam
 adveksi
 adven
+advent
 adventif
 adventisia
 adventisius
+adverb
 adverbia
 adverbial
 adverbialisasi
@@ -827,6 +841,7 @@ aerob
 aerobatik
 aerobik
 aerobika
+aerobiks
 aerobiologi
 aerobioskop
 aerodinamik
@@ -936,6 +951,10 @@ afesis
 afetati
 afetuoso
 aff
+affirm
+affix
+afflux
+affront
 afgani
 afganistan
 afghanistan
@@ -946,6 +965,7 @@ afid
 afidavit
 afidikola
 afidivor
+afield
 afifar
 afih
 afiks
@@ -1092,6 +1112,7 @@ agennya
 agens
 agensi
 agensifikasi
+agent
 agentif
 ager
 agere
@@ -1439,6 +1460,7 @@ air
 airan
 airawata
 airep
+airfield
 airi
 airku
 airlangga
@@ -1945,6 +1967,7 @@ aksonometri
 aksos
 aksostil
 aksui
+akt
 akta
 aktan
 aktapa
@@ -2087,6 +2110,7 @@ akustika
 akustikan
 akustikofilia
 akustikofobia
+akustiks
 akut
 akuwu
 akwai
@@ -2221,6 +2245,7 @@ albedo
 albedograf
 albedometer
 alber
+albert
 alberzi
 albigensis
 albik
@@ -2310,6 +2335,7 @@ alergenisitas
 alergenitas
 alergi
 alergis
+alert
 alerta
 ales
 alet
@@ -2549,6 +2575,7 @@ alkudsi
 alkuna
 alkuronium
 alkus
+alkyd
 allah
 allahu
 allahuma
@@ -2576,6 +2603,7 @@ almasih
 almatsus
 almil
 almon
+alms
 almuazam
 almuhit
 almukantar
@@ -2689,6 +2717,7 @@ alotropik
 alotropisme
 aloun
 alozim
+alp
 alpa
 alpahankam
 alpahub
@@ -2995,6 +3024,7 @@ ambideksteritas
 ambidekstrus
 ambien
 ambiens
+ambient
 ambifiks
 ambigram
 ambigu
@@ -3024,6 +3054,7 @@ ambit
 ambitus
 ambivalen
 ambivalensi
+ambivalent
 ambiver
 ambiversi
 ambivor
@@ -3350,6 +3381,7 @@ amortisasi
 amos
 amosi
 amot
+amount
 amoy
 ampa
 ampad
@@ -3499,6 +3531,8 @@ amusia
 amwal
 amyamoho
 amyen
+amyl
+amyloid
 ana
 anaate
 anab
@@ -4258,6 +4292,7 @@ anjap
 anjar
 anjarung
 anjat
+anjay
 anjeng
 anjer
 anjet
@@ -4300,6 +4335,7 @@ ankum
 anmitsu
 anmur
 annelida
+annex
 anno
 anoa
 anoda
@@ -4369,6 +4405,7 @@ anrakang
 anrebue
 anri
 anrong
+ans
 ansa
 ansag
 ansai
@@ -4537,6 +4574,7 @@ anteseden
 antesis
 anteversi
 antewor
+anthrax
 anti
 antiabrasi
 antiadhesi
@@ -4602,6 +4640,7 @@ anticacing
 anticadar
 anticaking
 anticemas
+anticlimax
 antidebu
 antideforestasi
 antidegeneratif
@@ -5036,6 +5075,7 @@ antropometer
 antropometri
 antropometrik
 antropometris
+antropomorf
 antropomorfik
 antropomorfis
 antropomorfisme
@@ -5266,6 +5306,7 @@ apes
 apestat
 apet
 apetizer
+apex
 apfokus
 aph
 aphelion
@@ -5476,6 +5517,7 @@ apsi
 apsidal
 apsis
 apstra
+apt
 aptasi
 apter
 apterigota
@@ -5650,6 +5692,7 @@ arfak
 arfid
 arg
 argari
+argent
 argentina
 argentinosaurus
 argentit
@@ -5790,6 +5833,7 @@ arloji
 arlojiku
 arlojimu
 arlojinya
+arm
 armabar
 armada
 armadilo
@@ -5807,12 +5851,14 @@ arminianisme
 armor
 armorer
 armos
+arms
 armuzna
 arnal
 arnguir
 arnia
 arnika
 arnis
+arnold
 arnong
 arnu
 aro
@@ -5997,6 +6043,7 @@ aryaduta
 aryan
 aryana
 aryang
+aryl
 arzak
 asa
 asaan
@@ -6071,6 +6118,7 @@ asbun
 asbut
 asbuton
 asbwi
+ascent
 ascun
 asdatun
 asdi
@@ -6157,6 +6205,7 @@ aseu
 aseuk
 aseupan
 asfal
+asfalt
 asfar
 asferis
 asfiksia
@@ -6366,6 +6415,7 @@ aspermia
 aspers
 asperses
 aspersorium
+asphalt
 aspidsus
 aspidum
 aspikom
@@ -6400,6 +6450,7 @@ asrog
 asrok
 asrot
 assalamualaikum
+assault
 asta
 astacala
 astadikpala
@@ -6456,6 +6507,7 @@ astrajingga
 astral
 astringen
 astringensia
+astringent
 astroarkeologi
 astrobiologi
 astrodiagnosis
@@ -6652,6 +6704,7 @@ atlas
 atlaut
 atlet
 atletik
+atletiks
 atletis
 atlit
 atlutak
@@ -6691,6 +6744,7 @@ atomistis
 atomnya
 atomologi
 atomosofobia
+atoms
 atonal
 atonemen
 atoni
@@ -6738,6 +6792,7 @@ atropus
 atru
 ats
 atsiri
+attempt
 atthasila
 atu
 atub
@@ -6765,6 +6820,7 @@ audi
 audial
 audiens
 audiensi
+audif
 audio
 audiofil
 audiofilia
@@ -6826,6 +6882,7 @@ aung
 aungan
 auni
 auning
+aunt
 auntapen
 aupadua
 aur
@@ -7045,6 +7102,7 @@ aven
 averoisme
 aversi
 aversif
+avert
 avertebrata
 aves
 avesta
@@ -7055,6 +7113,7 @@ aviari
 aviasi
 aviatofobia
 aviator
+aviatrix
 avidin
 aviditas
 avifauna
@@ -7142,6 +7201,7 @@ awapasang
 awapeka
 awar
 awaracun
+award
 awas
 awasan
 awasandi
@@ -7206,6 +7266,24 @@ awutan
 awuti
 awyi
 awyu
+axeman
+axial
+axilla
+axillae
+axillar
+axinit
+axioma
+axiomatik
+axiomatis
+axioms
+axis
+axite
+axoid
+axolotl
+axometer
+axon
+axonal
+axoplasm
 aya
 ayab
 ayaba
@@ -7492,6 +7570,7 @@ bacit
 bacitracin
 backhand
 backheel
+backward
 baco
 bacoho
 bacok
@@ -8209,6 +8288,7 @@ balayang
 balayo
 balbali
 balboa
+bald
 baldung
 bale
 baledang
@@ -8306,6 +8386,7 @@ balitar
 balitbang
 balitro
 baliu
+balk
 balkam
 balkamon
 balkan
@@ -8320,6 +8401,8 @@ balkon
 balkot
 ballamate
 ballo
+balm
+balms
 balneologi
 balneoterapi
 balneowisata
@@ -8785,6 +8868,7 @@ bankeu
 bankir
 banknya
 bankom
+bankrupt
 banksia
 bankum
 banlog
@@ -9065,6 +9149,7 @@ baratlah
 baratu
 barau
 baraya
+barb
 barbados
 barbaloin
 barbar
@@ -9179,6 +9264,7 @@ barlang
 barli
 barlingmascakeb
 barlosanga
+barn
 barnen
 barneverai
 baro
@@ -9282,6 +9368,7 @@ basalean
 basalioma
 basalo
 basalobai
+basalt
 basaltik
 basaltis
 basaluh
@@ -9387,6 +9474,7 @@ bassang
 basseterre
 bast
 bastar
+bastard
 bastatan
 bastinado
 bastion
@@ -9556,6 +9644,7 @@ batrik
 batsal
 batsmen
 battangen
+battlefield
 batu
 batua
 batuan
@@ -9872,6 +9961,7 @@ beca
 becak
 becakayu
 becaknya
+becanda
 becangek
 becebah
 becek
@@ -9974,6 +10064,7 @@ bedung
 bedungan
 beduruk
 beeng
+beeswax
 bef
 befak
 bega
@@ -10054,6 +10145,7 @@ begunten
 begupal
 beh
 beha
+behalf
 behandel
 behcet
 behel
@@ -10064,6 +10156,7 @@ beheru
 behet
 behido
 behina
+behold
 behusik
 bei
 beib
@@ -10524,6 +10617,7 @@ beloso
 belot
 belotong
 beloy
+belt
 belta
 belting
 belu
@@ -10678,9 +10772,11 @@ bendungan
 bendungi
 bendut
 benefaktif
+beneficent
 benep
 beneraf
 benet
+benevolent
 benga
 bengad
 bengah
@@ -10813,6 +10909,7 @@ bense
 bensin
 bensinnya
 bensol
+bent
 benta
 bentak
 bentakan
@@ -12287,6 +12384,7 @@ berfundamental
 berfungsi
 berfungsinya
 berfusi
+berg
 bergabah
 bergabung
 bergabungan
@@ -16719,6 +16817,8 @@ berwudu
 berwuil
 berwujud
 berwukuf
+beryl
+beryllium
 beryodium
 beryoga
 berzakar
@@ -16839,6 +16939,7 @@ betak
 betalain
 betalang
 betam
+betamax
 betametason
 betan
 betang
@@ -16937,6 +17038,7 @@ beureuyeung
 beusuran
 beuteng
 beuwoha
+bev
 bewa
 bewe
 bewepatawala
@@ -17250,6 +17352,7 @@ bilatung
 bilau
 bilba
 bilbil
+bilboard
 bilek
 bilendango
 bilenga
@@ -17259,6 +17362,7 @@ bilga
 bilhak
 bili
 biliar
+biliard
 bilibita
 bilier
 bilih
@@ -17279,8 +17383,10 @@ biliun
 biliuner
 biliverdin
 biliyar
+bilk
 bilka
 billahi
+billboard
 bilohe
 bilok
 bilokal
@@ -17490,6 +17596,7 @@ binrat
 binreng
 binroh
 binrohtal
+bins
 binsat
 binsea
 binsen
@@ -17892,6 +17999,7 @@ biranga
 biras
 birasial
 birat
+bird
 birdie
 birel
 birenpers
@@ -17944,6 +18052,7 @@ bisbol
 bisbul
 bisdemetoksikurkumin
 bisekat
+biseks
 biseksual
 biseksualitas
 bisektor
@@ -17953,6 +18062,7 @@ bisep
 biseps
 biserial
 biseuk
+bisex
 bisfenol
 bisfosfonat
 bishkek
@@ -18055,6 +18165,7 @@ biyekwok
 biyodu
 biyoyang
 biyung
+biz
 bizantium
 bizurai
 bjpsda
@@ -18073,6 +18184,7 @@ blabar
 blabitisme
 blabur
 blacan
+blackboard
 blackout
 blacu
 blad
@@ -18098,6 +18210,7 @@ blangkon
 blangsi
 blanguh
 blangwir
+blank
 blanko
 blantek
 blantik
@@ -18181,7 +18294,9 @@ blibar
 blibet
 bliding
 blim
+blindfold
 blini
+blink
 blip
 blirik
 blistering
@@ -18190,6 +18305,7 @@ blitar
 blitz
 blitzkrieg
 blizar
+blizzard
 blki
 bloboh
 blocok
@@ -18211,6 +18327,7 @@ blondos
 blong
 blongkak
 blonyoh
+blooms
 bloon
 blora
 blore
@@ -18230,6 +18347,7 @@ blud
 bluder
 bludrek
 bludusan
+blueprint
 blues
 bluf
 blukang
@@ -18238,9 +18356,11 @@ blumkol
 blunder
 blung
 blungko
+blunt
 bluper
 blur
 bluray
+blurb
 blus
 blustru
 blusuk
@@ -18345,6 +18465,7 @@ bodolan
 bodong
 bodor
 bodoran
+bodyguard
 boeara
 boer
 boet
@@ -18478,6 +18599,7 @@ bolas
 bolat
 bolatik
 bolbak
+bold
 bolder
 bole
 boleh
@@ -18538,6 +18660,7 @@ bolrit
 bolsak
 bolsyewik
 bolsyewisme
+bolt
 bolta
 boltam
 bolu
@@ -18683,12 +18806,14 @@ bonjol
 bonjor
 bonjour
 bonju
+bonk
 bonmayo
 bonn
 bono
 bonobo
 bonofo
 bonoi
+bons
 bonsai
 bonsi
 bonsol
@@ -18719,6 +18844,8 @@ bonyok
 bonyor
 boodu
 boole
+boombox
+booms
 boomzaken
 boong
 boorwater
@@ -18747,6 +18874,7 @@ borasit
 boraspati
 borassus
 borat
+borax
 borci
 bordeaux
 border
@@ -18761,6 +18889,7 @@ borek
 borengan
 boret
 borete
+borg
 borgol
 borgot
 borhan
@@ -18776,6 +18905,7 @@ borjuisme
 borkat
 borkol
 borkos
+born
 bornang
 borneo
 borneol
@@ -18826,6 +18956,7 @@ bosarak
 bosda
 bose
 boseh
+bosen
 bosentan
 boseta
 bosi
@@ -18892,6 +19023,7 @@ botolkan
 botolnya
 botor
 botot
+botox
 botram
 botridium
 botswana
@@ -18905,6 +19037,7 @@ boturan
 botutu
 bou
 bouang
+boulevard
 bouram
 bourbon
 boven
@@ -18912,12 +19045,14 @@ bovidae
 bovinofobia
 bowling
 bowo
+box
 boxer
 boya
 boyak
 boyang
 boyas
 boyate
+boyd
 boyo
 boyobi
 boyoboyo
@@ -19096,6 +19231,7 @@ brimob
 brimobda
 brin
 brine
+brink
 briofita
 briologi
 briozoa
@@ -19173,6 +19309,7 @@ bronkus
 brontofobia
 brontosaurus
 bronzit
+brooms
 bros
 brosur
 broti
@@ -19408,7 +19545,9 @@ bui
 buih
 buihere
 buil
+build
 builon
+built
 buin
 buing
 buis
@@ -19537,6 +19676,7 @@ bulau
 bulawan
 bulayak
 bulayi
+bulb
 bulbil
 bulbofilum
 bulbouretral
@@ -19557,6 +19697,7 @@ bulete
 buletin
 buleukat
 bulevar
+bulevard
 bulga
 bulgaria
 bulgogi
@@ -19575,6 +19716,7 @@ bulir
 bulirnya
 bulisa
 bulit
+bulk
 bulo
 bulog
 bulokhan
@@ -19780,11 +19922,14 @@ bunion
 bunjai
 bunjea
 bunjin
+bunk
 bunker
 bunot
 bunraku
+buns
 bunsal
 bunsalak
+bunt
 buntak
 buntal
 buntang
@@ -19861,6 +20006,7 @@ buranganga
 burangasa
 burangrang
 burantak
+buraq
 buras
 burat
 burate
@@ -19914,6 +20060,7 @@ burliawa
 burloka
 burluburluso
 burma
+burn
 burne
 burnose
 burnout
@@ -19924,6 +20071,7 @@ buronan
 buronannya
 buroncong
 burori
+burqa
 bursa
 bursal
 bursitis
@@ -20062,6 +20210,7 @@ butumangati
 butun
 butung
 butut
+butyl
 buud
 buvil
 buwai
@@ -20091,6 +20240,8 @@ buyutan
 buzem
 buzer
 buzu
+buzz
+buzzard
 byar
 byarpet
 bye
@@ -20326,6 +20477,7 @@ calecer
 caleg
 calempong
 calengan
+calf
 calhaj
 calincing
 caling
@@ -20336,6 +20488,7 @@ calistung
 calit
 calk
 call
+calms
 calo
 calobak
 caloisme
@@ -20354,6 +20507,7 @@ calungap
 calus
 calvinis
 calvinisme
+calyx
 cam
 camaba
 camah
@@ -20660,8 +20814,10 @@ carangnya
 caranya
 carat
 caratan
+carb
 carca
 carcena
+cardboard
 care
 carebi
 carek
@@ -20696,6 +20852,7 @@ carut
 cas
 casan
 casciscus
+cashbox
 casis
 casn
 castries
@@ -20707,6 +20864,7 @@ catamite
 catamko
 catan
 catang
+catapult
 catar
 catat
 catatan
@@ -20760,6 +20918,7 @@ caul
 caun
 caung
 cavatina
+cavern
 cawabup
 cawad
 cawagub
@@ -21044,6 +21203,7 @@ celingukan
 celingus
 celis
 celisan
+celluloid
 celme
 celo
 celok
@@ -21063,6 +21223,7 @@ celos
 celoteh
 celotehan
 celsius
+celt
 celucup
 celuk
 celuluk
@@ -21316,6 +21477,7 @@ cenil
 ceningrara
 ceno
 cenos
+cent
 centadu
 centang
 centangan
@@ -21545,6 +21707,7 @@ cerutan
 ceruti
 cerutu
 cerutunya
+cervix
 ces
 cespleng
 cessie
@@ -21579,6 +21742,7 @@ cetrekan
 cetul
 cetus
 cetusan
+cetyl
 ceuding
 ceuhil
 ceukeh
@@ -21598,18 +21762,35 @@ cewet
 cewo
 chad
 chalet
+chalk
 cham
 chaperon
+chaps
+charm
+chart
+chat
+chatterbox
 chauvinisme
 chechnya
+checkbox
 cheers
+cheetah
+chekhov
 cheska
+chickenpox
+child
 chili
 china
+chink
+chintz
 chisinau
 chlor
+chloroform
 chocolatier
 chop
+chord
+chums
+chunk
 cia
 ciabata
 ciak
@@ -21899,6 +22080,7 @@ cirambai
 cirap
 circa
 circir
+circumflex
 cire
 cirebon
 ciremi
@@ -21954,6 +22136,9 @@ ciwang
 ciwangku
 ciwe
 ciwel
+clams
+clank
+claps
 claret
 clear
 clearance
@@ -21962,8 +22147,12 @@ clemer
 clengkreng
 cleopatra
 clep
+client
+climax
 cling
 clinggot
+clink
+clipboard
 clodi
 clometan
 clontang
@@ -21971,12 +22160,14 @@ clopidogrel
 clorot
 clotrimazole
 clozapine
+clunk
 clurit
 clutak
 coa
 coak
 coakan
 coang
+coax
 cob
 coba
 cobaan
@@ -22011,6 +22202,7 @@ codak
 codang
 codet
 codetan
+codex
 coding
 codit
 codo
@@ -22019,6 +22211,7 @@ codot
 coelenterata
 cogah
 cogan
+cogent
 cogil
 cogok
 cogor
@@ -22062,6 +22255,7 @@ coksu
 col
 cola
 colak
+cold
 cole
 colek
 colekan
@@ -22072,6 +22266,7 @@ colet
 coletan
 coli
 coliving
+colloid
 colo
 cologog
 colok
@@ -22104,12 +22299,15 @@ comot
 comotan
 compeng
 compes
+complacent
+complex
 complong
 compoh
 compreng
 comrang
 comring
 comro
+concept
 concong
 condak
 condong
@@ -22117,6 +22315,10 @@ condongnya
 condre
 conet
 confer
+confirm
+conflux
+conform
+confront
 cong
 conga
 congak
@@ -22149,16 +22351,20 @@ congok
 congol
 congor
 congsam
+conk
 conklak
 cono
 conquistador
 conscientia
 console
+consult
 contang
 contango
 contek
+contempt
 conteng
 contengnya
+contingent
 contoh
 contohi
 contohnya
@@ -22168,7 +22374,12 @@ contongan
 contrang
 contreng
 contrengan
+convenient
+convent
+convergent
+convex
 coofo
+coopt
 cop
 copan
 copang
@@ -22188,6 +22399,7 @@ coraknya
 coran
 corbek
 corblok
+cord
 corek
 coreng
 corengan
@@ -22197,11 +22409,15 @@ coret
 coretan
 coretnya
 corizo
+corn
 coro
 corob
 corokan
 corong
 corot
+corpulent
+corrupt
+cortex
 coruah
 cote
 cotet
@@ -22213,6 +22429,7 @@ count
 couture
 couturier
 couveuse
+covert
 cowek
 cowok
 cowokan
@@ -22225,16 +22442,22 @@ cpmi
 cpo
 cppob
 cracaban
+crams
+crank
 crash
+crept
 crescendo
+crescent
 criek
 crik
 criping
 criterium
 crooner
 crot
+crucifix
 crucru
 cruk
+crux
 ctev
 cua
 cuaca
@@ -22363,6 +22586,7 @@ culik
 culika
 culikan
 culim
+cult
 cultuurstelsel
 culu
 culun
@@ -22438,6 +22662,7 @@ cupak
 cupan
 cupang
 cupar
+cupboard
 cupen
 cupet
 cupido
@@ -22470,8 +22695,10 @@ curas
 curat
 curatele
 curaweda
+curb
 curcol
 curcurpal
+curd
 curek
 cureng
 cureuleuk
@@ -22494,12 +22721,14 @@ curiwis
 curling
 curna
 curo
+curt
 curu
 curug
 curup
 curut
 curwatpon
 cus
+custard
 cut
 cutak
 cutat
@@ -22514,6 +22743,8 @@ cuwil
 cuwiri
 cuy
 cwimi
+cyberpunk
+cyborg
 cyclop
 daangeluu
 daat
@@ -22921,6 +23152,7 @@ dampratkan
 dampu
 dampung
 damri
+dams
 damsyik
 damtarwai
 damu
@@ -23022,6 +23254,7 @@ danguspurla
 dani
 daniel
 danjen
+dank
 danki
 dankiban
 dankibeng
@@ -23232,6 +23465,7 @@ darmatula
 darmawisata
 darmika
 darmil
+darn
 darne
 daro
 darondongan
@@ -23240,6 +23474,7 @@ darpana
 darseran
 darsip
 darsobo
+dart
 darting
 dartun
 daruju
@@ -23287,6 +23522,7 @@ dasawindu
 dasawisma
 dasbor
 daser
+dashboard
 dasi
 dasigo
 dasim
@@ -23351,6 +23587,7 @@ daunan
 daunga
 daungo
 daunnya
+daunt
 daup
 daur
 daurah
@@ -23482,9 +23719,11 @@ decak
 decakan
 decap
 deceh
+decent
 decing
 decit
 decrescendo
+decrypt
 decu
 decup
 decur
@@ -23533,6 +23772,7 @@ dedoag
 dedok
 dedolarisasi
 dedosan
+deduk
 deduksi
 deduktif
 dedulang
@@ -23547,9 +23787,11 @@ defaitisme
 defalkasi
 defamasi
 defamiliarisasi
+default
 defe
 defegabu
 defegato
+defek
 defekaloesiofobia
 defekasi
 defeminisasi
@@ -23592,6 +23834,7 @@ defoliator
 defolisasi
 defonologisasi
 deforestasi
+deform
 deformabilitas
 deformasi
 deformatif
@@ -23606,6 +23849,7 @@ degap
 degar
 degasifikasi
 degauss
+degdegan
 dege
 degek
 degen
@@ -23836,6 +24080,7 @@ delepak
 deler
 deles
 delesi
+delf
 delfinidin
 delfinus
 delha
@@ -23885,6 +24130,7 @@ delusi
 delusif
 delusional
 delut
+delux
 dem
 dema
 demabrasi
@@ -24144,6 +24390,7 @@ denpom
 denprov
 denpur
 denrudal
+dens
 densanak
 densifikasi
 densimeter
@@ -24152,6 +24399,7 @@ densitometer
 densitometri
 densometer
 densus
+dent
 dental
 dentam
 dentaman
@@ -24428,6 +24676,7 @@ desaturase
 desaturasi
 desau
 desauan
+descent
 desegregasi
 desekularisasi
 deselerasi
@@ -24504,6 +24753,7 @@ desosialisasi
 despot
 despotik
 despotisme
+dessert
 desta
 destabilisasi
 destalinisasi
@@ -24515,6 +24765,7 @@ destinasi
 destomah
 destop
 destroyer
+destruk
 destruksi
 destruktif
 destruktor
@@ -24548,6 +24799,7 @@ detente
 deterens
 detergen
 detergensi
+detergent
 deteriorasi
 deteritorialisasi
 deterjen
@@ -24569,6 +24821,7 @@ detoksikasi
 detoksofana
 detonasi
 detonator
+detox
 detrimental
 detrital
 detritifor
@@ -24595,6 +24848,7 @@ deutoplasma
 deutranomalopia
 deutranopia
 deutromali
+dev
 devalidasi
 devaluasi
 devaluasikan
@@ -24614,6 +24868,7 @@ devolatilisasi
 devolusi
 devon
 devosi
+devotif
 dewa
 dewadaru
 dewakan
@@ -27649,6 +27904,7 @@ dimotivasi
 dimotivasikan
 dimotori
 dimpling
+dims
 dimsum
 dimuat
 dimuati
@@ -27791,6 +28047,7 @@ dinormalkan
 dinosaurus
 dinotifikasikan
 dinoyo
+dins
 dinsos
 dintere
 dinubuatkan
@@ -28479,6 +28736,7 @@ diprotes
 diprovokasi
 diproyekkan
 diproyeksikan
+dips
 dipsofobia
 dipsomania
 dipstik
@@ -28808,6 +29066,7 @@ dironda
 dirongrong
 dirotasi
 diroyak
+dirt
 dirtipidum
 dirubah
 dirubung
@@ -28953,6 +29212,7 @@ disarati
 disarikan
 disaring
 disaripatikan
+disarm
 disartria
 disarungkan
 disasak
@@ -28975,6 +29235,7 @@ disayembarakan
 disayur
 disbiosis
 disbursemen
+discount
 disdiadokokinesia
 disdik
 disdikbud
@@ -29334,6 +29595,7 @@ disitir
 disjoki
 disjungsi
 disjungtif
+disjunktif
 diska
 diskala
 diskalakan
@@ -29363,6 +29625,7 @@ diskontinu
 diskontinuitas
 diskonto
 diskor
+diskord
 diskordan
 diskordans
 diskorobik
@@ -29407,6 +29670,7 @@ dismorfia
 dismorfik
 dismorfofobia
 dismotilitas
+dismount
 dismutasi
 disnaker
 disnetra
@@ -29479,6 +29743,7 @@ disprosodia
 disregulasi
 disritmia
 disrupsi
+disrupt
 disruptif
 disruptor
 distabilitas
@@ -29518,11 +29783,13 @@ distres
 distribusi
 distribusinya
 distributari
+distributif
 distributor
 distrik
 distro
 distrofi
 distrofik
+disturb
 disua
 disuap
 disuapi
@@ -30260,6 +30527,7 @@ divariasikan
 divehi
 divergen
 divergensi
+divergent
 diverifikasi
 diverkulitis
 divermak
@@ -30269,6 +30537,7 @@ diversifikasi
 diversifolia
 diversifolium
 diversitas
+divert
 divertikula
 divertikulistis
 divertikulitis
@@ -30362,6 +30631,7 @@ doburoku
 dobutamin
 docang
 doceng
+docent
 doclang
 dodal
 dodego
@@ -30452,6 +30722,7 @@ dokosanoid
 dokpim
 dokpol
 dokpri
+doks
 doksen
 doksing
 doksisiklin
@@ -30525,6 +30796,7 @@ dolorimetri
 dolos
 dolosi
 dolpin
+dolt
 dolu
 doludu
 doluhupa
@@ -30555,8 +30827,10 @@ domin
 dominan
 dominansi
 dominasi
+dominatif
 dominator
 dominatriks
+dominatrix
 domine
 dominggo
 domini
@@ -30594,6 +30868,7 @@ domu
 don
 donabe
 donak
+donald
 donasi
 donat
 donatir
@@ -30655,10 +30930,12 @@ dongson
 doni
 donor
 donovanosis
+dons
 donto
 dontok
 donu
 donya
+dooms
 door
 dop
 dopa
@@ -30693,6 +30970,7 @@ dori
 dorian
 dorit
 dorlok
+dorm
 dorman
 dormansi
 dormitori
@@ -30740,6 +31018,7 @@ doungsul
 dowa
 dowel
 dower
+downward
 dowu
 doyak
 doyan
@@ -30782,6 +31061,8 @@ dramaturg
 dramaturgi
 dramawan
 dramlin
+drams
+drank
 drap
 draperi
 drapsen
@@ -30803,6 +31084,7 @@ drifter
 drigul
 dril
 dring
+drink
 drip
 drogkap
 dromedari
@@ -30823,8 +31105,10 @@ drumben
 drumblek
 drumer
 drumpori
+drums
 drung
 drungi
+drunk
 drus
 drusen
 druwe
@@ -31073,6 +31357,7 @@ dunit
 dunk
 dunket
 dunolre
+duns
 dunsanak
 dunula
 duo
@@ -31098,6 +31383,7 @@ dupioni
 duplak
 dupleks
 duplet
+duplex
 duplik
 duplikasi
 duplikat
@@ -31195,6 +31481,7 @@ duwegan
 duwet
 duwis
 duwo
+dux
 duyang
 duyok
 duyuk
@@ -31208,6 +31495,7 @@ dwaparayuga
 dwarapala
 dwarapati
 dwarawati
+dwarf
 dwarfisme
 dweng
 dwet
@@ -31276,8 +31564,18 @@ dzikir
 dzongkha
 dzuhur
 eabagar
+eagle
 eak
+earbud
 earl
+earn
+earphone
+earth
+earwax
+easer
+easter
+eastern
+eater
 eba
 ebam
 ebamnya
@@ -31365,6 +31663,7 @@ edun
 edupreneur
 edutrip
 eduwisata
+edward
 eeata
 eeg
 eel
@@ -31388,6 +31687,7 @@ efemeris
 efendi
 eferen
 efesus
+efflux
 effusi
 efikasi
 efisasi
@@ -31598,6 +31898,7 @@ ekonometrika
 ekonomi
 ekonomian
 ekonomika
+ekonomiks
 ekonominya
 ekonomis
 ekonomisasi
@@ -31680,6 +31981,7 @@ eksepsionalisme
 ekseptor
 eksergi
 eksergonik
+eksert
 ekses
 eksesif
 eksesis
@@ -31915,6 +32217,7 @@ eksternalisme
 eksternalitas
 eksteroseptor
 ekstin
+ekstink
 ekstirpasi
 ekstorsi
 ekstra
@@ -31989,6 +32292,7 @@ ekstrogen
 ekstroplanet
 ekstrospeksi
 ekstrover
+ekstrovert
 ekstrudat
 ekstruder
 ekstrusi
@@ -32178,6 +32482,7 @@ elektronetralitas
 elektronifikasi
 elektronik
 elektronika
+elektroniks
 elektronis
 elektronisasi
 elektronistagmografi
@@ -32225,10 +32530,13 @@ eleuterofobia
 elevasi
 elevator
 elewe
+elf
 elha
+eliks
 eliksir
 eliminan
 eliminasi
+eliminatif
 eliminir
 elin
 eling
@@ -32255,6 +32563,8 @@ elitron
 elk
 elkara
 ella
+elm
+elms
 elnama
 elo
 eloinak
@@ -32409,8 +32719,10 @@ emel
 emela
 emem
 emendasi
+emerald
 emeraldin
 emergensi
+emergent
 emergentisme
 emeri
 emeritasi
@@ -32559,6 +32871,7 @@ emtatna
 emtua
 emu
 emulasi
+emulatif
 emulator
 emulgator
 emulgel
@@ -32609,6 +32922,7 @@ encola
 encore
 encot
 encrak
+encrypt
 encu
 end
 enda
@@ -32850,6 +33164,7 @@ engliu
 engsel
 engselnya
 engu
+engulf
 enhas
 eni
 enigma
@@ -33070,8 +33385,10 @@ enzootik
 eoarkean
 eofil
 eok
+eolian
 eolit
 eon
+eonik
 eonisme
 eopolis
 eosen
@@ -33269,6 +33586,8 @@ epul
 epulis
 eputo
 equilibrum
+equinox
+equivalent
 era
 eradikasi
 eradiksi
@@ -33402,6 +33721,7 @@ erpah
 erpak
 erpalsi
 erpangir
+ersatz
 ertaktak
 ertasi
 erti
@@ -33409,6 +33729,8 @@ ertufa
 eru
 eruktasi
 erupsi
+erupt
+eruptif
 esa
 esai
 esais
@@ -33476,6 +33798,7 @@ esotropia
 espadril
 esparto
 esperanto
+esport
 espreso
 espuma
 espumija
@@ -33499,6 +33822,7 @@ estetis
 estetisasi
 estetisisme
 estimasi
+estimatif
 estimator
 estin
 estival
@@ -33558,6 +33882,7 @@ eternalisme
 eternet
 eternit
 ethanol
+ethyl
 eti
 etida
 etik
@@ -33566,6 +33891,7 @@ etikat
 etikawan
 etiket
 etikolegal
+etiks
 etil
 etilalkohol
 etilasi
@@ -33699,7 +34025,9 @@ eumisetoma
 eumping
 euna
 eung
+eunuk
 euodia
+euphemisme
 euploid
 eupnea
 eur
@@ -33720,6 +34048,7 @@ euseksual
 eusinantropus
 eusistolisme
 eusporangium
+eustasia
 eustele
 eustres
 eutanasia
@@ -33751,16 +34080,19 @@ evaporograf
 evaporogram
 evapotranspirasi
 evapotranspirometer
+evasif
 evbang
 evdem
 evdik
 evdisisos
 eveksi
+event
 everest
 everolimus
 eversi
 evgeo
 eviden
+evidens
 eviserasi
 evlap
 evodia
@@ -33781,7 +34113,26 @@ ewako
 eweai
 ewoka
 ewuh
+excellent
+except
+excerpt
+executrix
+exempt
+exim
+exit
+exodus
+exogen
+exokrin
+exoskeleton
+exoterm
+exotic
+expedient
+expert
+expo
 expor
+exposisi
+express
+extra
 extralarge
 eyandagon
 eyang
@@ -33866,6 +34217,7 @@ fakas
 fakeia
 fakel
 fakfak
+fakh
 fakha
 fakhesoyo
 fakho
@@ -33883,6 +34235,7 @@ faksinasi
 faksionalisasi
 faksionalisme
 faksugal
+fakt
 fakta
 faktif
 faktisitas
@@ -33980,6 +34333,7 @@ fani
 fanimbu
 fankam
 fanosi
+fans
 fanservis
 fantasi
 fantasmagoria
@@ -34015,10 +34369,12 @@ faring
 faringal
 faringalisasi
 faringitis
+faringks
 farinograf
 farisi
 faritia
 farji
+farm
 farmakodinamika
 farmakoepidemiologi
 farmakofobia
@@ -34040,9 +34396,12 @@ farmaseutikal
 farmasi
 farmasis
 farnesol
+farouq
 farsakh
 farsir
+fart
 fartlek
+faruq
 fas
 fasa
 fasad
@@ -34151,6 +34510,7 @@ faunistik
 fauses
 faut
 fauvisme
+faux
 favang
 favano
 faviat
@@ -34176,6 +34536,7 @@ federalisasi
 federalisme
 federalistis
 federasi
+federatif
 fedora
 fefakel
 fehling
@@ -34200,6 +34561,7 @@ felogen
 felon
 felsik
 felspar
+felt
 fematai
 femi
 feminim
@@ -34270,6 +34632,7 @@ fenotiazin
 fenotiazina
 fenotipe
 fenotipik
+fens
 fentanil
 feodal
 feodalis
@@ -34298,6 +34661,7 @@ fermentatif
 fermentor
 fermion
 fermium
+fern
 ferning
 feroelektrik
 feroelektrisitas
@@ -34323,8 +34687,10 @@ fertilizin
 ferule
 ferum
 ferumfobia
+fervent
 fery
 feses
+festif
 festival
 festivalisasi
 feston
@@ -34411,6 +34777,7 @@ fidlot
 fidusia
 fidusiarius
 fidyah
+field
 fifa
 fifikok
 fifiluk
@@ -34491,6 +34858,7 @@ filmis
 filmisasi
 filmnya
 filmografi
+films
 filo
 filodendron
 filodia
@@ -34533,6 +34901,7 @@ filterasi
 filterisasi
 filtrasi
 filtrat
+filtratif
 filtrum
 filum
 fimbria
@@ -34548,6 +34917,7 @@ finalitas
 finamtuan
 finansial
 finasterida
+fingerprint
 fingolimod
 fininayan
 finir
@@ -34556,12 +34926,15 @@ finisi
 finising
 finit
 finitisme
+fink
 finlandia
+fins
 finuang
 finufui
 finukhu
 finunsal
 fiolaks
+fiqih
 firajullah
 firaong
 firasat
@@ -34571,11 +34944,13 @@ firdaus
 firdausi
 firjatullah
 firkah
+firm
 firma
 firman
 firmankan
 firmannya
 firmitas
+firms
 firn
 fisabilillah
 fisalin
@@ -34690,8 +35065,10 @@ fitri
 fitrit
 fitur
 fiuk
+fix
 fiya
 fiyag
+fizz
 fjord
 fkip
 fkour
@@ -34716,15 +35093,19 @@ flan
 flana
 flanel
 flanelet
+flank
 flap
+flaps
 flares
 flat
 flatotel
 flatulen
 flatulens
 flatulensi
+flatulent
 flatus
 flau
+flaunt
 flavanoid
 flavanol
 flavanon
@@ -34737,6 +35118,7 @@ flavonoid
 flavonoida
 flavonol
 flavoprotein
+flax
 flebitis
 flebologi
 flebotomi
@@ -34763,6 +35145,8 @@ flensa
 flerovium
 flikten
 flim
+flint
+flirt
 flis
 floaters
 flobamora
@@ -34802,6 +35186,7 @@ flotim
 flouresensi
 flourin
 flovonoid
+floyd
 flu
 fludrokortison
 fluensi
@@ -34818,6 +35203,7 @@ flum
 flumazenil
 flungku
 flunitrazepam
+flunk
 fluoksetin
 fluor
 fluorapatit
@@ -34847,9 +35233,11 @@ flurona
 flutikason
 fluvastatin
 fluvial
+flux
 fma
 fmipa
 fnu
+foams
 foau
 fobi
 fobia
@@ -34876,6 +35264,7 @@ fokimeter
 fokomelia
 fokon
 fokri
+foks
 foksglof
 foksi
 fokstrot
@@ -34884,6 +35273,7 @@ fokuskan
 fol
 folasin
 folat
+fold
 folder
 folfus
 foli
@@ -34899,6 +35289,7 @@ folio
 folit
 folium
 folivora
+folk
 folklor
 folklorik
 folkloristika
@@ -34948,10 +35339,13 @@ fonotaksis
 fonotaktik
 fonotaktiknya
 fonotipi
+fons
+font
 fonta
 fontanel
 fontina
 foo
+footprint
 fopi
 fora
 foramen
@@ -34960,6 +35354,7 @@ foraminifera
 foraminotomi
 forastero
 forbetes
+ford
 fordata
 fordit
 forehand
@@ -35000,6 +35395,7 @@ formikasi
 formikofilia
 formil
 formoterol
+forms
 formula
 formulaik
 formularium
@@ -35015,8 +35411,10 @@ fornikasi
 fornikator
 forniks
 forsep
+forseps
 forsir
 forsit
+fort
 forte
 fortepiano
 fortifikasi
@@ -35024,6 +35422,7 @@ fortin
 fortis
 fortissimo
 forum
+forward
 fosa
 fosfat
 fosfatase
@@ -35187,7 +35586,9 @@ fotur
 fouf
 fougere
 foul
+fount
 fovea
+fox
 foxterrier
 foy
 foya
@@ -35219,6 +35620,7 @@ frambusia
 franc
 francesinha
 francis
+frank
 franko
 frankofobia
 frankofon
@@ -35236,6 +35638,7 @@ fraternitas
 fratri
 fratrisida
 frau
+fraudulent
 freaktik
 freatik
 freatis
@@ -35245,6 +35648,7 @@ freetown
 fregat
 frekles
 frekuen
+frekuens
 frekuensi
 frekuensinya
 frekuentatif
@@ -35277,6 +35681,8 @@ friksi
 frimator
 fris
 friter
+fritz
+frizz
 fron
 frondosum
 frons
@@ -35298,6 +35704,7 @@ fruktosamina
 fruktosan
 frustasi
 frustrasi
+frustratif
 frustula
 frustum
 frutikultura
@@ -35318,6 +35725,7 @@ fufu
 fufud
 fufun
 fugasitas
+fugitif
 fugu
 fui
 fuir
@@ -35392,6 +35800,8 @@ fungsionaris
 fungtor
 fungus
 funikulus
+funk
+funs
 funsal
 fur
 fura
@@ -35440,6 +35850,8 @@ futus
 fuu
 fuya
 fuyonghai
+fuyunghai
+fuzz
 fwi
 fyi
 fyord
@@ -36043,6 +36455,7 @@ ganol
 ganong
 ganongan
 ganrang
+gans
 gansai
 ganser
 gansoko
@@ -36113,6 +36526,7 @@ gapok
 gapoktan
 gapong
 gaprek
+gaps
 gaptek
 gapuk
 gapura
@@ -36153,12 +36567,14 @@ garasinya
 garatung
 garau
 garaut
+garb
 garba
 garbagriha
 garbarata
 garbis
 garbot
 garcip
+gard
 garda
 gardah
 gardan
@@ -36249,6 +36665,7 @@ gasing
 gasingnya
 gasir
 gasket
+gaskeun
 gasmaker
 gasna
 gasoan
@@ -36331,6 +36748,7 @@ gaung
 gaungan
 gaungnya
 gaunnya
+gaunt
 gaura
 gaut
 gawagis
@@ -36400,6 +36818,7 @@ gbu
 geagap
 geang
 gear
+gearbox
 geba
 gebah
 gebak
@@ -36687,6 +37106,7 @@ gelayar
 gelayaran
 gelayut
 gelbuk
+geld
 gele
 gelebagan
 gelebah
@@ -37048,6 +37468,7 @@ gemoang
 gemoi
 gemologi
 gemologis
+gemoy
 gempa
 gempal
 gempang
@@ -37069,6 +37490,7 @@ gempuran
 gempuro
 gempus
 gemrobyos
+gems
 gemuk
 gemukkan
 gemuknya
@@ -37164,6 +37586,7 @@ genetik
 genetika
 genetikanya
 genetikawan
+genetiks
 genetis
 geneva
 geng
@@ -37234,6 +37657,7 @@ genotoksik
 genotoksisitas
 genre
 genset
+gent
 genta
 gental
 gentala
@@ -37383,6 +37807,7 @@ geoteknis
 geoteknologi
 geotekstil
 geotektonik
+geoterm
 geotermal
 geotermi
 geotermometer
@@ -37432,6 +37857,7 @@ gerakannya
 gerakkan
 gerakkannya
 geraknya
+gerald
 geram
 gerama
 geraman
@@ -37625,6 +38051,7 @@ gerkatin
 gerlap
 gerlip
 gerlipan
+germ
 germa
 germafobia
 germang
@@ -37639,6 +38066,7 @@ germinoma
 germisida
 germo
 germor
+germs
 germut
 gernas
 gero
@@ -37767,6 +38195,7 @@ gestang
 gestapu
 gestasi
 gestasio
+gestatif
 gestiamin
 gestikulasi
 gestok
@@ -37825,6 +38254,7 @@ ghana
 ghebay
 ghetto
 ghoib
+ghosting
 gia
 gial
 giam
@@ -37902,6 +38332,7 @@ gilap
 gilapan
 gilas
 gilasan
+gilbert
 gilbet
 gilda
 gile
@@ -37918,6 +38349,7 @@ gilir
 giliran
 gilirannya
 gilisan
+gilt
 gilut
 gilyak
 gim
@@ -37995,6 +38427,7 @@ ginoid
 ginokritik
 ginongso
 ginoti
+gins
 ginseng
 ginsenosida
 gintas
@@ -38029,6 +38462,7 @@ giras
 girase
 girasol
 girator
+gird
 girder
 gire
 girek
@@ -38093,6 +38527,7 @@ giyeng
 giyugun
 gizi
 gizinya
+gizzard
 gke
 gki
 glabela
@@ -38132,6 +38567,7 @@ glatak
 glaukofan
 glaukoma
 glaukonit
+gleams
 gleba
 glebak
 glegek
@@ -38188,6 +38624,7 @@ glikosil
 glikosilasi
 glikosuria
 glimepirida
+glint
 glioblastoma
 glioksilat
 glioksisom
@@ -38209,6 +38646,7 @@ glisina
 glisinin
 glisofat
 gliter
+glitz
 global
 globalisasi
 globalisme
@@ -38232,6 +38670,7 @@ glomerulosa
 glomerulosklerosis
 glomerulus
 glomon
+gloms
 glomus
 glondong
 glondongan
@@ -38299,6 +38738,7 @@ glukuronida
 glukuronidasi
 glulam
 glumae
+glums
 glundengan
 glung
 gluon
@@ -38433,6 +38873,7 @@ gojod
 gojok
 gok
 gokar
+gokart
 goki
 gokil
 gol
@@ -38441,6 +38882,7 @@ golak
 golakan
 golat
 golbi
+gold
 gole
 golek
 golekan
@@ -38596,6 +39038,7 @@ gora
 gorang
 gorap
 gorara
+gorbachev
 gorda
 gordang
 gordel
@@ -38609,6 +39052,7 @@ gorengan
 gores
 goresan
 goret
+gorg
 gorga
 gorge
 gorges
@@ -38668,6 +39112,8 @@ goujon
 gourdam
 gourde
 gout
+gov
+govern
 governans
 governansi
 gowa
@@ -38702,8 +39148,10 @@ graben
 gracilaria
 grad
 gradasi
+gradatif
 gradi
 gradien
+gradient
 gradual
 gradualisme
 graduasi
@@ -38718,6 +39166,7 @@ grafid
 grafik
 grafika
 grafikawan
+grafiks
 grafir
 grafis
 grafit
@@ -38749,6 +39198,7 @@ grambyang
 grameng
 gramisidina
 gramofon
+grams
 grana
 granat
 grandemultipara
@@ -38795,6 +39245,7 @@ gravitas
 gravitasi
 gravitasinya
 gravitasional
+gravitatif
 graviton
 gray
 grayak
@@ -38832,6 +39283,7 @@ gribis
 grid
 gril
 grimah
+grims
 grin
 grinder
 gringsing
@@ -38857,6 +39309,7 @@ gronangan
 grondel
 gronjong
 grontol
+grooms
 gropak
 gros
 grosir
@@ -38871,6 +39324,7 @@ grubyug
 gruda
 grudaan
 grumosol
+grunt
 grup
 grus
 gruwung
@@ -38984,10 +39438,12 @@ gugut
 gugutino
 gugutuku
 guil
+guild
 guilder
 guilemot
 guillotine
 guilose
+guilt
 guinea
 guis
 guit
@@ -39031,6 +39487,7 @@ gulden
 gule
 gulem
 gulen
+gulf
 gulgar
 gulgul
 guli
@@ -39046,6 +39503,7 @@ gulkarmat
 gulma
 gulmer
 gulok
+gulp
 gultonggul
 gultor
 gulu
@@ -39101,6 +39559,7 @@ gumpalan
 gumpang
 gumpil
 gumpus
+gums
 gumu
 gumuk
 gumul
@@ -39157,10 +39616,12 @@ gunjainya
 gunjik
 gunjing
 gunjingan
+gunk
 gunkuat
 gunolugu
 gunpla
 gunrit
+guns
 gunsal
 gunsang
 gunseibu
@@ -39292,6 +39753,7 @@ guta
 gutak
 gutasi
 gutel
+gutenberg
 gutik
 gutis
 gutos
@@ -39299,6 +39761,7 @@ gutrah
 gutuk
 gutural
 gutus
+guv
 guwaik
 guwaya
 guwung
@@ -39347,6 +39810,7 @@ habitat
 habitatnya
 habitualisasi
 habituasi
+habituatif
 habitus
 habluk
 hablun
@@ -39549,6 +40013,7 @@ hale
 haledo
 haleluya
 halentri
+half
 hali
 halia
 halibut
@@ -39607,6 +40072,7 @@ haloterapi
 halrungkai
 halsduk
 halsel
+halt
 halte
 halteng
 halter
@@ -39624,6 +40090,7 @@ halus
 halusan
 halusi
 halusinasi
+halusinatif
 halusinatoris
 halusinogen
 halusinosis
@@ -39664,6 +40131,7 @@ hambur
 hamburan
 hamburannya
 hamburep
+hamburg
 hamburger
 hamburkan
 hamdalah
@@ -39698,6 +40166,7 @@ hampirkan
 hampo
 hampos
 hamputan
+hams
 hamster
 hamstring
 hamud
@@ -39777,6 +40246,7 @@ hanjar
 hanjenan
 hanju
 hanjuang
+hank
 hankam
 hankamnas
 hankamneg
@@ -39789,6 +40259,7 @@ hanoman
 hanra
 hanrat
 hanratnas
+hans
 hansip
 hansop
 hanta
@@ -39879,6 +40350,7 @@ hapunanna
 hapunggul
 hapus
 hapuskan
+haq
 har
 hara
 harabuak
@@ -39969,6 +40441,7 @@ harkonas
 harkos
 harlah
 harlap
+harm
 harmal
 harmat
 harmatan
@@ -39980,11 +40453,13 @@ harmonis
 harmonisa
 harmonisasi
 harmonium
+harms
 harnal
 harnes
 harnet
 haroa
 haroko
+harold
 harpa
 harpaksofobia
 harpelnas
@@ -40018,6 +40493,7 @@ haruskan
 haruslah
 harusnya
 harut
+harvard
 haryapatih
 haryapatni
 has
@@ -40067,6 +40543,7 @@ hatam
 hatangorak
 hatap
 hatasala
+hatbox
 hatebula
 hathi
 hati
@@ -40097,6 +40574,7 @@ haukalah
 haul
 haulalahe
 haumea
+haunt
 haup
 haur
 hauri
@@ -40138,12 +40616,15 @@ hayatnya
 haye
 hayo
 hazad
+hazard
 hazel
 hazmat
 hba
 heab
 headline
+headset
 heahea
+healing
 hear
 heban
 hebat
@@ -40247,6 +40728,7 @@ helam
 helape
 helat
 helatnya
+held
 heldentenor
 hele
 heleheku
@@ -40294,16 +40776,19 @@ heliotropisme
 helipad
 helisitas
 helium
+helix
 helm
 helmet
 helmintiasis
 helmintofobia
 helmintologi
+helms
 helo
 helofit
 helong
 helot
 helotisme
+help
 helsinki
 hem
 hemada
@@ -40452,6 +40937,7 @@ hempedal
 hempeng
 hempul
 hempurai
+hems
 hena
 henak
 henan
@@ -40480,6 +40966,7 @@ hening
 henjel
 henoteisme
 henry
+hens
 hentai
 hentak
 hentakan
@@ -40532,22 +41019,26 @@ heptosa
 hepuk
 her
 hera
+herald
 heraldik
 heran
 heranan
 herankan
 heraot
 herapat
+herb
 herba
 herbakronologi
 herbal
 herbalis
 herbarium
 herbavigilans
+herbert
 herbisida
 herbivor
 herbivora
 herbologi
+herd
 herder
 here
 hereditas
@@ -40625,6 +41116,7 @@ heteroblastik
 heterodimer
 heterodin
 heterodoks
+heterodox
 heterodupleks
 heteroesis
 heterofemi
@@ -40730,6 +41222,7 @@ hewa
 hewalutaliyo
 hewan
 hewani
+hexyl
 hezaya
 hgu
 hhi
@@ -41063,6 +41556,7 @@ hiloana
 hilofagus
 hilofobia
 hiloi
+hilt
 hilum
 hilus
 him
@@ -41093,6 +41587,7 @@ himpitan
 himpu
 himpun
 himpunan
+hims
 himsyak
 himudu
 himuudu
@@ -41135,6 +41630,7 @@ hinofui
 hinole
 hinolong
 hinomaru
+hint
 hinting
 hintuak
 hintuk
@@ -41514,6 +42010,7 @@ hipovitaminosis
 hipovolemia
 hipovolemik
 hippie
+hips
 hipsifobia
 hipsofil
 hipsometer
@@ -41642,6 +42139,7 @@ hmi
 hoaks
 hoana
 hoatzin
+hoax
 hoba
 hobak
 hobat
@@ -41697,11 +42195,13 @@ hokkian
 hokkien
 hoklopan
 hoko
+hoks
 hokunying
 hol
 holakola
 holat
 holbung
+hold
 holdingnisasi
 hole
 holek
@@ -41712,7 +42212,9 @@ holistik
 holistis
 holiwut
 holjana
+holm
 holmium
+holms
 holo
 holobentos
 holoendemi
@@ -41875,6 +42377,7 @@ honiara
 honjan
 honje
 honji
+honk
 honok
 honolang
 honoor
@@ -41904,6 +42407,7 @@ hoplofilia
 hoplofobia
 hopok
 hopol
+hops
 hopuk
 hopun
 hopyes
@@ -41913,6 +42417,7 @@ hora
 horak
 horas
 horcata
+horde
 hordeng
 hordeolum
 hore
@@ -41932,6 +42437,7 @@ hormatnya
 hormefobia
 hormon
 hormonal
+horn
 hornblenda
 horni
 horologi
@@ -41972,8 +42478,10 @@ hotong
 hotpot
 hotu
 houlow
+household
 houtvrij
 hovongan
+howard
 howardit
 howea
 howitzer
@@ -42000,6 +42508,7 @@ hubabah
 hubad
 hubar
 hubdar
+hubert
 hubla
 hububan
 hubulwatan
@@ -42067,6 +42576,7 @@ hulihu
 hulihulilame
 huliliyo
 huliyahu
+hulk
 hulolo
 hulontalangi
 hulontalo
@@ -42100,6 +42610,7 @@ humanitarianisme
 humanitas
 humaniter
 humanjuang
+humanoid
 humapit
 humapur
 humaranga
@@ -42134,6 +42645,7 @@ humoto
 humpa
 humpi
 humprot
+hums
 humula
 humulo
 humuriu
@@ -42161,9 +42673,12 @@ hunjam
 hunjaman
 hunjin
 hunjuk
+hunk
 hunku
 hunkue
 hunkwe
+huns
+hunt
 hunta
 huntaliyo
 huntao
@@ -42188,6 +42703,7 @@ hurikan
 huripan
 hurje
 hurmuk
+hurt
 huru
 huruf
 hurufnya
@@ -42233,6 +42749,7 @@ huzarensla
 hwdi
 hwit
 hyang
+hydroid
 hymne
 iaai
 iab
@@ -42276,6 +42793,7 @@ ibd
 ibek
 iber
 iberia
+ibex
 ibf
 ibh
 ibi
@@ -42315,6 +42833,8 @@ ibung
 ibunya
 ibuprofen
 ibus
+iceberg
+icebox
 iceus
 icikibung
 icip
@@ -42393,6 +42913,7 @@ idiom
 idiomatis
 idiomatologi
 idiomorf
+idioms
 idiopatik
 idioplasma
 idiosi
@@ -42426,6 +42947,12 @@ idup
 idus
 idzin
 ielts
+iem
+ien
+ier
+ies
+iet
+iezi
 ifa
 ifaa
 ifah
@@ -42868,6 +43395,7 @@ impedans
 impedansi
 impek
 impel
+impellent
 impen
 imperatif
 imperator
@@ -42900,6 +43428,7 @@ implantasi
 implemen
 implementasi
 implikasi
+implikatif
 implikatur
 implisit
 implosi
@@ -42926,6 +43455,7 @@ impresionistik
 impresum
 imprimatur
 imprimatura
+imprint
 imprinting
 impromptu
 improvisasi
@@ -43029,8 +43559,10 @@ inas
 inatuyo
 inau
 inaugurasi
+inauguratif
 inawa
 inayat
+inbox
 inbreng
 inbrida
 inca
@@ -43085,6 +43617,7 @@ indera
 inderaja
 inderawasih
 indeterminisme
+index
 indi
 india
 indian
@@ -43123,6 +43656,7 @@ indoktrinatif
 indol
 indolen
 indolensi
+indolent
 indoles
 indologi
 indomalaya
@@ -43180,6 +43714,7 @@ inefisien
 inefisiensi
 inelastis
 ineng
+inept
 ineratif
 inersia
 inertia
@@ -43202,6 +43737,7 @@ infantri
 infark
 infarktus
 infauna
+infek
 infeksi
 infeksilah
 infeksius
@@ -43218,6 +43754,7 @@ infertil
 infertilitas
 infestasi
 infibulasi
+infield
 infiks
 infil
 infiltran
@@ -43230,6 +43767,7 @@ infinitas
 infinitesimal
 infinitif
 infiradi
+infix
 inflamasi
 inflamatif
 inflamatori
@@ -43250,6 +43788,8 @@ influen
 influensa
 influenser
 influenza
+influks
+influx
 info
 infodemi
 infodemik
@@ -43258,6 +43798,7 @@ infolahta
 infolahtadam
 infomersial
 inforial
+inform
 informal
 informalisasi
 informalitas
@@ -43332,6 +43873,7 @@ ingot
 ingrasiasi
 ingratiasi
 ingredien
+ingredient
 ingresi
 ingresif
 ingsar
@@ -43388,6 +43930,7 @@ injin
 injok
 injuri
 injustisi
+ink
 inka
 inkai
 inkanas
@@ -43438,6 +43981,7 @@ inkrah
 inkremental
 inkretin
 inkubasi
+inkubatif
 inkubator
 inkues
 inkuiri
@@ -43464,6 +44008,7 @@ inminum
 innatura
 inni
 inniore
+innocent
 inobut
 inode
 inodo
@@ -43533,10 +44078,12 @@ insepsi
 inseptisol
 insersi
 insersio
+insert
 insertif
 inses
 inset
 insiden
+insidens
 insidensi
 insidensial
 insidental
@@ -43558,11 +44105,13 @@ inslan
 insofu
 insolasi
 insole
+insolent
 insolven
 insolvensi
 insomnia
 insorofu
 insos
+inspek
 inspeksi
 inspektif
 inspektorat
@@ -43584,6 +44133,7 @@ instalatir
 instalator
 instalatur
 instan
+instans
 instansi
 instansinya
 instansional
@@ -43591,12 +44141,14 @@ instap
 instar
 insting
 instingtif
+instink
 institusi
 institusional
 institusionalis
 institusionalisasi
 institusionalisme
 institut
+instruk
 instruksi
 instruksional
 instruktif
@@ -43621,9 +44173,11 @@ insuler
 insulin
 insulinde
 insulinoma
+insult
 insureksi
 insureksioner
 insurgensi
+insurgent
 insus
 insya
 insyaallah
@@ -43674,6 +44228,7 @@ inteligensi
 inteligensia
 inteligensinya
 intelijen
+intelijens
 intelijensi
 intelkam
 intelmar
@@ -43706,6 +44261,7 @@ interaksionistik
 interaktif
 interaktivitas
 interburden
+intercept
 intercom
 interdental
 interdepartemental
@@ -43841,6 +44397,7 @@ interprofesional
 interproksimal
 interregional
 interregnum
+interrupt
 interseks
 interseksi
 interseksionalitas
@@ -43990,6 +44547,7 @@ introspeksi
 introspektif
 introver
 introversi
+introvert
 intrusi
 intrusif
 intubasi
@@ -44021,6 +44579,7 @@ invariansi
 invasi
 invasif
 invensi
+invent
 inventaris
 inventarisan
 inventarisasi
@@ -44033,6 +44592,7 @@ inventoriminat
 invers
 inversi
 inversio
+invert
 invertase
 invertasi
 invertebrata
@@ -44049,6 +44609,7 @@ invois
 involtini
 involunter
 involusi
+inward
 inyap
 inyau
 inyep
@@ -44081,6 +44642,7 @@ ionosfer
 ionosonda
 ionosonde
 ionotropik
+ions
 iota
 iotasisme
 ipa
@@ -44153,6 +44715,7 @@ iradat
 iradian
 iradians
 iradiasi
+iradiatif
 iradiator
 irafah
 irahu
@@ -44168,6 +44731,7 @@ iran
 iranga
 iraono
 irapat
+iraq
 irarauw
 irarutu
 iras
@@ -44291,7 +44855,9 @@ isentalpik
 isentrop
 isentropik
 isha
+ishaaq
 ishak
+ishaq
 ishari
 ishoma
 isi
@@ -44469,6 +45035,7 @@ isoterm
 isotermal
 isotermik
 isotermobat
+isotherm
 isotipe
 isoton
 isotonik
@@ -44579,6 +45146,7 @@ itb
 ite
 iteba
 item
+items
 iterasi
 iteratif
 iterbium
@@ -44652,6 +45220,11 @@ iwimutu
 iwo
 iwoka
 iwur
+ixia
+ixion
+ixodes
+ixodid
+ixora
 iya
 iyahala
 iyakyaker
@@ -45084,6 +45657,7 @@ jampurut
 jamrah
 jamrek
 jamrud
+jams
 jamsos
 jamsostek
 jamu
@@ -45208,6 +45782,7 @@ jannah
 janom
 janong
 janrem
+jans
 janta
 jantahan
 jantak
@@ -45405,6 +45980,7 @@ jauhi
 jauhkan
 jauhnya
 jaun
+jaunt
 jaur
 jauyo
 jauza
@@ -45465,6 +46041,7 @@ jazab
 jazam
 jazirah
 jazirat
+jazz
 jbi
 jdih
 jebab
@@ -46130,6 +46707,7 @@ jilid
 jilidan
 jilidnya
 jiling
+jilt
 jim
 jimahir
 jimak
@@ -46309,6 +46887,7 @@ jolokia
 jolong
 jolopong
 jolor
+jolt
 jolum
 jom
 jomak
@@ -46501,6 +47080,7 @@ jujut
 jujutan
 juk
 jukcan
+jukebox
 juki
 jukin
 juking
@@ -46630,6 +47210,7 @@ junior
 junioritas
 junjung
 junjungan
+junk
 junket
 juno
 junpur
@@ -47259,6 +47840,7 @@ kakemoni
 kaken
 kakenda
 kakerlak
+kakh
 kaki
 kakicak
 kakiceran
@@ -47414,6 +47996,7 @@ kalas
 kalasa
 kalasau
 kalase
+kalashnikov
 kalasi
 kalasuan
 kalasuba
@@ -47610,6 +48193,7 @@ kalkulatif
 kalkulator
 kalkulus
 kalkun
+kalm
 kalmodulin
 kalmuk
 kalo
@@ -48265,6 +48849,7 @@ kaon
 kaona
 kaonak
 kaos
+kaoskaki
 kaotis
 kaotropik
 kap
@@ -48909,6 +49494,7 @@ karstologi
 karsu
 karsule
 karsyan
+kart
 karta
 kartamantul
 kartap
@@ -51035,6 +51621,7 @@ kejawen
 kejayaan
 kejeblos
 kejebolan
+kejedot
 kejei
 kejek
 kejelasan
@@ -52787,6 +53374,7 @@ kenoto
 kenozoikum
 kenpa
 kenpo
+kens
 kensel
 kenser
 kensi
@@ -53280,6 +53868,7 @@ keproyekan
 kepruk
 kepsek
 kepsul
+kept
 kepuakan
 kepualan
 kepuasaan
@@ -53414,6 +54003,7 @@ kerambil
 kerambit
 keramboja
 keramik
+keramiks
 keramikus
 keramolog
 keramologi
@@ -53649,6 +54239,7 @@ keretut
 kerewelan
 kereweng
 kerezekian
+kerf
 keri
 keriaan
 keriang
@@ -54334,6 +54925,7 @@ kesiur
 keskeptisan
 keskul
 keslap
+kesleo
 kesling
 kesma
 kesmaran
@@ -55435,6 +56027,7 @@ keyakinannya
 keyas
 keyatiman
 keyayaan
+keyboard
 keynesianism
 keynesianisme
 kezaliman
@@ -55466,6 +56059,7 @@ khalati
 khalayak
 khali
 khalifah
+khalifat
 khalifatulah
 khalifatullah
 khalik
@@ -55476,6 +56070,7 @@ khalikulalam
 khalikulbahri
 khalil
 khalilullah
+khaliq
 khalis
 khalwat
 khama
@@ -55553,6 +56148,7 @@ khodam
 khoikiji
 khoja
 khojah
+kholera
 kholik
 khombo
 khonghucu
@@ -55561,6 +56157,7 @@ khotbah
 khotbahnya
 khote
 khrenovina
+khrushchev
 khubuz
 khudat
 khudu
@@ -55579,6 +56176,7 @@ khurafat
 khusuf
 khusuk
 khusus
+khususiah
 khususkan
 khususnya
 khusyuk
@@ -55649,6 +56247,7 @@ kicep
 kici
 kicik
 kicina
+kickbox
 kicok
 kicu
 kicuh
@@ -55903,6 +56502,7 @@ kinestesis
 kinestetik
 kinetik
 kinetika
+kinetiks
 kinetin
 kinetis
 kinetofobia
@@ -55928,6 +56528,7 @@ kinja
 kinjat
 kinjeng
 kinjut
+kink
 kinkini
 kinkonidina
 kinnara
@@ -55941,6 +56542,7 @@ kinorot
 kinowu
 kinred
 kinreng
+kins
 kinsah
 kintaka
 kintal
@@ -56159,6 +56761,7 @@ kiyau
 kiyeikar
 kiyer
 kiyo
+kiyowo
 kizi
 kizib
 kja
@@ -56255,6 +56858,7 @@ kleda
 kleder
 kledi
 kledofit
+kleenex
 klef
 klegon
 kleidotomi
@@ -56271,6 +56875,7 @@ klen
 klendo
 klendusitas
 klenengan
+klenex
 klengkeng
 klengser
 klenik
@@ -56350,6 +56955,7 @@ klipak
 klipang
 klipeus
 kliping
+klips
 klir
 klirens
 kliring
@@ -56467,6 +57073,7 @@ klusium
 kluster
 klusterisasi
 klutuk
+klutz
 kluwak
 kluwer
 kluwo
@@ -56545,6 +57152,7 @@ koboisme
 kobok
 kobokan
 kobol
+kobold
 kobong
 kobongan
 kobor
@@ -56683,6 +57291,7 @@ koharmat
 koharmatau
 kohe
 koheren
+koherens
 koherensi
 koherensif
 koherentisme
@@ -56819,6 +57428,7 @@ kokpit
 kokreasi
 kokristal
 kokristalisasi
+koks
 koksa
 koksidia
 koksidinia
@@ -57068,6 +57678,7 @@ kolunter
 kolup
 koluput
 kolusi
+kolusif
 kolutuk
 koluvial
 koluvium
@@ -57102,6 +57713,7 @@ kombangan
 kombat
 kombatan
 kombati
+kombatif
 kombe
 kombel
 kombeo
@@ -57109,6 +57721,7 @@ kombes
 kombi
 kombinasi
 kombinasinya
+kombinatif
 kombinatorial
 kombo
 komboloi
@@ -57160,6 +57773,7 @@ komidi
 komik
 komika
 komikal
+komiks
 komikstrip
 komikus
 komin
@@ -57227,12 +57841,14 @@ kompendium
 kompeni
 kompenian
 kompensasi
+kompensatif
 kompensator
 kompensatori
 kompensatoris
 kompes
 kompet
 kompeten
+kompetens
 kompetensi
 kompetisi
 kompetitif
@@ -57298,6 +57914,7 @@ kompres
 kompresi
 kompresibel
 kompresibilitas
+kompresif
 kompresor
 kompri
 kompromi
@@ -57311,6 +57928,7 @@ kompur
 komputabilitas
 komputasi
 komputasional
+komputatif
 komputer
 komputerfobia
 komputerisasi
@@ -57386,6 +58004,7 @@ kondektris
 kondektur
 kondensasi
 kondensat
+kondensatif
 kondensator
 kondensi
 kondensor
@@ -57423,6 +58042,7 @@ kondrosarkoma
 kondrosit
 kondrul
 konduite
+konduk
 konduksi
 konduktans
 konduktifitas
@@ -57435,6 +58055,7 @@ konduktor
 kondum
 konduru
 kondusif
+konek
 koneksi
 koneksionis
 koneksionisme
@@ -57448,11 +58069,14 @@ konerau
 konesole
 konfabulasi
 konfederasi
+konfederatif
 konfeksi
 konfeksioneri
+konferens
 konferensi
 konfesi
 konfeti
+konfidens
 konfidensial
 konfidensialitas
 konfigurasi
@@ -57460,12 +58084,15 @@ konfigurasikan
 konfiks
 konfirmabilitas
 konfirmasi
+konfirmatif
 konfit
 konflik
+konfliktif
 konfluens
 konform
 konformabilitas
 konformasi
+konformatif
 konformisme
 konformitas
 konfreria
@@ -57486,6 +58113,7 @@ kongbap
 kongener
 kongenital
 kongesti
+kongestif
 kongestus
 konggres
 konghucu
@@ -57512,6 +58140,7 @@ kongo
 kongregasi
 kongregasional
 kongregasionalisme
+kongregatif
 kongres
 kongresis
 kongrokong
@@ -57564,6 +58193,7 @@ konklusif
 konkoidal
 konkologi
 konkomitan
+konkord
 konkordan
 konkordansi
 konkordat
@@ -57597,9 +58227,11 @@ konpers
 konpiwil
 konreg
 konro
+kons
 konsekrasi
 konsekrator
 konsekuen
+konsekuens
 konsekuensi
 konsekuensialis
 konsekuensialisme
@@ -57627,6 +58259,7 @@ konsepkan
 konsepnya
 konsepsi
 konsepsional
+konsept
 konseptakel
 konseptor
 konseptual
@@ -57634,6 +58267,8 @@ konseptualisasi
 konseptualitas
 konseptus
 konser
+konsern
+konsert
 konsertina
 konsertinis
 konserto
@@ -57651,6 +58286,7 @@ konsesif
 konsesional
 konsiderans
 konsiderasi
+konsideratif
 konsientisasi
 konsiglioni
 konsil
@@ -57663,6 +58299,7 @@ konsinyatir
 konsinyering
 konsinyor
 konsisten
+konsistens
 konsistensi
 konsistensinya
 konsistometer
@@ -57672,13 +58309,17 @@ konslet
 konsleting
 konsol
 konsolasi
+konsolatif
 konsolidasi
+konsolidatif
 konsolidator
 konsom
 konsonan
 konsonansi
 konsonantal
+konsor
 konsorsium
+konsort
 konsortium
 konsosiasi
 konsosiasionalisme
@@ -57706,6 +58347,7 @@ konstitusional
 konstitusionalis
 konstitusionalisasi
 konstitusionalisme
+konstitutif
 konstriksi
 konstriktor
 konstruk
@@ -57766,6 +58408,7 @@ kontestasi
 kontet
 kontiguitas
 kontinen
+kontinens
 kontinental
 kontingen
 kontingensi
@@ -57773,6 +58416,7 @@ kontinu
 kontinuan
 kontinuasi
 kontinuitas
+kontinuitif
 kontinum
 kontinuo
 kontinyu
@@ -57821,6 +58465,7 @@ kontrasiklus
 kontraskan
 kontraspionase
 kontrastif
+kontrateks
 kontrateroris
 kontraterorisme
 kontratransferens
@@ -57829,6 +58474,7 @@ kontravensi
 kontrawacana
 kontreltofobia
 kontribusi
+kontributif
 kontributor
 kontrol
 kontrolan
@@ -57858,6 +58504,7 @@ konvers
 konversasi
 konversi
 konversikan
+konvert
 konverter
 konvertibel
 konvertibilitas
@@ -58004,6 +58651,7 @@ koprolalia
 koprolit
 kopromotor
 koprosesor
+kops
 kopsis
 kopstem
 kopsu
@@ -58195,6 +58843,7 @@ korpus
 korpuskel
 korpuskula
 korpuskular
+korrespondens
 korsa
 korsase
 korsek
@@ -58271,6 +58920,7 @@ kosiu
 kosma
 kosmetik
 kosmetika
+kosmetiks
 kosmetilogi
 kosmetolog
 kosmetologi
@@ -58387,6 +59037,7 @@ kovariat
 kovelit
 kovenan
 kover
+kovert
 kowa
 kowad
 kowak
@@ -58648,7 +59299,9 @@ kriotron
 kriovolkano
 kriovulkanisme
 krip
+krips
 kripsis
+kript
 kripta
 kriptaritma
 kriptid
@@ -58897,11 +59550,28 @@ ksa
 ksab
 ksad
 ksal
+ksantat
+ksanten
+ksantin
+ksantofil
+ksantoma
 ksap
 ksatria
 ksatriaan
+ksatriya
 ksau
+ksenofobia
+ksenogami
+ksenon
+kserofit
+kserografi
+kserosis
 ksi
+ksilem
+ksilena
+ksilofon
+ksilografi
+ksilosa
 kso
 kta
 kti
@@ -58926,6 +59596,7 @@ kuadripartit
 kuadriplegia
 kuadriplegik
 kuadrisep
+kuadriseps
 kuadrivalen
 kuadruped
 kuadrupel
@@ -59374,6 +60045,7 @@ kulitnya
 kulkas
 kulkul
 kulkulah
+kulm
 kulmak
 kulminasi
 kulo
@@ -59715,6 +60387,7 @@ kurawa
 kurawal
 kurban
 kurcaci
+kurd
 kurdi
 kure
 kurea
@@ -59757,6 +60430,7 @@ kurleb
 kurltase
 kurma
 kurmelo
+kurn
 kurnas
 kurnia
 kurok
@@ -59945,6 +60619,7 @@ kuwu
 kuwuk
 kuwur
 kuwut
+kuy
 kuya
 kuyabo
 kuyam
@@ -60301,6 +60976,7 @@ lakrimal
 lakrimasi
 lakrimator
 lakrose
+laks
 laksa
 laksamana
 laksan
@@ -60818,6 +61494,7 @@ lanjutannya
 lanjuti
 lanjutkan
 lanjutnya
+lank
 lanka
 lanko
 lanmil
@@ -60825,6 +61502,7 @@ lanoa
 lanolin
 lanosterol
 lanrak
+lans
 lansai
 lansap
 lansar
@@ -60864,6 +61542,7 @@ lante
 lanteh
 lanter
 lantera
+lantern
 lantesari
 lanteung
 lantik
@@ -60960,6 +61639,7 @@ laporannya
 lapori
 laporkan
 laprak
+laps
 lapsus
 lapter
 laptop
@@ -61005,6 +61685,7 @@ laringal
 laringalisasi
 laringektomi
 laringitis
+laringks
 laringnya
 laringofaring
 laringoskop
@@ -61105,6 +61786,7 @@ lateralisasi
 lateralitas
 laterisasi
 laterit
+latex
 latgab
 latgabma
 latgabsus
@@ -61170,6 +61852,7 @@ laut
 lautan
 lautnya
 lauya
+lav
 lava
 lavabo
 lavakultofili
@@ -61227,6 +61910,7 @@ lawu
 lawue
 lawung
 lawusala
+lax
 laya
 layah
 layak
@@ -61267,13 +61951,28 @@ lazimnya
 lazuardi
 lazuli
 lazurit
+lbak
+lban
+lbik
+lbin
+lbon
+lbum
+ldah
 ldak
+ldan
 ldii
+lding
+ldir
+ldo
+ldopa
 ldpe
+ldraw
 lea
 leabul
 lead
 leak
+leapt
+learn
 learo
 leas
 leb
@@ -61515,6 +62214,7 @@ leksikonofilia
 leksikostatistik
 leksionarium
 leksis
+lekt
 lektin
 lekton
 lektor
@@ -61873,6 +62573,7 @@ lenguhan
 lengung
 lengus
 leniensi
+lenient
 lening
 leninis
 leninisme
@@ -61899,6 +62600,7 @@ lense
 lenser
 lenset
 lenso
+lent
 lentadu
 lentah
 lentang
@@ -61943,7 +62645,9 @@ leo
 leone
 leonid
 leontin
+leopard
 leopo
+leopold
 leot
 leotan
 leowaya
@@ -62133,6 +62837,7 @@ letok
 letologika
 letos
 letraset
+letterbox
 letti
 lettu
 letu
@@ -62226,6 +62931,12 @@ lex
 leyeh
 leyot
 lezat
+lfa
+lfah
+lfam
+lfik
+lfis
+lfon
 lhe
 lhkasn
 lhokseumawe
@@ -62319,6 +63030,7 @@ liechtenstein
 lien
 lieri
 liet
+lifeguard
 lifo
 lift
 lifter
@@ -62438,6 +63150,7 @@ liliwet
 lillahi
 lilo
 lilongwe
+lilt
 liluto
 lima
 limaduku
@@ -62652,6 +63365,7 @@ linimen
 lining
 linjak
 linjur
+link
 links
 linku
 linmas
@@ -62661,7 +63375,9 @@ linoleum
 linonofobia
 linotip
 linotipe
+lins
 linsang
+lint
 lintabung
 lintadu
 lintah
@@ -62690,6 +63406,8 @@ lintup
 linu
 linud
 linuhung
+linuks
+linux
 linyak
 linyar
 lio
@@ -62751,6 +63469,7 @@ liposom
 lipotomi
 lipotropik
 lipovitelenin
+lips
 lipstik
 lipstikan
 lipsus
@@ -62789,6 +63508,7 @@ lisah
 lisan
 lisani
 lise
+lisens
 lisensefali
 lisensi
 lisi
@@ -62910,18 +63630,30 @@ liyan
 liyer
 liyos
 liyus
+lizard
 ljubljana
+lkah
+lkan
+lkas
 lkbun
 lke
+lkik
 lkim
 lkir
+lkon
 llaj
+lloyd
 llpads
+lmak
 lman
+lmas
+lmia
+lmu
 loa
 loah
 loak
 loakan
+loams
 loatango
 lob
 loba
@@ -62985,6 +63717,7 @@ logawiyah
 logdam
 loge
 logika
+logiks
 logis
 logistik
 logo
@@ -63092,6 +63825,7 @@ lokor
 lokos
 lokoun
 lokra
+loks
 loksan
 loksek
 loksun
@@ -63249,6 +63983,7 @@ lonokasa
 lonomia
 lonong
 lonos
+lons
 lonsay
 lonsong
 lontai
@@ -63267,6 +64002,7 @@ lontung
 lontungo
 lonyok
 loom
+looms
 loon
 loong
 lootapuombongo
@@ -63286,6 +64022,7 @@ lopona
 lopong
 lopor
 lopou
+lops
 lopu
 lopuih
 lopung
@@ -63299,6 +64036,7 @@ lorantaseae
 lorat
 lorazepam
 lorber
+lord
 lordosis
 lordu
 lore
@@ -63369,6 +64107,7 @@ lowi
 lowok
 lowong
 lowongan
+lox
 loya
 loyak
 loyal
@@ -63382,11 +64121,16 @@ loyong
 loyor
 loyu
 lozenge
+lpak
+lpan
 lpas
 lpe
 lpei
+lpik
 lpir
+lpis
 lpka
+lpon
 lppom
 lpsal
 lpse
@@ -63396,6 +64140,12 @@ lra
 lsi
 lso
 ltad
+ltak
+ltan
+ltar
+ltik
+ltir
+ltok
 luah
 luak
 luan
@@ -63430,6 +64180,7 @@ lubangnya
 luber
 luberan
 lubit
+lubrikant
 lubrikasi
 lubu
 lubui
@@ -63441,6 +64192,7 @@ lucah
 lucak
 lucat
 lucayan
+lucent
 luci
 lucifer
 lucu
@@ -63570,6 +64322,7 @@ lumat
 lumatan
 lumatkan
 lumayan
+lumba
 lumbab
 lumbago
 lumbah
@@ -63651,6 +64404,7 @@ lunau
 luncai
 luncang
 luncas
+lunchbox
 luncheon
 luncong
 luncuk
@@ -63712,6 +64466,7 @@ lunjitan
 lunju
 lunjur
 luno
+luns
 lunsai
 lunta
 luntam
@@ -63816,6 +64571,7 @@ lutut
 lututnya
 luung
 luuni
+luv
 luwa
 luwadu
 luwak
@@ -63830,6 +64586,8 @@ luwi
 luwih
 luwingan
 luwu
+lux
+luxemburg
 luyak
 luyan
 luyau
@@ -64080,6 +64838,7 @@ magnet
 magnetar
 magnetik
 magnetika
+magnetiks
 magnetis
 magnetisasi
 magnetisme
@@ -64106,6 +64865,7 @@ magnetostriksi
 magnetotaksis
 magnetoterapi
 magnetron
+magnificent
 magnifier
 magnifikasi
 magnifiken
@@ -64262,6 +65022,7 @@ maiesiofili
 maiesiofilia
 maik
 mail
+mailbox
 maili
 mailot
 maimun
@@ -64426,6 +65187,7 @@ maket
 maketek
 makfafiti
 makgeoli
+makh
 makhdum
 makhluk
 makhraj
@@ -64584,6 +65346,7 @@ makrozoobentos
 makruf
 makruh
 makrumah
+maks
 maksi
 maksiat
 maksiku
@@ -64757,6 +65520,7 @@ maleakhi
 maleang
 maleat
 malebo
+maleficent
 malege
 maleman
 malemba
@@ -64771,6 +65535,7 @@ males
 malesia
 malet
 maleus
+malevolent
 malformasi
 malfungsi
 malhemaran
@@ -65280,6 +66045,7 @@ manid
 manifes
 manifestasi
 manifesto
+manifold
 manih
 manihal
 manik
@@ -65353,6 +66119,7 @@ manostat
 manotas
 manova
 manpaat
+mans
 mansaf
 mansan
 mansap
@@ -65448,6 +66215,7 @@ manusia
 manusianya
 manusiawi
 manuskrip
+manuskript
 manut
 manutan
 manutetale
@@ -65535,6 +66303,7 @@ mapradaksina
 maprah
 mapram
 mapras
+maps
 mapual
 mapuk
 mapur
@@ -65656,6 +66425,7 @@ maribis
 marici
 maridi
 maridik
+marigold
 marihuana
 marikan
 marikh
@@ -65760,6 +66530,7 @@ marsudirini
 marsupial
 marsupialisasi
 marsurendah
+mart
 martabak
 martaban
 martabat
@@ -66014,6 +66785,7 @@ matbat
 matbig
 matbo
 matca
+matchbox
 mate
 mateh
 matelit
@@ -66082,6 +66854,7 @@ matrimonial
 matrioska
 matris
 matrisida
+matrix
 matronim
 matros
 matsuba
@@ -66099,6 +66872,7 @@ matun
 matur
 maturan
 maturasi
+maturatif
 maturepek
 maturi
 maturidiyah
@@ -66176,6 +66950,7 @@ mawon
 mawoso
 mawut
 mawutu
+max
 maya
 mayak
 mayam
@@ -66228,14 +67003,24 @@ mbadek
 mbah
 mbak
 mbakyu
+mbal
 mbalung
+mban
+mbar
+mbas
+mbat
 mbau
 mbehe
+mbek
+mbel
 mbelas
 mbeling
 mbera
 mbesang
+mbik
+mbil
 mbilung
+mbin
 mbis
 mbitoro
 mbiuk
@@ -66244,11 +67029,14 @@ mboja
 mbojo
 mbok
 mbokmas
+mbol
 mbololo
 mbombo
 mbontu
 mbui
 mbulan
+mbun
+mbur
 mea
 meah
 meaks
@@ -66308,6 +67096,7 @@ mediastinoskopi
 mediastinum
 mediatif
 mediator
+mediatrix
 medik
 medikalisasi
 medikamentosa
@@ -66505,6 +67294,7 @@ mekania
 mekanik
 mekanika
 mekanikgraha
+mekaniks
 mekanis
 mekanisasi
 mekanisme
@@ -66895,6 +67685,7 @@ melayukan
 melayur
 melayut
 melazimkan
+meld
 mele
 melebak
 melebam
@@ -67288,6 +68079,7 @@ melintup
 melinyak
 melinyar
 melioidosis
+melioratif
 meliorisme
 melipat
 melipatgandakan
@@ -67419,6 +68211,7 @@ meloyo
 meloyong
 melpari
 melpung
+melt
 melton
 melu
 meluah
@@ -69310,6 +70103,7 @@ memorahkan
 memorak
 memorandum
 memorat
+memoratif
 memori
 memorial
 memorisasi
@@ -79596,6 +80390,7 @@ metalingual
 metalinguistik
 metalisasi
 metalisitas
+metalloid
 metaloenzim
 metalofobia
 metalofon
@@ -79706,6 +80501,7 @@ metestrus
 meteteg
 meteti
 metformin
+methyl
 meti
 metifobia
 metik
@@ -79787,6 +80583,7 @@ metumodi
 metuna
 metung
 metur
+metz
 meu
 meubel
 meubureu
@@ -79963,6 +80760,7 @@ migor
 migrain
 migran
 migrasi
+migratif
 migren
 migrula
 mihane
@@ -80219,6 +81017,7 @@ mikrovaskular
 mikrovili
 mikrovilus
 mikrowatt
+miks
 miksameba
 mikser
 miksoedema
@@ -80243,6 +81042,7 @@ milak
 milakutani
 milama
 milata
+mild
 milenarianisme
 milenial
 milenialis
@@ -80255,6 +81055,7 @@ milia
 miliampere
 miliar
 miliaran
+miliard
 miliarder
 miliaria
 miliarwan
@@ -80289,6 +81090,7 @@ miliuner
 milivolt
 miliyar
 miliyuner
+milk
 milo
 milor
 milsuk
@@ -80360,6 +81162,7 @@ mindoan
 mindring
 mindringan
 mindu
+minefield
 mineragrafi
 mineral
 mineralisasi
@@ -80393,6 +81196,7 @@ minikar
 minikata
 minikomputer
 minikonser
+miniks
 minila
 minim
 minimal
@@ -80415,6 +81219,7 @@ miniswalayan
 miniturnamen
 minium
 minivelo
+minix
 minjal
 mink
 mino
@@ -80423,6 +81228,7 @@ minol
 minor
 minoritas
 minotaur
+mins
 minseifu
 minsk
 mint
@@ -80636,6 +81442,7 @@ mitembeyan
 mites
 mitet
 mitigasi
+mitigatif
 mitih
 miting
 mitisida
@@ -80658,6 +81465,7 @@ mitraliur
 mitrasejajar
 mitsuba
 mitul
+mix
 miya
 miyah
 miyak
@@ -80871,6 +81679,7 @@ mokondo
 mokosari
 mokoyut
 mokpos
+moks
 moksa
 moksibasi
 moksibusi
@@ -80903,6 +81712,7 @@ molase
 molases
 molato
 molayilia
+mold
 moldavia
 moldova
 mole
@@ -80943,6 +81753,7 @@ molor
 molos
 molotov
 molowa
+molt
 molting
 molton
 molu
@@ -80999,6 +81810,7 @@ mompanga
 mompasuru
 mompokonika
 mompokopepinda
+moms
 momuhu
 momuhuto
 momuna
@@ -81089,6 +81901,7 @@ monisme
 monistik
 monitor
 monitoring
+monk
 monkasel
 monmorilonit
 mono
@@ -81244,6 +82057,7 @@ monovalen
 monozigot
 monrodara
 monrovia
+mons
 monsaku
 monseigneur
 monsenefea
@@ -81314,6 +82128,7 @@ mopotobong
 mopotolungo
 mopotuluhu
 mopotupalo
+mops
 mopuk
 mopundali
 mopur
@@ -81374,6 +82189,7 @@ morfometrik
 morfosintaksis
 morfotaktik
 morfotektonik
+morg
 morgan
 morganatik
 morganit
@@ -81386,6 +82202,7 @@ moritene
 morkak
 mormon
 mormonisme
+morn
 mornang
 moro
 morok
@@ -81446,6 +82263,7 @@ motefobia
 motek
 motekar
 motel
+motherboard
 moti
 motif
 motil
@@ -81456,6 +82274,7 @@ motindi
 motinggiladu
 motivasi
 motivasional
+motivatif
 motivator
 moto
 motoa
@@ -81478,6 +82297,7 @@ motulenga
 motup
 mou
 moulwala
+mount
 mousa
 moutong
 mouwolla
@@ -81499,15 +82319,37 @@ moyoyong
 mozah
 mozaik
 mozambik
+mozart
 mozeta
+mpak
+mpal
+mpan
+mpar
+mpas
 mpasi
+mpat
+mpek
+mpel
+mpik
+mpil
+mpin
+mpir
 mpiri
 mpo
+mpok
+mpol
 mpu
+mpuk
+mpun
 mpur
 mrakih
 mremah
 mrutu
+msia
+msin
+msir
+mson
+msul
 mta
 mti
 mua
@@ -81555,6 +82397,7 @@ mubahalah
 mubal
 mubalig
 mubaligah
+mubalikh
 mubarak
 mubarat
 mubarisi
@@ -81928,6 +82771,7 @@ multipleks
 multiplekser
 multipleksing
 multiplet
+multiplex
 multiplikasi
 multiplikatif
 multiplikator
@@ -82114,6 +82958,7 @@ mungup
 mungut
 muni
 munib
+munificent
 munik
 munisi
 munisipal
@@ -82291,6 +83136,7 @@ musholla
 musi
 musibah
 musibla
+musicbox
 musik
 musikal
 musikalisasi
@@ -82382,6 +83228,7 @@ mustami
 mustamik
 mustang
 mustar
+mustard
 mustari
 mustawa
 musti
@@ -82412,6 +83259,7 @@ mut
 mutaakhirin
 mutaalistis
 mutabar
+mutabikh
 mutagen
 mutagenesis
 mutagenih
@@ -82440,6 +83288,7 @@ mutasawif
 mutasi
 mutasikan
 mutasyabihat
+mutatif
 mutatisme
 mutator
 mutatus
@@ -82463,12 +83312,14 @@ muting
 mutisme
 mutkal
 mutlak
+mutlaq
 mutmainah
 mutograf
 muton
 mutor
 mutoskop
 mutrani
+muttaqin
 mutu
 mutual
 mutualis
@@ -82544,6 +83395,7 @@ nablu
 nabtun
 nabu
 nabua
+nabung
 nacar
 naco
 nada
@@ -82664,6 +83516,7 @@ naker
 nakes
 naketra
 nakfa
+nakh
 nakhoda
 nakhuh
 naki
@@ -82794,6 +83647,7 @@ nanggiran
 nanggok
 nanggut
 nangi
+nangis
 nangka
 nangkar
 nangkeb
@@ -82846,6 +83700,7 @@ nanosilika
 nanoskopis
 nanosuspensi
 nanoteknologi
+nans
 nanti
 nantikan
 nantilah
@@ -82868,6 +83723,7 @@ napiti
 napo
 napok
 napoleon
+naps
 napsi
 napsu
 napu
@@ -82949,6 +83805,7 @@ nasalisasi
 nasar
 nasbak
 nasbung
+nascent
 nasdem
 nasehana
 nasehat
@@ -83017,6 +83874,7 @@ nate
 natekaja
 nateli
 nati
+natif
 natijah
 natilu
 natinombur
@@ -83058,6 +83916,7 @@ nautilus
 nauzubillah
 navajo
 navigasi
+navigatif
 navigator
 navikula
 navkom
@@ -83104,20 +83963,33 @@ nazir
 ncele
 ncii
 nda
+ndak
+ndal
 ndalango
 ndaleman
+ndam
 ndambu
+ndan
 ndao
+ndap
+ndar
 ndarame
 ndaru
+ndas
 ndauwa
 ndelis
 ndeso
+ndik
 ndikar
+ndil
 ndili
+ndin
 ndingi
 ndio
+ndok
+ndol
 ndom
+ndon
 ndora
 ndoro
 ndoroisme
@@ -83127,8 +83999,11 @@ ndrono
 ndrundrunga
 nduga
 ndugwa
+nduk
+ndul
 ndurna
 ndurung
+ndut
 neagari
 neala
 nealogi
@@ -83209,6 +84084,7 @@ nego
 negoisasi
 negosi
 negosiasi
+negosiatif
 negosiator
 negri
 negrito
@@ -83259,6 +84135,7 @@ nekrotik
 nekrotomi
 nekrotrof
 neksus
+nekt
 nektar
 nektarin
 nektivor
@@ -83440,9 +84317,11 @@ neraka
 nerantang
 neras
 nerasi
+nerd
 nerecel
 nereid
 neretek
+nerf
 nerigo
 neringka
 neritik
@@ -83496,6 +84375,7 @@ netsuranari
 netting
 netto
 netudu
+netz
 neu
 neua
 neural
@@ -83644,6 +84524,7 @@ ngaikai
 ngaimang
 ngajor
 ngaju
+ngakak
 ngakam
 ngakarun
 ngakas
@@ -83674,6 +84555,7 @@ ngamak
 ngaman
 ngamas
 ngamat
+ngambek
 ngambet
 ngambit
 ngambos
@@ -83709,6 +84591,7 @@ ngantak
 ngantang
 ngantis
 nganto
+ngantuk
 nganup
 nganut
 nganyang
@@ -83902,9 +84785,11 @@ ngerupuk
 ngerurut
 ngesabin
 ngeta
+ngeteh
 ngeto
 ngewal
 ngewangsit
+ngeyel
 nggaduh
 nggak
 nggala
@@ -83926,6 +84811,7 @@ ngihit
 ngihu
 ngihut
 ngikek
+ngikik
 ngiler
 ngilu
 ngimbai
@@ -83950,6 +84836,7 @@ nglerek
 ngligur
 ngluruk
 ngobihe
+ngobrol
 ngobu
 ngodah
 ngodos
@@ -84207,6 +85094,8 @@ nipis
 nipiskan
 nipl
 niporo
+nips
+niqab
 nira
 nirabar
 niradab
@@ -84346,14 +85235,26 @@ nivo
 nivoli
 niwindahako
 niwuhai
+nix
 niyaga
 njawani
 njejek
 njekutru
 njomplang
 njop
+nkah
+nkai
+nkak
+nkan
+nkar
+nkas
+nkik
+nkin
+nkis
 nko
+nkon
 nkri
+nkur
 noa
 noane
 noang
@@ -84370,6 +85271,7 @@ nobulia
 noburlawuo
 noburli
 nocan
+nocturn
 noda
 nodanya
 nodis
@@ -84408,6 +85310,7 @@ nokloy
 nokomang
 nokon
 nokong
+noks
 noktah
 noktifili
 noktifilia
@@ -84760,6 +85663,7 @@ nonresep
 nonrujukan
 nonrumah
 nonruminansia
+nons
 nonsawah
 nonsektarian
 nonseluler
@@ -84818,6 +85722,7 @@ nonvirtual
 nonvokal
 nonvokasi
 nonvolatil
+nonyl
 nonyustisi
 nonzonasi
 noo
@@ -84836,6 +85741,7 @@ nopundus
 noradrenalin
 noradrenergik
 norak
+norbert
 nordik
 noreg
 norek
@@ -84847,6 +85753,7 @@ norile
 norit
 norjenar
 norkare
+norm
 norma
 normal
 normalisasi
@@ -84858,10 +85765,12 @@ normobarik
 normokromik
 normotiroid
 normozoospermia
+norms
 norna
 norohombi
 norok
 nortawi
+northern
 norwegia
 nos
 nosak
@@ -84939,16 +85848,42 @@ novum
 nowing
 nowong
 nowun
+nox
 noyod
 nozel
 npa
 npe
 npoptkp
 nrima
+nsaid
+nsia
+nsial
+nsian
+nsor
+nsuk
+nsur
+ntah
+ntak
+ntal
+ntan
+ntar
+ntas
+ntik
+ntil
+ntim
+ntin
+ntip
+ntir
+ntok
+ntol
+ntuk
+ntun
+ntur
 ntus
 nua
 nuahunai
 nuang
+nuans
 nuansa
 nuaulu
 nub
@@ -84958,6 +85893,7 @@ nubia
 nubika
 nubuat
 nubuatan
+nucleoid
 nudasi
 nudis
 nudisme
@@ -85060,6 +85996,7 @@ nungku
 nungkut
 nunja
 nunkenier
+nuns
 nunsiatur
 nunsius
 nuntum
@@ -85118,6 +86055,7 @@ nuto
 nutrasetikal
 nutriea
 nutrien
+nutrient
 nutrigenetika
 nutrigenomik
 nutrigenomika
@@ -85125,6 +86063,7 @@ nutriklin
 nutrisi
 nutrisionis
 nutrisisme
+nutritif
 nutu
 nutung
 nuup
@@ -85230,6 +86169,7 @@ nyaringnya
 nyaris
 nyaru
 nyarung
+nyasar
 nyata
 nyatakan
 nyatalah
@@ -85288,6 +86228,7 @@ nyemplong
 nyempurai
 nyempurit
 nyengceling
+nyengir
 nyengkirep
 nyengkirik
 nyengkiwak
@@ -85429,6 +86370,7 @@ obatnya
 obboi
 obduksi
 obe
+obedient
 obeks
 obelia
 obelisk
@@ -85456,6 +86398,7 @@ oblasi
 oblek
 obligasi
 obligat
+obligatif
 obligator
 obligor
 oblik
@@ -85497,6 +86440,7 @@ obstetri
 obstetrik
 obstipasi
 obstruen
+obstruk
 obstruksi
 obstruktif
 obtundasi
@@ -85515,10 +86459,12 @@ obyektif
 obyektifitas
 obyektivisme
 obyektivitas
+occult
 oceh
 ocehan
 ocehkan
 ochlocratie
+octyl
 ocu
 odading
 odai
@@ -85573,10 +86519,14 @@ ods
 odtbc
 oedate
 oedipal
+oedipus
 oedipuskompleks
 oedometer
 oer
 oersted
+oesofagus
+oestrogen
+oestrus
 ofensif
 ofer
 oferte
@@ -85641,6 +86591,7 @@ ohl
 ohm
 ohmik
 ohmmeter
+ohms
 oho
 ohoa
 ohohi
@@ -85814,6 +86765,7 @@ okulus
 okupansi
 okupasi
 okupasional
+okupatif
 okupsi
 okura
 okus
@@ -85833,6 +86785,7 @@ olano
 olanzapin
 olas
 olawi
+old
 oldefo
 ole
 oleagin
@@ -85864,6 +86817,7 @@ oleskan
 olet
 oleum
 oleuropein
+olfaktif
 olfaktofobia
 olfaktori
 olfaktorik
@@ -86053,6 +87007,7 @@ oncor
 oncoran
 ondansentron
 ondas
+onde
 onder
 onderbouw
 onderdil
@@ -86154,11 +87109,13 @@ ontologi
 ontologis
 ontong
 onu
+onward
 onyah
 onyang
 onyok
 onyot
 onyotan
+onyx
 ooapogami
 ooblastema
 ooforektomi
@@ -86297,6 +87254,7 @@ optatif
 optik
 optika
 optikal
+optiks
 optikum
 optilab
 optimal
@@ -86322,6 +87280,7 @@ optometris
 optronik
 optuh
 opu
+opulent
 opung
 opus
 opzichter
@@ -86354,6 +87313,7 @@ orator
 oratoria
 oratoris
 oratorium
+orb
 orba
 orbikularis
 orbit
@@ -86364,6 +87324,7 @@ orbitasi
 orbiter
 orbitnya
 orbitrasi
+orchard
 ordal
 orde
 order
@@ -86371,6 +87332,7 @@ orderan
 ordi
 ordik
 ordinal
+ordinans
 ordinansi
 ordinaris
 ordinarium
@@ -86447,11 +87409,13 @@ orhl
 ori
 oria
 orien
+orient
 oriental
 orientalis
 orientalisme
 orientasi
 orientasinya
+orientatif
 orifis
 orifisium
 orifite
@@ -86488,6 +87452,7 @@ ormu
 ornamen
 ornamental
 ornamentasi
+ornamentatif
 ornamentik
 ornitin
 ornitina
@@ -86534,6 +87499,7 @@ orsos
 orsospol
 ortaker
 ortala
+orthodox
 ortodentis
 ortodidaktik
 ortodoks
@@ -86612,6 +87578,7 @@ osik
 osikel
 osikula
 osilasi
+osilatif
 osilator
 osilima
 osilograf
@@ -86700,6 +87667,7 @@ ostrakonofobia
 ostrasiform
 ostrasisme
 osuari
+oswald
 ota
 otabori
 otak
@@ -86721,6 +87689,7 @@ otentikasi
 oter
 otet
 otg
+otherworld
 otis
 otitis
 otk
@@ -86806,6 +87775,10 @@ ouagadougou
 ouguiya
 oukup
 oula
+outbox
+outfield
+outfox
+outward
 ouzo
 ovaeva
 oval
@@ -86856,6 +87829,7 @@ overste
 overstek
 overstimulasi
 oversuplai
+overt
 overtonase
 overture
 overturisme
@@ -86875,6 +87849,7 @@ ovitrap
 ovivar
 ovk
 ovoglobulin
+ovoid
 ovolaktovegetarian
 ovosmoles
 ovotestis
@@ -86902,6 +87877,15 @@ owoi
 owol
 owong
 owuru
+oxalis
+oxbow
+oxford
+oxidasi
+oxide
+oxigen
+oxim
+oximetri
+oxytocin
 oya
 oyak
 oyakodon
@@ -87224,6 +88208,7 @@ pailit
 pailok
 paimara
 paing
+paintbox
 paip
 pair
 pais
@@ -87322,6 +88307,7 @@ paketan
 paketih
 pakgang
 pakgarukgak
+pakh
 paki
 pakiban
 pakibas
@@ -87368,6 +88354,7 @@ pakpui
 pakpuk
 pakpung
 pakrapok
+paks
 paksa
 paksaan
 paksakan
@@ -87377,6 +88364,7 @@ paksi
 paksian
 paksina
 paksu
+pakt
 pakta
 paktalinga
 pakter
@@ -87605,6 +88593,7 @@ palmistri
 palmit
 palmitat
 palmitoleat
+palms
 palo
 palode
 palok
@@ -87619,6 +88608,7 @@ palopo
 palopok
 paloso
 palotan
+palp
 palpal
 palpasi
 palpebra
@@ -88230,6 +89220,7 @@ panrak
 panre
 panrebola
 panrita
+pans
 pansang
 pansangot
 panse
@@ -88464,6 +89455,7 @@ paradoksal
 paradoksial
 paradoksikal
 parados
+paradox
 paraesofagus
 paraf
 parafango
@@ -88550,6 +89542,8 @@ paralipsis
 paralisis
 paralitik
 paralitis
+parallaks
+parallax
 paralogia
 paralogisme
 paralon
@@ -88577,6 +89571,7 @@ paramiksovirus
 paramiliter
 paramita
 paramotor
+paramount
 parampara
 paramun
 paran
@@ -88843,6 +89838,7 @@ parsili
 parsipatoris
 parsnip
 parsong
+part
 partai
 partainya
 partenapogami
@@ -89092,6 +90088,7 @@ pashtun
 pasi
 pasien
 pasiennya
+pasiens
 pasif
 pasifik
 pasifikasi
@@ -89163,6 +90160,7 @@ paspampres
 paspan
 paspoil
 paspor
+pasport
 paspotmar
 paspus
 pasrah
@@ -89302,6 +90300,7 @@ pathol
 pati
 patibrata
 paticasamupada
+patient
 patigawe
 patigonggong
 patih
@@ -89385,6 +90384,7 @@ patriarkal
 patriarkat
 patriarki
 patriarkis
+patriks
 patrilineal
 patrilokal
 patrimoni
@@ -89410,6 +90410,7 @@ patrun
 pats
 patsus
 pattae
+pattern
 pattimuni
 patu
 patuaekon
@@ -89453,7 +90454,9 @@ pautan
 pautannya
 pautnya
 pauyamkan
+pav
 paviliun
+pavlov
 pavo
 paw
 pawa
@@ -89479,6 +90482,7 @@ pawon
 pawongan
 pawuhan
 pawukon
+pax
 paya
 payah
 payahnya
@@ -89731,6 +90735,7 @@ pegawainya
 pegawam
 pegawang
 pegawi
+pegel
 pegelaran
 pegiat
 pegmatik
@@ -89786,6 +90791,7 @@ pejihad
 pejilbab
 pejoget
 pejoging
+pejoratif
 peju
 pejuang
 pejudi
@@ -89875,6 +90881,7 @@ peksi
 peksimika
 peksiminas
 peksos
+pekt
 pektai
 pektik
 pektil
@@ -90265,6 +91272,7 @@ peletusan
 pelevelan
 pelewatan
 pelezat
+pelf
 peli
 pelias
 peliasken
@@ -90292,6 +91300,7 @@ pelik
 pelikan
 pelikat
 pelikel
+peliks
 pelikuidasi
 pelikuidasian
 pelilinan
@@ -95129,6 +96138,7 @@ penpres
 pens
 pensertifikatan
 pensi
+pensif
 pensil
 pensinyalan
 pensiun
@@ -95170,6 +96180,7 @@ penswastaan
 pensyair
 pensyarah
 pensyarahan
+pent
 pentadekagon
 pentafobia
 pentagin
@@ -95259,6 +96270,7 @@ pentum
 pentung
 pentungan
 pentutu
+pentyl
 penuaan
 penuai
 penuaian
@@ -96472,6 +97484,7 @@ percendungen
 perceng
 percengkehan
 percengkihan
+percent
 percepat
 percepatan
 perceraian
@@ -96720,6 +97733,7 @@ perfluorokarbon
 perforasi
 perforator
 perforin
+perform
 performa
 performatif
 performer
@@ -97296,6 +98310,7 @@ perlunya
 perlup
 perlus
 perlusidus
+perm
 perma
 permaafan
 permadani
@@ -97329,6 +98344,7 @@ permanan
 permandian
 permanen
 permanenkan
+permanens
 permanensi
 permanganat
 permanganometri
@@ -97384,6 +98400,7 @@ permohonan
 permohonanku
 permohonannya
 permotoran
+perms
 permu
 permuatan
 permufakatan
@@ -97402,6 +98419,7 @@ permusuhan
 permusyawarahan
 permusyawaratan
 permutasi
+permutatif
 pernafasan
 pernafsian
 pernah
@@ -97551,6 +98569,7 @@ perpesanan
 perpesawatan
 perpetaan
 perpetuasi
+perpetuatif
 perpetuitas
 perpin
 perpindahan
@@ -97561,6 +98580,7 @@ perpisangan
 perpisauan
 perplanetan
 perplastikan
+perplex
 perploncoan
 perpolitikan
 perpolri
@@ -97966,7 +98986,9 @@ pertunjukan
 pertunjukannya
 pertunjukkan
 pertura
+perturb
 perturbasi
+perturbatif
 perturutan
 perturuti
 pertusis
@@ -98093,7 +99115,9 @@ peruwatan
 peruyakan
 pervaginaan
 pervalasan
+pervasif
 perversi
+pervert
 pervirusan
 perwadahan
 perwadukan
@@ -98245,6 +99269,7 @@ pestaku
 pestamu
 pestanya
 pesti
+pestilent
 pestisida
 pesto
 pestol
@@ -98488,10 +99513,12 @@ peyakinan
 peyang
 peyek
 peyodelan
+peyok
 peyol
 peyorasi
 peyot
 peyote
+pez
 peziarah
 pezikir
 pezina
@@ -98508,9 +99535,11 @@ pgpaud
 pgri
 pgsi
 phbi
+phenyl
 phi
 phisik
 pho
+phoenix
 photo
 photokopi
 phri
@@ -98724,6 +99753,7 @@ pilitode
 pilkada
 pilkades
 pilkakam
+pillbox
 piloereksi
 pilomotor
 pilon
@@ -98860,6 +99890,7 @@ pinoy
 pinrang
 pinru
 pinrung
+pins
 pinsa
 pinsaka
 pinsar
@@ -98919,6 +99950,7 @@ pipiti
 pipitokon
 pipo
 pipot
+pips
 pir
 pira
 piradometer
@@ -99081,6 +100113,7 @@ piutang
 pivot
 piwulang
 piwulu
+pix
 piya
 piyaato
 piyak
@@ -99142,6 +100175,7 @@ planimeter
 planimetri
 planing
 planisfer
+plank
 planktologi
 plankton
 planktonik
@@ -99216,6 +100250,8 @@ plato
 platonik
 platonis
 platonisme
+platz
+plausif
 playa
 plaza
 plbsi
@@ -99287,6 +100323,7 @@ plonci
 plonco
 ploncon
 plong
+plonk
 plonto
 plontos
 ploreng
@@ -99305,7 +100342,9 @@ plumbago
 plumbum
 plumbung
 plumpung
+plums
 plumula
+plunk
 pluntiran
 pluntur
 plupoh
@@ -99414,6 +100453,7 @@ podsolik
 podsolisasi
 podu
 podumpalang
+poems
 poetika
 pof
 pofercis
@@ -99506,6 +100546,7 @@ pokpokpolak
 pokreskofobia
 pokrol
 pokrolan
+poks
 poksai
 pokta
 poktan
@@ -99796,6 +100837,7 @@ politik
 politika
 politiknya
 politikofobia
+politiks
 politikus
 politipik
 politipisme
@@ -100032,6 +101074,7 @@ poporan
 poporot
 popos
 popot
+pops
 popuhuru
 popular
 popularisasi
@@ -100071,6 +101114,7 @@ poris
 porisitas
 porkas
 porlasi
+porn
 porna
 pornas
 porno
@@ -100182,6 +101226,7 @@ pospera
 pospol
 possi
 postar
+postbox
 postel
 postep
 poster
@@ -100189,15 +101234,18 @@ posterior
 posteriori
 posterisasi
 posting
+postmodern
 postmortem
 postnovis
 postnovisiat
 postrukturalisme
 postscriptum
+postskript
 postugram
 postulan
 postulasi
 postulat
+postulatif
 postur
 postural
 posulo
@@ -100261,6 +101309,7 @@ poulan
 poundal
 powitinai
 powongke
+pox
 poxvirus
 poya
 poyang
@@ -100442,6 +101491,7 @@ prameswari
 prami
 pramodern
 pramoral
+prams
 pramu
 pramuacara
 pramuantar
@@ -100494,6 +101544,7 @@ prangko
 prangpang
 prani
 pranikah
+prank
 prantunan
 praobservasi
 praolimpiade
@@ -100665,6 +101716,7 @@ preantena
 preasetabulum
 preaurikular
 prebiotik
+precept
 precil
 predasi
 predator
@@ -100681,6 +101733,7 @@ predikator
 prediksi
 prediksikan
 prediktibilitas
+prediktif
 prediktor
 predileksi
 predisposisi
@@ -100689,6 +101742,7 @@ preeklampsia
 preeklamsia
 preeksperimen
 preeksperimental
+preempt
 preemtif
 prefab
 prefabrikasi
@@ -100696,11 +101750,13 @@ prefasi
 prefek
 prefektur
 prefektural
+preferens
 preferensi
 preferensial
 prefiks
 prefiksasi
 prefilter
+prefix
 preformulasi
 preganglionik
 pregelatinisasi
@@ -100712,6 +101768,7 @@ prehensil
 prehistori
 prei
 preipal
+prejudis
 prekambrium
 prekapiler
 prekariat
@@ -100747,6 +101804,7 @@ premiks
 premis
 premium
 premiumisasi
+premix
 premolar
 premorbid
 premotor
@@ -100762,6 +101820,7 @@ preokular
 preokupasi
 preoperasi
 preparat
+preparatif
 preparator
 prepat
 prepegan
@@ -100771,6 +101830,7 @@ preposisi
 preposisional
 prepotensi
 prepotif
+preprint
 preproses
 preprosesor
 prepusium
@@ -100795,6 +101855,7 @@ presdir
 presean
 preseden
 presedium
+presens
 presensi
 presentabel
 presentase
@@ -100804,8 +101865,10 @@ presentator
 presenter
 presentil
 preservasi
+preservatif
 presesi
 presiden
+presidens
 presidensi
 presidensial
 presidensialisme
@@ -100831,16 +101894,20 @@ prestisius
 prestissimo
 presto
 presumsi
+presumtif
 presuposisi
 presurisasi
 pretel
 pretensi
 pretensioner
+pretensius
 pretima
 pretuk
 pretzel
 prevalensi
+prevalent
 prevensi
+prevent
 preventif
 preview
 prewangan
@@ -100882,6 +101949,7 @@ primordial
 primordialisme
 primouomo
 primpen
+prims
 principe
 pringgan
 pringgitan
@@ -100894,6 +101962,7 @@ prinsipiel
 prinsipiil
 prinsipil
 prinsipnya
+print
 printer
 printilan
 prionailurus
@@ -100910,6 +101979,7 @@ prit
 pritil
 privasi
 privat
+privatif
 privatisasi
 prive
 privilese
@@ -100924,6 +101994,7 @@ probabilistik
 probabilitas
 probandus
 probasidium
+probatif
 probiotik
 problem
 problema
@@ -101011,6 +102082,7 @@ progresivisme
 progresivitas
 prohe
 prohibisi
+prohibitif
 prohormon
 proinflamasi
 proinsulin
@@ -101065,12 +102137,14 @@ proletariat
 proletarisasi
 proletisi
 proliferasi
+proliferatif
 prolifik
 prolin
 prolina
 prolita
 prolog
 prolongasi
+prolongatif
 promegakariosit
 promenade
 promeristem
@@ -101080,6 +102154,7 @@ prometium
 promielosit
 promil
 prominen
+prominens
 prominensa
 prominensia
 promiselium
@@ -101099,6 +102174,8 @@ promotor
 promovenda
 promovendus
 promoveren
+prompt
+proms
 prona
 pronamya
 pronas
@@ -101115,6 +102192,7 @@ propaganda
 propagandanya
 propagandis
 propagasi
+propagatif
 propagul
 propagula
 propam
@@ -101128,6 +102206,7 @@ propasar
 propedeuse
 propelan
 propeler
+propellent
 propemperda
 propena
 propenas
@@ -101160,6 +102239,7 @@ propti
 proptosis
 propulsi
 propulsif
+propyl
 prorakyat
 prorata
 prorogasi
@@ -101316,7 +102396,9 @@ protrusi
 protuberansia
 provenans
 proventrikulus
+proverb
 proverba
+providens
 providensi
 providensia
 provinsi
@@ -101357,6 +102439,8 @@ prusia
 pruvenso
 psaj
 psalm
+psalms
+psalter
 psamolitoral
 psamoser
 psap
@@ -101401,6 +102485,7 @@ psi
 psikastenia
 psike
 psikedelik
+psikhe
 psikiater
 psikiatri
 psikiatris
@@ -101553,6 +102638,7 @@ pubiyan
 publik
 publikasi
 publikasikan
+publikatif
 publiknya
 publisir
 publisis
@@ -101571,6 +102657,7 @@ pudak
 pudar
 pudarnya
 pudat
+pudding
 pudek
 pudel
 pudendal
@@ -101598,6 +102685,7 @@ pugar
 pugaran
 pugas
 pugasan
+pugnatif
 puguh
 pugut
 puhh
@@ -101711,6 +102799,7 @@ pulpuli
 pulsa
 pulsar
 pulsasi
+pulsatif
 pulsator
 pulu
 puluh
@@ -101767,6 +102856,7 @@ pundut
 punen
 pung
 pungeni
+pungent
 pungga
 punggah
 punggahan
@@ -101820,6 +102910,8 @@ punjut
 punk
 puno
 punrung
+puns
+punt
 punta
 puntal
 puntalan
@@ -101900,6 +102992,7 @@ purgatif
 purgatorium
 puri
 purifikasi
+purifikatif
 purifikatorium
 purik
 purin
@@ -101994,6 +103087,7 @@ puser
 pusham
 pushidros
 pushidrosal
+pushrank
 pushubad
 pusi
 pusinfo
@@ -102116,6 +103210,7 @@ putranda
 putranya
 putrawali
 putrefaksi
+putrefaktif
 putren
 putresin
 putri
@@ -102131,6 +103226,7 @@ putusannya
 putuskan
 putusnya
 putut
+putz
 puumboto
 puumnana
 puun
@@ -102148,14 +103244,22 @@ puyuken
 puyunghai
 pwi
 pyongyang
+pyrex
 pyu
 pyuter
 qada
+qadar
+qadim
 qadiri
 qadiriyah
 qaf
+qaidah
+qalb
 qalbu
 qalqalah
+qamar
+qamariah
+qanaah
 qanun
 qari
 qariah
@@ -102166,24 +103270,35 @@ qasidah
 qat
 qatar
 qiamulail
+qiblat
 qiraah
 qiraat
+qisas
+qiyam
+qiyas
 qolbu
 qua
 quadriplegia
+quartz
 quasar
 quddus
 qudrah
 qudsi
+qudus
 quetzal
+quilt
 quito
+quiz
 qunua
+qunut
 quodlibet
+quotient
 qurah
 quraisy
 quran
 qurani
 quranisme
+qurban
 raamina
 raang
 raapa
@@ -102239,6 +103354,7 @@ racana
 racau
 racauan
 racek
+rachmaninov
 racik
 racikan
 racikannya
@@ -102279,6 +103395,7 @@ radiasi
 radiatif
 radiator
 radiatus
+radices
 radiestesi
 radif
 radikal
@@ -102385,6 +103502,7 @@ rafinasi
 rafinat
 rafing
 rafinosa
+rafiq
 raflesia
 raga
 ragaan
@@ -102528,6 +103646,7 @@ rakertas
 rakerwil
 raket
 raketiring
+rakh
 raki
 rakib
 rakil
@@ -102560,6 +103679,7 @@ rakortek
 rakorwas
 rakorwasda
 rakorwil
+raks
 raksa
 raksabumi
 raksama
@@ -102681,6 +103801,7 @@ rampuk
 rampung
 rampungan
 rampus
+rams
 ramu
 ramuan
 ramuannya
@@ -102849,6 +103970,7 @@ ranmor
 rano
 ranperda
 ranpur
+rans
 ransapan
 ransel
 ranselnya
@@ -102930,9 +104052,12 @@ rapo
 rapor
 raporan
 rapornya
+raport
 raporteur
 rapot
+raps
 rapsodi
+rapt
 raptofilia
 rapu
 rapuh
@@ -103137,7 +104262,18 @@ rayunya
 rayutan
 rayyan
 razia
+razzaq
 rba
+rbak
+rban
+rbik
+rbit
+rbon
+rdak
+rdam
+rdik
+rdis
+rdon
 rdpu
 rea
 reabsorpsi
@@ -103166,6 +104302,7 @@ realis
 realisasi
 realisasikan
 realisasinya
+realisatif
 realisme
 realistik
 realistis
@@ -103173,8 +104310,11 @@ realistislah
 realita
 realitalah
 realitas
+realm
+realms
 realokasi
 realpolitik
+reams
 reang
 reas
 reasuradur
@@ -103209,6 +104349,7 @@ rebon
 rebong
 rebound
 rebu
+rebuild
 rebuk
 rebung
 rebungnya
@@ -103226,13 +104367,17 @@ recak
 receh
 recehan
 receng
+recent
 recep
 recet
 recik
 recikan
+recitatif
 recitativo
 recok
 reconventie
+record
+recount
 recup
 reda
 redaan
@@ -103252,6 +104397,7 @@ rede
 redefinisi
 redekorasi
 redemonstrasi
+redemptif
 redenominasi
 redeposisi
 redesain
@@ -103265,6 +104411,7 @@ redite
 redkar
 redoks
 redpel
+reduk
 reduksi
 reduksian
 reduksionisme
@@ -103277,6 +104424,7 @@ redundan
 redundansi
 redup
 reduplikasi
+reduplikatif
 redusir
 redut
 reduzat
@@ -103289,6 +104437,7 @@ referat
 referen
 referendaris
 referendum
+referens
 referensi
 referensial
 referensikan
@@ -103308,11 +104457,15 @@ reflektivitas
 reflektometer
 reflektor
 reflektoris
+reflex
 refluks
+reflux
 refokus
 reforestasi
+reform
 reformasi
 reformat
+reformatif
 reformator
 reformatoris
 reformis
@@ -103321,6 +104474,7 @@ reformulasi
 refraksi
 refraksinya
 refraksionis
+refraktif
 refraktometer
 refraktometri
 refraktor
@@ -103346,14 +104500,17 @@ regelasi
 regen
 regenarasi
 regenerasi
+regeneratif
 regeng
 regensi
+regent
 reges
 reget
 reggae
 regi
 regim
 regimen
+reginald
 regio
 region
 regional
@@ -103417,6 +104574,7 @@ reinvensi
 reinvestasi
 reionisasi
 reiterasi
+reiteratif
 reja
 rejab
 rejah
@@ -103427,6 +104585,7 @@ rejang
 rejasa
 rejeh
 rejeki
+rejektif
 rejeng
 rejep
 rejim
@@ -103517,6 +104676,7 @@ rekontekstualisasi
 rekonvensi
 rekonversi
 rekor
+rekord
 rekoris
 rekornas
 rekorset
@@ -103525,6 +104685,7 @@ rekreasi
 rekreasional
 rekreatif
 rekredensial
+rekriminatif
 rekristalisasi
 rekrut
 rekrutan
@@ -103536,6 +104697,7 @@ rekse
 reksigen
 rekstok
 reksus
+rekt
 rektal
 rektangular
 rektifikasi
@@ -103569,9 +104731,11 @@ relakan
 relaks
 relaksan
 relaksasi
+relaksatif
 relaktasi
 relang
 relap
+relaps
 relas
 relasi
 relasional
@@ -103585,9 +104749,11 @@ relativistik
 relativitas
 relau
 relawan
+relax
 relban
 relegasi
 relevan
+relevans
 relevansi
 reli
 reliabel
@@ -103662,6 +104828,7 @@ remi
 remiak
 remidi
 remigrasi
+remiks
 remiling
 remineralisasi
 reminisensi
@@ -103669,6 +104836,7 @@ remis
 remisi
 remitansi
 remitensi
+remix
 remne
 remnya
 remo
@@ -103677,6 +104845,7 @@ remoh
 remong
 remosan
 remot
+remount
 rempa
 rempah
 rempahi
@@ -103703,6 +104872,7 @@ remuk
 remukan
 remukkan
 remunerasi
+remuneratif
 remunggai
 remuni
 remunisipalisasi
@@ -103711,6 +104881,7 @@ rena
 renah
 renai
 renaisans
+renaissans
 renal
 renang
 renase
@@ -103849,8 +105020,10 @@ renoprotektif
 renovasi
 renovasian
 renovaskular
+rens
 renso
 renstra
+rent
 renta
 rentabilitas
 rentah
@@ -103935,6 +105108,7 @@ repeh
 repek
 repelan
 repelita
+repellent
 reperda
 repertoar
 repertorium
@@ -103981,10 +105155,12 @@ represif
 represinya
 represor
 represtasi
+reprint
 reprise
 repro
 reprobasi
 reproduksi
+reproduktif
 reprodusibilitas
 reprografi
 reprositas
@@ -104000,6 +105176,7 @@ repuh
 repuhan
 repui
 repulsi
+repulsif
 repulsor
 repung
 reput
@@ -104066,6 +105243,7 @@ resep
 resepan
 resepsi
 resepsionis
+resept
 reseptakel
 reseptif
 reseptor
@@ -104085,6 +105263,7 @@ resetan
 reshuffle
 resi
 residen
+residens
 residensi
 residensial
 residental
@@ -104105,6 +105284,7 @@ resinkronisasi
 resinol
 resinosis
 resipien
+resipiens
 resiprok
 resiprokal
 resiprokalitas
@@ -104117,6 +105297,7 @@ resistans
 resistansi
 resistat
 resisten
+resistens
 resistensi
 resistif
 resistin
@@ -104139,15 +105320,19 @@ resmob
 resolusi
 resolutif
 resonan
+resonans
 resonansi
 resonator
 resor
+resorb
 resorbsi
 resorpsi
 resorsinol
+resort
 resosialisasi
 respati
 respek
+respektif
 respirasi
 respirator
 respiratori
@@ -104180,8 +105365,11 @@ restu
 restui
 restung
 resu
+result
 resultan
 resume
+resumtif
+resurgent
 resurjensi
 resus
 resusitasi
@@ -104195,6 +105383,7 @@ retakan
 retaknya
 retal
 retaliasi
+retaliatif
 retap
 retardasi
 retas
@@ -104204,10 +105393,12 @@ retek
 reteng
 retenidos
 retensi
+retentif
 retentivitas
 retep
 retet
 reti
+reticent
 retih
 retikel
 retikuler
@@ -104264,12 +105455,14 @@ retroreflektif
 retroreflektivitas
 retroretinol
 retrospeksi
+retrospektif
 retroversi
 retroviral
 retrovirus
 retsina
 retta
 retur
+return
 retus
 reuhab
 reuhang
@@ -104285,18 +105478,23 @@ reundeuk
 reuni
 reunifikasi
 reunion
+rev
 revaksinasi
 revaluasi
 revans
 revegetasi
+revelatif
 reverberasi
 reversi
 reversibel
 reversibilitas
+reversif
+revert
 revetmen
 revisi
 revisian
 revisibilitas
+revisif
 revisionis
 revisionisme
 revitalisasi
@@ -104304,7 +105502,10 @@ reviu
 revival
 revivalisme
 revivifikasi
+revokatif
+revolt
 revolusi
+revolusif
 revolusioner
 revolusionis
 revolver
@@ -104312,6 +105513,7 @@ rewak
 rewan
 rewanda
 rewang
+reward
 rewayak
 reweh
 reweinamui
@@ -104323,7 +105525,14 @@ reyot
 rezeki
 rezekinya
 rezim
+rfid
+rfon
+rgan
+rgia
+rgo
+rgon
 rho
+rhomboid
 ria
 riadah
 riadat
@@ -104370,6 +105579,7 @@ ributkan
 rica
 ricau
 ricauan
+richard
 ricik
 ricikan
 ricis
@@ -104470,6 +105680,7 @@ rimpik
 rimpu
 rimpuh
 rimpung
+rims
 rimuk
 rimut
 rinai
@@ -104537,6 +105748,7 @@ ringsing
 rini
 rinitis
 rinjing
+rink
 rinofaringitis
 rinofima
 rinologi
@@ -104581,6 +105793,7 @@ ripparkab
 ripparko
 riprap
 riprip
+rips
 ripstok
 ripta
 ripu
@@ -104653,6 +105866,7 @@ ritualitas
 rituil
 ritul
 ritus
+ritz
 riuh
 riuk
 riul
@@ -104695,10 +105909,22 @@ rkud
 rkun
 rkuph
 rkuphhk
+rmah
+rmak
+rmat
 rme
+rmen
+rmik
+rmis
 rna
+rnase
+rnia
+rnik
+rnis
+rno
 roa
 roah
+roams
 roan
 roat
 roay
@@ -104711,6 +105937,7 @@ robek
 robekan
 robekkan
 robeko
+robert
 robo
 roboh
 robohan
@@ -104795,12 +106022,14 @@ roko
 rokok
 rokoknya
 rokrok
+roks
 rokupang
 rokwul
 rol
 rolade
 rolasan
 rolet
+rolex
 rolpres
 rolruhu
 rom
@@ -104811,6 +106040,8 @@ romang
 romanisasi
 romanistik
 romannya
+romanov
+romans
 romansa
 romanset
 romantik
@@ -104864,6 +106095,7 @@ romu
 romusa
 ron
 rona
+ronald
 ronata
 ronce
 roncean
@@ -104902,6 +106134,7 @@ roni
 ronjok
 ronki
 ronron
+rons
 ronsen
 ronta
 rontaan
@@ -104916,6 +106149,7 @@ ronut
 ronyeh
 ronyok
 room
+rooms
 roon
 ropang
 ropen
@@ -104968,6 +106202,7 @@ rotan
 rotasi
 rotasian
 rotasional
+rotatif
 rotator
 rotavapor
 rotavator
@@ -105024,6 +106259,11 @@ rsko
 rspad
 rsud
 rsup
+rtak
+rtam
+rtik
+rtis
+rtok
 rua
 ruadat
 ruah
@@ -105093,6 +106333,7 @@ rudi
 rudimen
 rudimenter
 rudin
+rudolf
 rudra
 rudraksa
 rudu
@@ -105199,6 +106440,7 @@ ruminan
 ruminansi
 ruminansia
 ruminasi
+ruminatif
 rumit
 rumitan
 rumkit
@@ -105219,6 +106461,7 @@ rumput
 rumputan
 rumputnya
 rumrum
+rums
 rumsong
 rumuk
 rumung
@@ -105279,6 +106522,8 @@ runjau
 runjung
 runjungan
 runjungnya
+runs
+runt
 runtai
 runtak
 runtas
@@ -105315,6 +106560,7 @@ rupawan
 rupbasan
 rupe
 rupee
+rupert
 rupi
 rupiah
 rupofobia
@@ -105413,6 +106659,11 @@ ruyung
 ruyungnya
 ruyup
 rwanda
+rya
+rye
+ryot
+ryu
+ryukyu
 saab
 saadah
 saadat
@@ -105530,6 +106781,7 @@ sadewa
 sadik
 sadin
 sading
+sadiq
 sadir
 sadiri
 sadis
@@ -105566,6 +106818,7 @@ safan
 safar
 safaran
 safari
+safeguard
 safi
 safih
 safinah
@@ -105781,6 +107034,7 @@ sakelat
 sakelek
 sakernas
 saketa
+sakh
 sakhawat
 sakhi
 sakhlat
@@ -105870,6 +107124,7 @@ salak
 salaka
 salakan
 salakati
+salakh
 salakop
 salalak
 salalau
@@ -105951,6 +107206,7 @@ salibis
 salibkan
 salibnya
 salibu
+salient
 salih
 salihah
 salihin
@@ -106027,6 +107283,7 @@ salrogan
 salsa
 salsal
 salsugin
+salt
 saltasi
 saltik
 salting
@@ -106062,6 +107319,7 @@ salwa
 salwar
 salwat
 salyaparwa
+salzburg
 sama
 samaan
 samad
@@ -106316,6 +107574,7 @@ sandaran
 sandarannya
 sandarkan
 sandarnya
+sandbox
 sandek
 sandekala
 sandel
@@ -106520,6 +107779,7 @@ sanjaya
 sanjo
 sanjung
 sanjungan
+sank
 sanke
 sanksi
 sanksinya
@@ -106531,6 +107791,7 @@ sanota
 sanra
 sanram
 sanrego
+sans
 sansai
 sansak
 sansana
@@ -106665,6 +107926,7 @@ saproplankton
 saprotan
 saprotrof
 saprozoit
+saps
 sapsap
 sapta
 saptadarma
@@ -107036,6 +108298,7 @@ satunya
 satupadu
 satupun
 saturasi
+saturn
 saturnus
 saturometer
 satwa
@@ -107091,6 +108354,7 @@ sautamoli
 sauvinis
 sauvinisme
 sauvinistis
+sav
 savan
 savana
 savang
@@ -107188,8 +108452,22 @@ sbian
 sbkri
 sbpi
 sbu
+scaffold
+scald
+scalp
+scams
+scarf
+scent
 schadenfreude
+schatz
+schizoid
+schmaltz
 schutzstaffel
+scold
+scoreboard
+scorn
+sculp
+scums
 sda
 sdbi
 sdit
@@ -107241,6 +108519,7 @@ seamatir
 seambisi
 seampuh
 seampul
+seams
 seandainya
 seandal
 seaneh
@@ -107733,6 +109012,7 @@ seemak
 seember
 seemosi
 seempuk
+seems
 seenak
 seenaknya
 seencer
@@ -108308,6 +109588,7 @@ sekreta
 sekretariat
 sekretaris
 sekretarisnya
+sekretif
 sekretin
 sekretnya
 sekretom
@@ -108346,6 +109627,7 @@ seksualisasi
 seksualitas
 seksualnya
 seksupar
+sekt
 sektarian
 sektarianisme
 sekte
@@ -108411,6 +109693,7 @@ sekutu
 sekutuk
 sekutukan
 sekutunya
+sekvens
 sekwan
 sekwilda
 sel
@@ -108560,6 +109843,7 @@ seleguri
 seleh
 seleher
 selejang
+selek
 selekahnya
 selekas
 selekasnya
@@ -108659,6 +109943,7 @@ selewakur
 selewat
 seleweng
 selewer
+self
 selfing
 seli
 selia
@@ -109353,6 +110638,7 @@ sendelan
 sendeng
 sendentari
 sender
+senderan
 senderik
 sendero
 senderung
@@ -109556,6 +110842,7 @@ senoyong
 senozoikum
 senpi
 senpira
+sens
 sensasi
 sensasional
 sensasionalis
@@ -109585,6 +110872,7 @@ sensualitas
 sensur
 sensuran
 sensus
+sent
 senta
 sentada
 sentadu
@@ -109606,6 +110894,7 @@ sentausa
 sente
 sentenarian
 senteng
+sentens
 senter
 senteri
 senterpor
@@ -109614,6 +110903,7 @@ senti
 sentiabu
 sentiare
 sentiasa
+sentient
 sentigi
 sentigram
 sentik
@@ -109762,6 +111052,7 @@ separa
 separah
 separas
 separasi
+separatif
 separatis
 separatisme
 separbang
@@ -109986,6 +111277,7 @@ seprit
 seprofesi
 seprovinsi
 sepsis
+sept
 septa
 septat
 september
@@ -110153,6 +111445,7 @@ serawo
 serawung
 seraya
 serayu
+serb
 serba
 serbaada
 serbaakal
@@ -110266,6 +111559,7 @@ seret
 seretan
 seretonin
 seretung
+serf
 sergab
 sergah
 sergam
@@ -110413,6 +111707,7 @@ serpai
 serpas
 serpay
 serpens
+serpent
 serpentina
 serpentinisasi
 serpih
@@ -111033,16 +112328,33 @@ sga
 sgi
 sgo
 sgot
+shadiq
+shafaq
+shafiq
 shalat
+shams
+shank
+shelf
 sherry
+shield
+shims
 shinto
 shio
+shirt
+shiv
+shoebox
 sholat
 sholawat
 sholeh
 sholeha
 sholehah
+shorn
+short
+shrank
+shrink
+shrunk
 shu
+shunt
 sia
 siaan
 siaga
@@ -111153,6 +112465,7 @@ sibumbun
 sibur
 sibusuk
 sibut
+sibyl
 sic
 sice
 sicerek
@@ -111244,10 +112557,12 @@ sigit
 sigma
 sigmat
 sigmet
+sigmoid
 sigmoidoskopi
 signifikan
 signifikansi
 signifikasi
+signifikatif
 signus
 sigot
 siguguk
@@ -111420,6 +112735,8 @@ silawua
 sildenafil
 silempukau
 silengah
+silens
+silent
 silepsis
 silet
 sili
@@ -111455,6 +112772,7 @@ silitonga
 siliu
 silium
 siliwangi
+silk
 silkan
 silkati
 silo
@@ -111615,6 +112933,7 @@ simpetal
 simping
 simpir
 simpleks
+simplex
 simplifikasi
 simplikasi
 simplikatif
@@ -111645,6 +112964,7 @@ simtomatologi
 simtotermal
 simulakra
 simulasi
+simulatif
 simulator
 simulfiks
 simultan
@@ -111714,6 +113034,7 @@ sindur
 sineas
 sinefili
 sinefilia
+sinekdochs
 sinekdoke
 sinekia
 sinekologi
@@ -111842,6 +113163,7 @@ sinjai
 sinjang
 sinjilong
 sinjou
+sink
 sinka
 sinkarp
 sinklastik
@@ -111898,6 +113220,7 @@ sinovitas
 sinovitis
 sinowau
 sinrili
+sins
 sinse
 sinsepalus
 sinsitium
@@ -111908,6 +113231,7 @@ sintagmatik
 sintagmatis
 sintagmem
 sintak
+sintaks
 sintaksis
 sintaksisnya
 sintaktik
@@ -112016,6 +113340,7 @@ sipro
 siprofloksasin
 siproheptadina
 siprus
+sips
 sipsela
 sipsn
 sipss
@@ -112299,6 +113624,7 @@ situlah
 situmti
 situn
 situs
+sitz
 sitzkrieg
 siu
 siuh
@@ -112348,6 +113674,7 @@ siwilen
 siwo
 siwol
 siwur
+six
 siyak
 siyer
 sizigi
@@ -112376,6 +113703,7 @@ skansor
 skapula
 skar
 skarifikasi
+skateboard
 skatofagus
 skatola
 skatologi
@@ -112412,10 +113740,13 @@ skih
 skilot
 skilu
 skim
+skims
+skink
 skiofilia
 skiofobia
 skip
 skiping
+skirt
 skis
 skisma
 skisolisigen
@@ -112483,8 +113814,10 @@ skrin
 skrining
 skrip
 skripofili
+skrips
 skripsi
 skripsinya
+skript
 skriptofobia
 skriptorium
 skripturalis
@@ -112501,9 +113834,11 @@ skuamosa
 skuas
 skuat
 skuba
+skulk
 skulptor
 skumptk
 skun
+skunk
 skuos
 skurvi
 skutela
@@ -112519,7 +113854,9 @@ slagrum
 slah
 slalom
 slamet
+slams
 slang
+slav
 slavia
 sleber
 slebor
@@ -112530,19 +113867,23 @@ slela
 sleman
 slempetan
 slendro
+slengean
 slenger
 slentong
 slepan
 slepen
+slept
 slera
 sli
 sliding
 sliker
 sliket
 slimpat
+slims
 slimur
 slindet
 sling
+slink
 slip
 slipe
 sliring
@@ -112558,13 +113899,18 @@ slot
 slovenia
 slowakia
 slta
+slums
+slunk
 sluri
 sma
 smait
 smalb
+smallpox
 smarakata
+smart
 smea
 smegma
+smelt
 smelter
 smep
 smes
@@ -112578,6 +113924,7 @@ smoking
 smpit
 smsi
 smta
+snaps
 snatch
 sni
 snob
@@ -112586,6 +113933,8 @@ snoker
 snooker
 snorkel
 snorkeling
+snort
+snowboard
 soa
 soak
 soal
@@ -112593,6 +113942,7 @@ soalan
 soalkan
 soalnya
 soang
+soapbox
 soarma
 soaya
 sob
@@ -112707,6 +114057,7 @@ sokosiwa
 sokotolu
 sokotra
 sokrates
+soks
 soksi
 soku
 sokul
@@ -112727,6 +114078,7 @@ solasodin
 solasodina
 solat
 solawat
+sold
 soldadu
 solder
 solderan
@@ -112798,6 +114150,7 @@ solutif
 solvabilitas
 solvasi
 solven
+solvent
 solyanka
 som
 soma
@@ -112933,6 +114286,7 @@ sonom
 sonometer
 sonor
 sonoran
+sons
 sonsolong
 sonson
 sonta
@@ -113030,6 +114384,7 @@ sorot
 sorotan
 soroti
 sorsor
+sort
 sortana
 sortasi
 sortir
@@ -113131,7 +114486,10 @@ souk
 soum
 soumusino
 soun
+soundboard
+soundbox
 souraja
+southern
 souvenir
 souvlaki
 soviar
@@ -113146,6 +114504,7 @@ sowe
 sowito
 sowiwa
 sowo
+sox
 soya
 soyak
 soyang
@@ -113163,14 +114522,17 @@ spalasi
 spald
 spalek
 spam
+spams
 span
 spanakopita
 spandeks
+spandex
 spanduk
 spanel
 spaneng
 spaniel
 spaning
+spank
 spanram
 spanyol
 spap
@@ -113194,6 +114556,7 @@ spatula
 spbe
 spbklu
 spbu
+speaker
 spedometer
 spek
 spektakel
@@ -113230,8 +114593,11 @@ spekulator
 spekulum
 speleolog
 speleologi
+spelt
 spelter
 spelunker
+spent
+sperm
 sperma
 spermanya
 spermaseti
@@ -113249,6 +114615,7 @@ spermatozoa
 spermatozoid
 spermisida
 spermofobia
+sperms
 spers
 spesartin
 spesi
@@ -113263,6 +114630,7 @@ spesifikasi
 spesifisitas
 spesimen
 spet
+spheroid
 sphinx
 spi
 spib
@@ -113309,9 +114677,12 @@ spiroplasma
 spirulina
 spisatus
 spit
+spitz
+spiv
 spklu
 splenektomi
 splenomegali
+splint
 splu
 spmi
 spodumen
@@ -113355,18 +114726,24 @@ sportivitas
 sporulasi
 spot
 sppu
+sprei
 sprin
 sprindik
 spring
 sprint
 sprinter
 spripim
+spritz
 spsi
 spuit
+spunk
 spur
+spurt
 sputnik
 sputum
 squat
+squint
+squirt
 srabedan
 sragdara
 sragen
@@ -113447,6 +114824,7 @@ stafsus
 stagflasi
 stagnan
 stagnasi
+stagnatif
 stai
 stain
 stakato
@@ -113459,6 +114837,7 @@ stalaktit
 stalin
 stalinis
 stalinisme
+stalk
 stalon
 stamba
 stambom
@@ -113477,8 +114856,10 @@ standard
 standardisasi
 standarisasi
 standart
+stanford
 stang
 staniosis
+stank
 stanplat
 stanum
 stanza
@@ -113500,6 +114881,7 @@ staterium
 statif
 statik
 statika
+statiks
 statin
 statis
 statisme
@@ -113518,6 +114900,8 @@ statuter
 statutori
 staurofobia
 stauroskop
+staycation
+steampunk
 stearat
 stearin
 steatit
@@ -113543,6 +114927,7 @@ stembusakkoord
 stemma
 stempel
 stempelan
+stems
 sten
 stenan
 stengun
@@ -113599,6 +114984,7 @@ sterilisasi
 sterilisator
 sterilitas
 sterkobilin
+stern
 sternit
 sterno
 sternokleidomastoid
@@ -113612,6 +114998,8 @@ stetoskop
 stevador
 stevia
 steviosida
+steward
+stewart
 stia
 stibium
 stibnit
@@ -113630,6 +115018,7 @@ stiker
 stikerisasi
 stikes
 stikom
+stiks
 stilasi
 stilb
 stilbestrol
@@ -113642,6 +115031,7 @@ stilistika
 stilistis
 stilograf
 stiloid
+stilt
 stilus
 stiming
 stimulan
@@ -113653,10 +115043,13 @@ stimuli
 stimulisasi
 stimulus
 stin
+stink
+stint
 stip
 stipendium
 stipul
 stipulasi
+stipulatif
 stirena
 stirofoam
 stkip
@@ -113700,7 +115093,10 @@ stopkeran
 stopkontak
 stoples
 stori
+storm
 stormking
+storms
+storyboard
 stovia
 stra
 strabismus
@@ -113708,6 +115104,8 @@ strabotomi
 strain
 stranas
 strangulasi
+straps
+strasburg
 strata
 strategem
 strategi
@@ -113744,6 +115142,7 @@ striker
 striktur
 strimin
 stringendo
+stringent
 strip
 striptis
 stroberi
@@ -113761,6 +115160,7 @@ stromatolit
 stromboli
 strombolian
 stromking
+strongbox
 strongking
 stronsium
 strontium
@@ -113776,12 +115176,15 @@ strukturnya
 struma
 stsi
 sttal
+stuart
 studen
 studi
 studinya
 studio
 stuko
 stum
+stunk
+stunt
 stup
 stupa
 stupika
@@ -113890,6 +115293,7 @@ subjektif
 subjektivisme
 subjektivitas
 subjudul
+subjungtif
 subkatai
 subkategori
 subkategorisasi
@@ -113916,6 +115320,7 @@ subletal
 sublim
 sublimasi
 sublimat
+sublimatif
 sublisensi
 sublitoral
 subluksasi
@@ -113977,6 +115382,7 @@ subspesialis
 subspesialisasi
 subspesies
 substandar
+substans
 substansi
 substansia
 substansial
@@ -114013,16 +115419,19 @@ subun
 subunit
 subunsur
 subur
+suburb
 suburban
 suburbanisasi
 subversi
 subversif
+subvert
 subwilayah
 subwufer
 subyek
 subyektif
 subyektivisme
 subzona
+succulent
 suceng
 suci
 sucihama
@@ -114068,6 +115477,7 @@ suf
 sufah
 sufal
 sufel
+suffix
 sufi
 sufiks
 sufiksasi
@@ -114256,6 +115666,7 @@ sulingjar
 sulit
 sulitnya
 suliwer
+sulk
 sulkus
 sulo
 suloh
@@ -114369,6 +115780,8 @@ sumpit
 sumpitan
 sumpok
 sumpring
+sumringah
+sums
 sumsel
 sumsum
 sumteng
@@ -114479,10 +115892,12 @@ suni
 suniyalayu
 sunjam
 sunjum
+sunk
 sunlapa
 sunmori
 sunnah
 sunop
+suns
 sunten
 sunti
 suntiabu
@@ -114515,6 +115930,7 @@ super
 superadmin
 superadministrator
 superantioksidan
+superb
 superbenua
 superblok
 superbulan
@@ -114588,10 +116004,12 @@ supit
 suplai
 suplemen
 suplementasi
+suplementatif
 suplesi
 supletoar
 suplinasi
 suplir
+suport
 suporter
 suportif
 supositoria
@@ -114617,6 +116035,7 @@ supresi
 supresif
 supresor
 supu
+supuratif
 sur
 sura
 surabaya
@@ -114650,7 +116069,9 @@ surealisme
 surek
 surel
 suren
+surf
 surfaktan
+surfboard
 surga
 surgaloka
 surgawi
@@ -114667,12 +116088,14 @@ suriname
 suring
 suris
 surjan
+surmount
 surmuk
 suro
 surogasi
 surogat
 surplus
 surpres
+surtax
 surtis
 suru
 suruak
@@ -114715,11 +116138,14 @@ susilalesi
 susilat
 susilawan
 suskalak
+suskeptif
 suslapa
 suspek
 suspender
 suspensi
+suspensif
 sustainabilitas
+sustentatif
 suster
 susteran
 susti
@@ -114858,6 +116284,7 @@ swanahi
 swanama
 swanggi
 swanilai
+swank
 swansrai
 swanyala
 swap
@@ -114877,6 +116304,7 @@ swaregulasi
 swarga
 swariwayat
 swarloka
+swarm
 swasaji
 swasembada
 swasensor
@@ -114900,19 +116328,25 @@ swed
 swedia
 sweepstake
 swempak
+swept
 sweter
 swike
 swimpak
+swims
 swipoa
 swiss
 switer
+sword
+sworn
 swot
 syabah
 syaban
 syabas
 syafaat
 syafakat
+syafaq
 syafii
+syafiq
 syafkah
 syagar
 syah
@@ -114941,6 +116375,7 @@ syaka
 syakar
 syakban
 syakduf
+syakh
 syakhsi
 syaki
 syakir
@@ -115012,6 +116447,7 @@ syio
 syirik
 syiwa
 syiwaratri
+syntax
 syodo
 syogun
 syojo
@@ -115041,6 +116477,7 @@ syuriken
 syuro
 syuruk
 syuting
+syuyukh
 taa
 taadud
 taah
@@ -115108,6 +116545,7 @@ tabib
 tabii
 tabiin
 tabik
+tabikh
 tabing
 tabingkur
 tabir
@@ -115140,6 +116578,7 @@ tabulahan
 tabulampot
 tabular
 tabulasi
+tabulatif
 tabulator
 tabulatur
 tabulin
@@ -115515,6 +116954,7 @@ takfiri
 takfirisme
 takfokus
 takgra
+takh
 takhadir
 takharmonis
 takhayul
@@ -115614,6 +117054,7 @@ takrestriktif
 takrif
 takrim
 takrir
+taks
 taksa
 taksabar
 taksadar
@@ -115657,6 +117098,7 @@ taksubur
 taksuci
 taksuka
 taksusila
+takt
 taktaat
 taktahan
 taktahu
@@ -115684,6 +117126,7 @@ taktertib
 taktetap
 taktik
 taktikal
+taktiks
 taktil
 taktis
 taktransitif
@@ -115749,6 +117192,7 @@ talapok
 talapua
 talapuk
 talapung
+talaq
 talar
 talas
 talasak
@@ -115781,6 +117225,7 @@ talempong
 talen
 talenan
 talenga
+talent
 talenta
 taleot
 taler
@@ -115815,6 +117260,7 @@ talium
 taliya
 talk
 talka
+talkatif
 talkin
 talkop
 talmud
@@ -116013,6 +117459,7 @@ tampungan
 tampungas
 tampus
 tamra
+tams
 tamsil
 tamsilan
 tamsilnya
@@ -116127,6 +117574,7 @@ tangdo
 tangeh
 tangen
 tangensial
+tangent
 tangentialitas
 tangerang
 tangga
@@ -116280,6 +117728,7 @@ tanoturan
 tanpa
 tanrasula
 tanrik
+tans
 tansi
 tansuara
 tantaju
@@ -116389,6 +117838,7 @@ tapong
 tapongan
 tapotemen
 taprofit
+taps
 tapsi
 tapsilog
 taptibau
@@ -116483,6 +117933,7 @@ tarintin
 tarinya
 tarip
 taripang
+tariq
 tariqat
 taris
 tarite
@@ -116514,6 +117965,7 @@ tarra
 tarsal
 tarsius
 tarsus
+tart
 tartan
 tartar
 tartil
@@ -116669,6 +118121,7 @@ tauco
 taufah
 taufan
 taufik
+taufiq
 tauge
 tauh
 tauhid
@@ -116684,6 +118137,7 @@ taumatrope
 taun
 taunapu
 taung
+taunt
 taup
 taupe
 taur
@@ -116715,7 +118169,9 @@ tautonomi
 tautotes
 tautozonal
 tauwa
+tav
 tava
+tavern
 tavieng
 tawa
 tawadu
@@ -116760,6 +118216,7 @@ tawu
 tawung
 tawur
 tawuran
+tax
 taya
 tayamum
 tayang
@@ -116788,12 +118245,14 @@ tbbbi
 tbi
 tbilisi
 tbo
+tchaikovsky
 tdi
 tdo
 tdup
 tea
 teakanasi
 teamban
+teams
 tean
 tear
 teater
@@ -116881,6 +118340,7 @@ tedong
 teduh
 teduhan
 tedung
+teems
 tefanma
 tefaro
 tefeu
@@ -117066,6 +118526,7 @@ tekstualitas
 tekstular
 tekstur
 tekstural
+tekt
 tekte
 tektek
 tektit
@@ -117147,6 +118608,7 @@ telatah
 telatap
 telaten
 telau
+telaviv
 telawungan
 telayan
 telayos
@@ -117162,6 +118624,7 @@ teledeteksi
 teledor
 teledrama
 telefarmasi
+telefax
 telefilm
 telefon
 telefoni
@@ -117258,6 +118721,7 @@ televisi
 televisinya
 telewate
 telewicara
+telex
 telfon
 telgram
 teli
@@ -117569,6 +119033,7 @@ temporomandibular
 temporu
 tempoyak
 tempoyan
+tempt
 tempua
 tempuh
 tempuhan
@@ -117793,6 +119258,7 @@ tensi
 tensimeter
 tensiometer
 tensor
+tent
 tentakel
 tentamen
 tentang
@@ -119820,6 +121286,7 @@ termimpi
 termin
 terminal
 terminasi
+terminatif
 terminator
 termineralisasi
 terminimalkan
@@ -119895,6 +121362,7 @@ termoterapi
 termotivasi
 termotoleran
 termotropisme
+terms
 termuat
 termuda
 termudah
@@ -119905,6 +121373,7 @@ termurnikan
 termutakhir
 termutakhirkan
 termutasi
+tern
 terna
 ternahak
 ternajisi
@@ -121225,6 +122694,7 @@ tewaskan
 tewek
 tewini
 tewuwuk
+texmex
 teya
 teyan
 tezi
@@ -121234,13 +122704,22 @@ tha
 thai
 thaif
 thailand
+thank
+thariq
 thariqat
 therawada
 theremin
 thereminis
 theta
 thimphu
+think
+third
+thorax
 thoriqot
+thorn
+threshold
+thrums
+thyroid
 tiada
 tiadalah
 tiadanya
@@ -121415,6 +122894,7 @@ tilong
 tilosa
 tilosin
 tilosis
+tilt
 tiltmeter
 tilude
 tilumangga
@@ -121573,6 +123053,7 @@ tindas
 tindasan
 tindasnya
 tindawan
+tinderbox
 tindih
 tindihan
 tindihkan
@@ -121671,6 +123152,8 @@ tinombo
 tinontong
 tinorangsak
 tinoransak
+tins
+tint
 tinta
 tintalah
 tintanya
@@ -122023,6 +123506,7 @@ tokong
 tokonya
 tokosa
 tokotrienol
+toks
 toksemia
 toksifobia
 toksigen
@@ -122067,12 +123551,14 @@ tolas
 tolato
 tolawo
 tolban
+told
 toleat
 tolegu
 toleh
 tolehan
 tolerabilitas
 toleran
+tolerans
 toleransi
 tolerir
 toli
@@ -122289,6 +123775,7 @@ tonometer
 tonometri
 tonoplas
 tonra
+tons
 tonsawang
 tonsea
 tonsil
@@ -122312,6 +123799,7 @@ tonus
 tonyoh
 tonyong
 tonyu
+toolbox
 toon
 top
 topabas
@@ -122322,6 +123810,7 @@ topan
 topang
 topangan
 topas
+topaz
 topdal
 topek
 topembuni
@@ -122354,6 +123843,7 @@ topong
 toponimi
 toposentrik
 toppi
+tops
 tor
 tora
 torah
@@ -122383,6 +123873,7 @@ torida
 torisalo
 torium
 torka
+torn
 tornado
 torne
 tornedos
@@ -122540,6 +124031,7 @@ trakeostomi
 trakom
 trakoma
 traksi
+trakt
 traktasi
 traktat
 traktir
@@ -122550,6 +124042,7 @@ tram
 trama
 trampil
 trampolin
+trams
 tramtib
 tramtibum
 tran
@@ -122572,6 +124065,7 @@ transduksi
 transduser
 transedentalisme
 transek
+transeks
 transeksual
 transeksualisme
 transenden
@@ -122589,7 +124083,9 @@ transferens
 transferensi
 transferin
 transfigurasi
+transfix
 transfobia
+transform
 transforman
 transformasi
 transformasional
@@ -122604,9 +124100,11 @@ transgender
 transgenik
 transglutaminase
 transgresi
+transgresif
 transhistoris
 transhumanisme
 transien
+transient
 transiluminasi
 transinisibilitas
 transinternalisasi
@@ -122628,6 +124126,7 @@ transkranial
 transkreasi
 transkrip
 transkripsi
+transkript
 transkriptase
 transkriptomika
 transkultural
@@ -122635,9 +124134,11 @@ transkulturasi
 transkutan
 translasi
 translasional
+translatif
 transliterasi
 translok
 translokasi
+translucent
 translusen
 translusens
 translusidius
@@ -122647,6 +124148,7 @@ transmigrasi
 transmigrasilokal
 transmisi
 transmisibilitas
+transmisif
 transmisivitas
 transmisometer
 transmitan
@@ -122656,21 +124158,26 @@ transmiter
 transmitivitas
 transmogrifikasi
 transmutasi
+transmutatif
 transnasional
 transnasionalisme
 transom
 transonik
 transovarial
 transparan
+transparans
 transparansi
 transpersonal
 transpirasi
+transpiratif
 transplantasi
 transpolitan
 transponase
 transponder
 transpor
+transport
 transportasi
+transportatif
 transportir
 transpos
 transposisi
@@ -122692,6 +124199,7 @@ trap
 trapesium
 trapezius
 trapezoid
+traps
 trapunto
 trapus
 tras
@@ -122851,6 +124359,7 @@ trikotomi
 trikromasi
 trikromat
 trikromatik
+triks
 trikuriasis
 trikuspid
 tril
@@ -122912,6 +124421,7 @@ tripitaka
 triplek
 tripleks
 triplet
+triplex
 tripliek
 triplik
 triploblastik
@@ -122986,6 +124496,7 @@ triwikrama
 triwindu
 triwulan
 triwulanan
+trix
 trobas
 trocot
 trofalaksis
@@ -123064,6 +124575,7 @@ truf
 truisme
 truk
 truknya
+trunk
 truntum
 trusa
 trutuk
@@ -123458,6 +124970,7 @@ tumtam
 tumtum
 tumu
 tumule
+tumult
 tumungkul
 tumus
 tumut
@@ -123609,6 +125122,7 @@ tunjukkan
 tunjul
 tunjung
 tuno
+tuns
 tunsayang
 tuntas
 tuntaskan
@@ -123670,10 +125184,13 @@ turbonen
 turbulen
 turbulens
 turbulensi
+turbulent
+turd
 ture
 turean
 turen
 turetogo
+turf
 turfat
 turgab
 turgid
@@ -123699,6 +125216,7 @@ turku
 turkuois
 turlap
 turmalin
+turn
 turnamen
 turne
 turnedo
@@ -123817,6 +125335,11 @@ twindemik
 twit
 twitan
 tyetni
+typhoid
+tzar
+tzarina
+tzatziki
+tzigane
 uad
 uai
 uak
@@ -123944,7 +125467,13 @@ udur
 udut
 udutan
 uea
+uefa
 uek
+uel
+uen
+uer
+ues
+uet
 ueu
 ufit
 ufo
@@ -124143,10 +125672,12 @@ ulp
 ulpik
 ulser
 ulserasi
+ulseratif
 ulserogenik
 ultah
 ulti
 ultima
+ultimatif
 ultimatum
 ultimo
 ultimogenitur
@@ -124332,6 +125863,7 @@ unama
 unand
 unas
 unbk
+unbox
 uncal
 uncam
 uncang
@@ -124362,6 +125894,7 @@ undar
 undas
 unde
 undelacu
+underworld
 undi
 undian
 undiknas
@@ -124372,6 +125905,7 @@ unduh
 unduhan
 unduk
 undulasi
+undulatif
 undulatus
 undung
 undur
@@ -124443,6 +125977,7 @@ unida
 unidimensional
 unidireksional
 unifikasi
+unifikatif
 uniflora
 uniform
 uniformitarianisme
@@ -124452,6 +125987,7 @@ unik
 unikameral
 unikameralisme
 unikorn
+uniks
 unila
 unilateral
 unilateralisme
@@ -124496,6 +126032,7 @@ universiter
 universitet
 universum
 univoltin
+unix
 unj
 unja
 unjak
@@ -124592,7 +126129,14 @@ unyai
 unyil
 unyu
 unyut
+uok
+uol
+uom
+uon
 uongku
+uor
+uos
+uot
 upa
 upaboga
 upacara
@@ -124643,6 +126187,7 @@ upf
 upg
 upgk
 uph
+uphold
 upi
 upih
 upihnya
@@ -124672,6 +126217,7 @@ upuko
 upun
 upunainyi
 upus
+upward
 upz
 ura
 uraemia
@@ -124747,7 +126293,9 @@ uretroskopi
 uretrotomi
 ureum
 urgen
+urgens
 urgensi
+urgent
 uri
 uria
 urian
@@ -124775,6 +126323,7 @@ urit
 urita
 uritan
 urjok
+urn
 urna
 urobilin
 urobilinogen
@@ -124913,6 +126462,7 @@ usuma
 usung
 usungan
 usur
+usurpatif
 usus
 ususnya
 usut
@@ -125021,6 +126571,10 @@ uwuk
 uwul
 uwungan
 uwur
+uxor
+uxorial
+uxorilokal
+uxoris
 uyang
 uyas
 uyau
@@ -125071,8 +126625,10 @@ vakatur
 vakbon
 vakerin
 vakin
+vaks
 vaksin
 vaksinasi
+vaksinatif
 vaksinator
 vaksinofobia
 vaksinolog
@@ -125085,6 +126641,7 @@ vakuolisasi
 valalan
 valas
 valekula
+valens
 valensi
 valentin
 valentine
@@ -125094,6 +126651,7 @@ valevale
 valgus
 valid
 validasi
+validatif
 validator
 validitas
 validkan
@@ -125119,11 +126677,13 @@ vandalisme
 vandalistis
 vandel
 vangka
+vanguard
 vani
 vanila
 vanili
 vanilin
 vankomisin
+vans
 vanuatu
 vape
 vaporimeter
@@ -125180,7 +126740,10 @@ vatrusyka
 vatu
 vatulabara
 vaucer
+vault
+vaunt
 vaut
+vav
 vavu
 vavuk
 vavura
@@ -125203,6 +126766,7 @@ vegetatifnya
 vehofobia
 vei
 veksilologi
+vekt
 vektor
 vela
 velamentum
@@ -125229,6 +126793,7 @@ venalitas
 venasi
 venda
 vendeta
+vendikatif
 vendor
 veneer
 venesia
@@ -125243,6 +126808,7 @@ vent
 ventifak
 ventil
 ventilasi
+ventilatif
 ventilator
 venting
 ventral
@@ -125263,6 +126829,7 @@ venus
 venustrafobia
 ver
 verano
+verb
 verba
 verbal
 verbalisan
@@ -125280,6 +126847,7 @@ verdigris
 verdoflavin
 verifikasi
 verifikasionisme
+verifikatif
 verifikator
 verifikatur
 veritisme
@@ -125357,6 +126925,7 @@ vial
 viatis
 vibran
 vibrasi
+vibratif
 vibrato
 vibrator
 vibrio
@@ -125410,14 +126979,19 @@ vinase
 vincent
 vindalo
 vindikasi
+vindikatif
 vinil
 vinometer
 vinti
 vinvehu
 vinyet
+vinyl
 viol
 viola
+violatif
 violces
+violens
+violent
 violet
 violin
 violinis
@@ -125455,7 +127029,9 @@ virtualisasi
 virtualitas
 virtuoso
 virulen
+virulens
 virulensi
+virulent
 virulifer
 virus
 virusidal
@@ -125510,6 +127086,7 @@ vitrikofobia
 vitrin
 vitrinit
 vitriol
+vituperatif
 vitvitin
 viudata
 vivarium
@@ -125529,6 +127106,7 @@ voc
 vocer
 vod
 vodka
+voicebox
 void
 voile
 vokabularium
@@ -125545,11 +127123,13 @@ voksel
 volalitas
 volan
 volans
+volatif
 volatil
 volatilisasi
 volatilitas
 voli
 volisi
+volitif
 volksrad
 volt
 voltameter
@@ -125568,6 +127148,7 @@ volunterisme
 volunteristik
 volutin
 vomer
+vomitatif
 vonis
 vonisnya
 voorheen
@@ -125576,10 +127157,12 @@ vopo
 vorno
 vorstenlanden
 vorteks
+vortex
 vortisitas
 voting
 votum
 voucer
+vox
 voyeur
 voyeurisme
 vrah
@@ -125597,6 +127180,7 @@ vulkan
 vulkanik
 vulkanis
 vulkanisasi
+vulkanisatif
 vulkanisir
 vulkanisme
 vulkanolog
@@ -125832,6 +127416,7 @@ walatung
 walau
 walaupun
 walawa
+wald
 waled
 waledan
 waleh
@@ -125870,6 +127455,7 @@ walipuhun
 walir
 waliullah
 waliyolo
+walk
 walkot
 wallahi
 wallahualam
@@ -125884,6 +127470,7 @@ walrus
 wals
 walsa
 walsus
+waltz
 walubi
 waluh
 waluku
@@ -125963,6 +127550,7 @@ wano
 wanodya
 wanprestasi
 wanra
+wans
 wansa
 wantah
 wantahan
@@ -126010,6 +127598,7 @@ waren
 wareng
 wares
 warfarin
+warg
 warga
 warganegara
 warganegaranya
@@ -126040,7 +127629,9 @@ warkat
 warkop
 warlok
 warlon
+warm
 warmob
+warn
 warna
 warnai
 warnanya
@@ -126058,6 +127649,7 @@ warsawa
 warsiki
 warsun
 warsuyain
+wart
 warta
 wartadara
 wartakan
@@ -126163,6 +127755,7 @@ watunge
 wau
 waul
 wauwuu
+wav
 wavenan
 wawa
 wawacan
@@ -126195,6 +127788,7 @@ wawoleda
 wawomuda
 wawoni
 wawu
+wax
 way
 waya
 wayak
@@ -126261,6 +127855,7 @@ welaran
 welas
 welasan
 welat
+weld
 weleka
 welela
 weleng
@@ -126269,8 +127864,10 @@ weling
 welingan
 welirang
 welit
+welk
 welkei
 welo
+welt
 weltanschauung
 welter
 welut
@@ -126284,10 +127881,12 @@ wenges
 wengker
 wengkon
 wenika
+went
 wenter
 wentih
 weo
 wepeuna
+wept
 wera
 werak
 werangka
@@ -126320,6 +127919,7 @@ wesel
 weselbor
 wesi
 wesket
+western
 westernis
 westernisasi
 wet
@@ -126344,6 +127944,12 @@ wewewa
 wewka
 wewnegen
 wezun
+wharf
+whelm
+whelp
+whiteboard
+whiz
+whizz
 wiaoe
 wiau
 wib
@@ -126375,6 +127981,8 @@ widyakarya
 widyalaya
 widyaprada
 widyawisata
+wield
+wifi
 wifik
 wig
 wigata
@@ -126415,6 +128023,7 @@ wilayahan
 wilayahnya
 wilayat
 wilayatulhisbah
+wild
 wilemit
 wili
 wilimonu
@@ -126422,6 +128031,7 @@ wilis
 wilmana
 wiloma
 wilsus
+wilt
 wilun
 wilwatikta
 wimana
@@ -126430,6 +128040,7 @@ wina
 winalu
 winaya
 windesi
+windex
 windhoek
 windu
 winenga
@@ -126443,6 +128054,8 @@ winglet
 wini
 winih
 winira
+wink
+wins
 winta
 winter
 winterkil
@@ -126518,9 +128131,11 @@ wita
 witari
 witel
 witerit
+withhold
 witir
 witisisme
 witu
+witz
 wiup
 wiupk
 wiur
@@ -126541,6 +128156,7 @@ wiyaga
 wiyagar
 wiyasa
 wiyata
+wizard
 wizurai
 wna
 wni
@@ -126564,6 +128180,7 @@ wolai
 wolanda
 wolani
 wole
+wolf
 wolfis
 wolfram
 wolia
@@ -126591,6 +128208,7 @@ wongwa
 wonogiri
 wonom
 wonosobo
+wont
 wonti
 wonton
 wonuwo
@@ -126602,13 +128220,20 @@ wor
 wora
 woran
 worawari
+word
 wore
 woria
 woriasi
 workaholic
+workbox
+world
+worm
+worms
+worn
 woroagi
 worok
 woromo
+wort
 wortel
 wosa
 wosi
@@ -126631,6 +128256,7 @@ wppe
 wppnri
 wput
 wrang
+wraps
 wrasani
 wraspati
 wreda
@@ -126724,6 +128350,7 @@ wuyang
 wuyungan
 xantat
 xantelesma
+xanten
 xantena
 xantin
 xantina
@@ -126737,6 +128364,7 @@ xenoblas
 xenofili
 xenofilia
 xenofobia
+xenogami
 xenogenesis
 xenogenetik
 xenoglosia
@@ -126759,11 +128387,13 @@ xerofobia
 xeroftalmia
 xerografi
 xerokasi
+xerokopi
 xeromorf
 xeroser
 xerosis
 xerostomia
 xeroterm
+xerox
 xiaoren
 xifisternum
 xifoid
@@ -126788,8 +128418,10 @@ xilonit
 xilosa
 xilotomi
 xilulosa
+xiphoid
 xirofobia
 xister
+xyphoid
 yaahowu
 yabakwas
 yabanda
@@ -126877,6 +128509,7 @@ yame
 yamna
 yamoussoukro
 yampung
+yams
 yamtuan
 yamuding
 yamueti
@@ -126896,6 +128529,7 @@ yangko
 yanglek
 yangze
 yani
+yank
 yankee
 yankes
 yankestrad
@@ -126904,6 +128538,7 @@ yanmed
 yanni
 yanomami
 yanruan
+yans
 yanse
 yansusu
 yantra
@@ -126915,10 +128550,12 @@ yaounde
 yap
 yapi
 yapong
+yaqub
 yard
 yardang
 yaren
 yargon
+yarn
 yarnen
 yarovisasi
 yarsun
@@ -126955,6 +128592,7 @@ yaumulmahsyar
 yaumulmizan
 yaur
 yaurti
+yav
 yawa
 yawaema
 yawanin
@@ -126969,6 +128607,14 @@ yayay
 yayi
 yayop
 yayu
+ydra
+ydraks
+ydrat
+ydria
+ydris
+ydrium
+ydrol
+ydron
 yehezkiel
 yehova
 yehun
@@ -126978,6 +128624,7 @@ yekes
 yekesi
 yel
 yelmek
+yelp
 yemenbon
 yemista
 yen
@@ -127006,6 +128653,7 @@ yeyunum
 yiamun
 yibungo
 yidang
+yield
 yik
 yilala
 yilalamo
@@ -127043,6 +128691,7 @@ yohanes
 yohano
 yohimbe
 yohimbina
+yoi
 yojana
 yok
 yokal
@@ -127164,6 +128813,7 @@ yurisdiksi
 yurisdiksional
 yurisprudensi
 yurisprudensial
+yurt
 yurta
 yustisi
 yustisia
@@ -127223,9 +128873,11 @@ zamrud
 zamzam
 zan
 zanggi
+zans
 zantara
 zantopsin
 zapin
+zaps
 zarafah
 zarah
 zarathustra
@@ -127237,6 +128889,7 @@ zat
 zati
 zatnya
 zatua
+zav
 zawal
 zawiah
 zawiat
@@ -127259,6 +128912,7 @@ zelofobia
 zelot
 zemifobia
 zen
+zend
 zendeling
 zending
 zenggi
@@ -127267,8 +128921,10 @@ zenit
 zenogeotropisme
 zeolit
 zeoponik
+zepelin
 zeppelin
 zeptodetik
+zerg
 zero
 zester
 zet
@@ -127298,10 +128954,12 @@ zigosis
 zigospora
 zigosporangium
 zigot
+zigota
 zigotaksis
 zigote
 zigoten
 zigotik
+zigurat
 zigzag
 zihar
 zikir
@@ -127310,6 +128968,7 @@ zikrullah
 zikrulmaut
 zilenial
 zilioner
+zilofon
 zilpaterol
 zilullah
 zimase
@@ -127328,8 +128987,10 @@ zimurgi
 zina
 zinah
 zinak
+zinc
 zindik
 zine
+zingiber
 zingiberen
 zink
 zinkit
@@ -127337,6 +128998,7 @@ zinkografi
 zion
 zionis
 zionisme
+zips
 zipur
 zirafah
 zirah
@@ -127374,6 +129036,7 @@ zonder
 zone
 zoning
 zonk
+zons
 zonula
 zooamilon
 zooapokrisis
@@ -127410,6 +129073,7 @@ zoomaniak
 zoometer
 zoometri
 zoomorfik
+zoomorfis
 zoomorfisme
 zoonomi
 zoonosis

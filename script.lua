@@ -1,8 +1,8 @@
 --[[
     ============================================================================
-    SambungKataKiller v2 — Smart Floating HUD, Custom Suffix & Hands-Free Auto-Type
+    SambungKataKiller v3 — Dual Mode (Santai/Lucu & Brutal), Counter & Anti-AFK
     Target Executor : Delta Executor (Roblox Luau - Mobile & PC)
-    Theme           : Modern Dark Slate + Emerald Green (#10B981)
+    Theme           : Modern Dark Slate + Emerald / Sky / Rose Mode Accents
     ============================================================================
 ]]
 
@@ -62,7 +62,7 @@ end
 local CONFIG = {
     DICTIONARY_URL = "https://raw.githubusercontent.com/erwinnanda147258-cmd/sambungkata-kbbi/refs/heads/main/kbbi.txt",
     MAX_RESULTS = 15,
-    WINDOW_WIDTH = 268,
+    WINDOW_WIDTH = 302,
     HEADER_HEIGHT = 24,
     FILTER_HEIGHT = 22,
     QUICKBAR_HEIGHT = 30,
@@ -70,6 +70,8 @@ local CONFIG = {
     EXPANDED_HEIGHT = 270,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
     AUTO_DETECT_INTERVAL = 0.28,
     MAX_AUTO_RETRIES_PER_TURN = 4, -- Otomatis coba kata berikutnya jika 1 kata ditolak game
+    ANTI_AFK_MIN_INTERVAL = 12,    -- Detak anti-AFK lebih cepat agar tidak terdeteksi AFK in-game
+    ANTI_AFK_MAX_INTERVAL = 18,
     -- Kecepatan Auto-Type (detik per huruf, ada variasi acak agar natural seperti manusia)
     TYPE_SPEEDS = {
         [1] = { name = "NRM", label = "Normal Santai", minDelay = 0.17, maxDelay = 0.25 },
@@ -86,6 +88,15 @@ local COLORS = {
     ACCENT        = Color3.fromRGB(16, 185, 129),  -- #10B981 (Emerald Green)
     ACCENT_DARK   = Color3.fromRGB(6, 78, 59),     -- #064E3B
     ACCENT_TEXT   = Color3.fromRGB(110, 231, 183), -- #6EE7B7
+    CASUAL_BG     = Color3.fromRGB(12, 74, 110),   -- #0C4A6E (Sky Blue gelap - Mode Santai)
+    CASUAL_TEXT   = Color3.fromRGB(125, 211, 252), -- #7DD3FC (Sky Blue terang)
+    CASUAL_STROKE = Color3.fromRGB(56, 189, 248),  -- #38BDF8
+    FUNNY_BG      = Color3.fromRGB(112, 26, 117),  -- #701A75 (Fuchsia gelap - Kata Lucu)
+    FUNNY_TEXT    = Color3.fromRGB(240, 171, 252), -- #F0ABFC (Fuchsia terang)
+    FUNNY_STROKE  = Color3.fromRGB(217, 70, 239),  -- #D946EF
+    BRUTAL_BG     = Color3.fromRGB(136, 19, 55),   -- #881337 (Rose gelap - Mode Brutal)
+    BRUTAL_TEXT   = Color3.fromRGB(253, 164, 175), -- #FDA4AF (Rose terang)
+    BRUTAL_STROKE = Color3.fromRGB(244, 63, 94),   -- #F43F5E
     CUSTOM_BG     = Color3.fromRGB(120, 53, 15),   -- Amber gelap (Custom Suffix match)
     CUSTOM_TEXT   = Color3.fromRGB(252, 211, 77),  -- Amber terang
     CUSTOM_STROKE = Color3.fromRGB(245, 158, 11),  -- #F59E0B
@@ -101,7 +112,8 @@ local COLORS = {
 
 -- // 2. STATE & CONNECTION TRACKING //
 local Connections = {}
-local WordsByFirstChar = {}
+local BrutalBuckets = {}
+local CasualBuckets = {}
 local WordSet = {}
 local UsedWords = {}
 local UsedCount = 0
@@ -111,6 +123,7 @@ local IsExpanded = false
 local IsDestroyed = false
 local IsProgrammaticSearch = false
 local IsAutoTyping = false
+local DictMode = "SNT" -- "SNT" = Mode Santai (Harian & Lucu, fallback Brutal), "BRT" = Mode Brutal (Akhiran Sulit)
 local AutoDetectEnabled = true
 local AutoTypeMode = 0 -- 0 = OFF, 1 = Normal Santai (NRM), 2 = Sedikit Lebih Cepat (FST)
 local TypingSessionId = 0
@@ -121,6 +134,7 @@ local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
 local CurrentTopResults = {}
+local TriggerAntiAfkPulse -- Forward declaration agar bisa dipanggil saat Auto-Type
 
 local function TrackConnection(conn)
     table.insert(Connections, conn)
@@ -144,15 +158,28 @@ local function SafeFireSignal(signal, ...)
     return false
 end
 
--- // 3. SISTEM SKORING AKHIRAN MEMATIKAN (GetKillerScore) //
+-- // 3. SISTEM SKORING DUAL MODE: SANTAI (HARIAN & LUCU) vs BRUTAL (MEMATIKAN) //
 local PRIORITY_1_SUFFIXES = {
-    { suffix = "ks", score = 115 },
-    { suffix = "ps", score = 114 },
-    { suffix = "kh", score = 113 },
-    { suffix = "lm", score = 112 },
-    { suffix = "ns", score = 111 },
-    { suffix = "rn", score = 110 },
-    { suffix = "rt", score = 109 },
+    { suffix = "yd", score = 124 },
+    { suffix = "ax", score = 123 },
+    { suffix = "ld", score = 122 },
+    { suffix = "tz", score = 121 },
+    { suffix = "rf", score = 120 },
+    { suffix = "rg", score = 119 },
+    { suffix = "lf", score = 118 },
+    { suffix = "lb", score = 117 },
+    { suffix = "ks", score = 116 },
+    { suffix = "ps", score = 115 },
+    { suffix = "kh", score = 114 },
+    { suffix = "lm", score = 113 },
+    { suffix = "ns", score = 112 },
+    { suffix = "rn", score = 111 },
+    { suffix = "rt", score = 110 },
+    { suffix = "rm", score = 109 },
+    { suffix = "rd", score = 109 },
+    { suffix = "lt", score = 108 },
+    { suffix = "nt", score = 108 },
+    { suffix = "nk", score = 108 },
     { suffix = "x",  score = 108 },
     { suffix = "q",  score = 107 },
     { suffix = "z",  score = 106 },
@@ -161,9 +188,9 @@ local PRIORITY_1_SUFFIXES = {
 }
 
 local BONUS_KILLER_SUFFIXES = {
-    "sk", "sp", "st", "kt", "nt", "pt", "lt", "lf", "lk", "lp",
-    "rk", "rm", "rs", "rf", "rg", "rb", "rd", "rp",
-    "nd", "nk", "mp", "mb", "sy", "ny", "w", "y", "j", "c",
+    "sk", "sp", "st", "kt", "pt", "lk", "lp", "ms", "ex", "ox", "ix", "ux",
+    "rk", "rs", "rb", "rp",
+    "nd", "mp", "mb", "sy", "ny", "w", "y", "j", "c",
 }
 
 local PRIORITY_2_SUFFIXES = {
@@ -179,6 +206,7 @@ local PRIORITY_2_SUFFIXES = {
     { suffix = "eu",  score = 53 },
     { suffix = "oe",  score = 53 },
     { suffix = "ue",  score = 53 },
+    { suffix = "uo",  score = 53 },
     { suffix = "oi",  score = 52 },
     { suffix = "ui",  score = 52 },
     { suffix = "ea",  score = 51 },
@@ -192,6 +220,181 @@ local PRIORITY_2_SUFFIXES = {
 local PRIORITY_3_SUFFIXES = {
     "ik", "uk", "ok", "ek", "is",
 }
+
+-- Bank kata bawaan: Kata Lucu/Seru (Mode Santai - Have Fun)
+local FUNNY_WORDS_LIST = {
+    "kocak", "ngakak", "receh", "lawak", "lucu", "gokil", "seru", "asik", "asyik",
+    "mantap", "mantul", "keren", "kece", "cakep", "ganteng", "cantik", "imut", "gemas",
+    "gemoy", "unyu", "santuy", "santai", "kalem", "adem", "gabut", "mager", "magabut",
+    "baper", "galau", "halu", "kepo", "bucin", "jomblo", "julid", "pansos", "sultan",
+    "bokek", "kere", "pelit", "kikir", "ngambek", "merajuk", "cengeng", "manja", "lebay",
+    "alay", "norak", "kudet", "kuper", "cupu", "culun", "polos", "lugu", "pikun",
+    "pelupa", "ceroboh", "teledor", "usil", "iseng", "jahil", "nakal", "bandel", "ngeyel",
+    "bawel", "cerewet", "nyinyir", "sombong", "songong", "belagu", "tengil", "nyeleneh",
+    "absurd", "aneh", "ajaib", "kentut", "ngorok", "dengkur", "cegukan", "sendawa", "bersin",
+    "menguap", "meler", "ingus", "upil", "belek", "jigong", "ketombe", "panu", "kadas",
+    "kurap", "bisul", "jerawat", "komedo", "benjol", "memar", "lecet", "kudis", "gatal",
+    "apek", "kecut", "basi", "gosong", "alot", "lembek", "becek", "kucel", "buluk",
+    "dekil", "kumal", "lusuh", "lecek", "kusut", "amburadul", "ambyar", "gembul", "buncit",
+    "gendut", "gemuk", "kurus", "kerempeng", "ceking", "botak", "plontos", "kribo", "keriting",
+    "jabrik", "ompong", "tonggos", "pesek", "mancung", "belo", "sipit", "jenong", "tembem",
+    "tirus", "boncel", "bogel", "pendek", "jangkung", "kidal", "pincang", "bongkok", "bungkuk",
+    "peot", "peyok", "penyok", "meleyot", "oleng", "nyungsep", "kepleset", "terpeleset",
+    "tersandung", "kesandung", "kejepit", "kejedot", "ketabrak", "nyasar", "tersesat",
+    "ketiduran", "kesiangan", "telat", "molor", "ngaret", "zonk", "apes", "sial", "hoki",
+    "mujur", "cuan", "boncos", "tekor", "ludes", "kandas", "bubar", "kelar", "tamat",
+    "waduh", "astaga", "alamak", "ampun", "aduh", "buset", "heboh", "ribet", "rempong",
+    "ruwet", "puyeng", "mumet", "pening", "stres", "panik", "bosen", "bosan", "jenuh",
+    "bete", "kesel", "sebel", "dongkol", "gondok", "mangkel", "cekikikan", "terbahak",
+    "ngikik", "nyengir", "mesem", "sumringah", "ceria", "rebahan", "mabar", "nongkrong",
+    "nyemil", "ngopi", "ngeteh", "jajan", "ojol", "ongkir", "diskon", "promo", "gratis",
+}
+
+-- Bank kata bawaan: Kata Kehidupan Sehari-hari (Mode Santai - Ramah Pemula)
+local DAILY_WORDS_LIST = {
+    -- Makanan & minuman
+    "bakso", "seblak", "cilok", "cireng", "cimol", "cilung", "basreng", "batagor", "siomay",
+    "martabak", "ketoprak", "pecel", "rendang", "soto", "rawon", "gudeg", "opor", "ketupat",
+    "lontong", "pempek", "tekwan", "rujak", "lotek", "karedok", "sate", "gulai", "tongseng",
+    "bakmi", "bihun", "capcay", "nasi", "bubur", "gorengan", "bakwan", "mendoan", "risol",
+    "pastel", "lemper", "onde", "klepon", "cenil", "serabi", "pukis", "bika", "bolu",
+    "donat", "roti", "kerupuk", "keripik", "emping", "rempeyek", "tempe", "tahu", "telur",
+    "ayam", "ikan", "udang", "cumi", "sambal", "kecap", "saus", "kopi", "teh", "susu",
+    "boba", "cendol", "dawet", "cincau", "jus", "sirup", "jamu", "wedang", "bajigur",
+    "bandrek", "sekoteng", "kolak", "puding", "agar", "permen", "cokelat", "coklat", "keju",
+    "mentega", "madu", "gula", "garam", "lada", "bawang", "cabai", "cabe", "tomat", "timun",
+    "wortel", "bayam", "kangkung", "sawi", "kubis", "terong", "kentang", "singkong", "ubi",
+    "jagung", "kacang", "pisang", "mangga", "apel", "jeruk", "anggur", "semangka", "melon",
+    "nanas", "pepaya", "jambu", "durian", "rambutan", "manggis", "salak", "kelapa", "alpukat",
+    "stroberi", "kurma", "sawo",
+    -- Aktivitas & keseharian
+    "makan", "minum", "tidur", "bangun", "mandi", "gosok", "cuci", "jemur", "setrika",
+    "sapu", "pel", "masak", "goreng", "rebus", "kukus", "bakar", "panggang", "potong",
+    "belanja", "bayar", "nabung", "kerja", "lembur", "gajian", "cuti", "libur", "sekolah",
+    "kuliah", "belajar", "baca", "tulis", "hitung", "ujian", "tugas", "skripsi", "wisuda",
+    "kelas", "guru", "dosen", "murid", "teman", "sahabat", "tetangga", "keluarga", "ayah",
+    "ibu", "kakak", "adik", "kakek", "nenek", "paman", "bibi", "sepupu", "pacar", "suami",
+    "istri", "anak", "bayi", "balita", "remaja", "dewasa", "warga", "rakyat", "jalan",
+    "lari", "lompat", "duduk", "berdiri", "jongkok", "tiduran", "senderan", "main", "nonton",
+    "dengar", "nyanyi", "joget", "nari", "gambar", "lukis", "foto", "video", "rekam", "edit",
+    "kirim", "terima", "telepon", "pesan", "status", "komentar", "suka", "bagikan", "simpan",
+    "unduh", "unggah", "cari", "tanya", "jawab", "cerita", "ngobrol", "curhat", "gosip",
+    "becanda", "bercanda", "ketawa", "tertawa", "senyum", "cemberut", "nangis", "menangis",
+    "marah", "kesal", "kaget", "takut", "malu", "bangga", "senang", "bahagia", "sedih",
+    "bingung", "pusing", "capek", "lelah", "ngantuk", "lapar", "haus", "kenyang", "sehat",
+    "sakit", "demam", "batuk", "pilek", "flu", "mual", "pegel", "pegal", "kram", "kesleo",
+    "keseleo", "kurir", "paket", "murah", "mahal",
+    -- Rumah, barang, sekolah, teknologi, kendaraan
+    "rumah", "kamar", "dapur", "teras", "garasi", "taman", "kebun", "pagar", "pintu",
+    "jendela", "atap", "lantai", "dinding", "kasur", "bantal", "guling", "selimut", "sprei",
+    "lemari", "meja", "kursi", "sofa", "karpet", "tirai", "lampu", "kipas", "kulkas",
+    "kompor", "wajan", "panci", "piring", "mangkok", "mangkuk", "gelas", "cangkir", "sendok",
+    "garpu", "pisau", "talenan", "saringan", "ceret", "teko", "termos", "ember", "gayung",
+    "sabun", "sampo", "handuk", "sikat", "pasta", "sisir", "cermin", "bedak", "parfum",
+    "baju", "kaos", "kemeja", "jaket", "celana", "rok", "daster", "piyama", "sarung",
+    "peci", "topi", "kerudung", "jilbab", "sepatu", "sandal", "sendal", "tas", "ransel",
+    "dompet", "kunci", "jam", "kacamata", "payung", "mantel", "helm", "buku", "pena",
+    "pulpen", "pensil", "spidol", "penghapus", "penggaris", "gunting", "lem", "kertas",
+    "map", "kapur", "papan", "komputer", "laptop", "ponsel", "gawai", "layar", "tetikus",
+    "kabel", "colokan", "baterai", "sinyal", "kuota", "wifi", "aplikasi", "gim", "game",
+    "akun", "sandi", "kamera", "speaker", "headset", "motor", "mobil", "sepeda", "becak",
+    "angkot", "bus", "kereta", "pesawat", "kapal", "perahu", "ojek", "taksi", "truk",
+    "bajaj", "delman", "roket",
+    -- Alam, hewan, tempat, olahraga
+    "matahari", "bulan", "bintang", "awan", "langit", "hujan", "gerimis", "petir", "kilat",
+    "angin", "badai", "pelangi", "embun", "kabut", "gunung", "bukit", "lembah", "hutan",
+    "pohon", "daun", "bunga", "rumput", "akar", "batang", "ranting", "sungai", "danau",
+    "laut", "pantai", "ombak", "pasir", "batu", "tanah", "lumpur", "api", "air", "asap",
+    "kucing", "anjing", "burung", "bebek", "angsa", "kambing", "sapi", "kerbau", "kuda",
+    "kelinci", "hamster", "tikus", "cicak", "tokek", "katak", "kodok", "ular", "buaya",
+    "kura", "penyu", "hiu", "paus", "lumba", "gurita", "kepiting", "semut", "nyamuk",
+    "lalat", "lebah", "tawon", "kupu", "capung", "belalang", "jangkrik", "kecoa", "laba",
+    "cacing", "siput", "bekicot", "gajah", "jerapah", "singa", "harimau", "macan", "beruang",
+    "panda", "monyet", "kera", "gorila", "rusa", "kancil", "tupai", "kelelawar", "elang",
+    "gagak", "merpati", "beo", "parkit", "penguin", "unta", "zebra", "pasar", "warung",
+    "toko", "kantin", "restoran", "kafe", "hotel", "kantor", "pabrik", "bengkel", "salon",
+    "klinik", "apotek", "masjid", "gereja", "pura", "vihara", "stasiun", "terminal", "bandara",
+    "pelabuhan", "stadion", "lapangan", "kolam", "bola", "basket", "voli", "tenis", "renang",
+    "silat", "karate", "tinju", "panah", "catur", "karambol", "congklak", "kelereng", "gasing",
+    "layangan", "esok", "lusa", "kemarin", "tadi", "nanti", "aman", "beres", "sabar", "tenang",
+}
+
+-- Bank kata bawaan: Counter awalan ekstrem (yd, ax, ld, ns, rt, rn, rm, rf, rg, rd, lm, lt, lf, lk, nt, nk, ex, ox, ix, ux, tz, ms, ry) & akhiran brutal
+local BRUTAL_COUNTER_WORDS_LIST = {
+    -- Counter YD, AX, LD
+    "ydra", "ydria", "ydrium", "ydris", "ydrol", "ydron", "ydrat", "ydraks",
+    "axial", "axioma", "axis", "axon", "axolotl", "axilla", "axinit", "axite", "axonal", "axoplasm", "axiomatik", "axiomatis", "axoid",
+    "ldopa", "ldpe", "ldraw", "ldir", "ldah", "ldan", "lding", "ldo",
+    -- Counter NS, RF, RG, RT, RN, RM, RD, RB
+    "nsaid", "nsia", "nsial", "nsian", "nsor", "nsuk", "nsur",
+    "rfid", "rfon", "rgan", "rgia", "rgo", "rgon", "rtak", "rtam", "rtik", "rtis", "rtok",
+    "rna", "rnase", "rnia", "rnik", "rnis", "rno", "rmah", "rmak", "rmat", "rmen", "rmik", "rmis",
+    "rdak", "rdam", "rdik", "rdis", "rdon", "rbak", "rban", "rbik", "rbit", "rbon",
+    -- Counter LM, LT, LF, LK, LP, LB, NT, NK
+    "lman", "lmak", "lmas", "lmia", "lmu", "ltak", "ltan", "ltar", "ltik", "ltir", "ltok",
+    "lfa", "lfah", "lfam", "lfik", "lfis", "lfon", "lkah", "lkan", "lkas", "lkik", "lkim", "lkon",
+    "lpak", "lpan", "lpas", "lpik", "lpis", "lpon", "lbak", "lban", "lbik", "lbin", "lbon", "lbum",
+    "ntah", "ntak", "ntal", "ntan", "ntar", "ntas", "ntik", "ntil", "ntin", "ntok", "ntuk",
+    "nkah", "nkai", "nkak", "nkan", "nkar", "nkas", "nkik", "nkin", "nkis", "nkon", "nkur",
+    -- Counter EX, OX, IX, UX, EA, IE, UE, UO, TZ, MS, RY
+    "exim", "exit", "expo", "extra", "exodus", "exotic", "exogen", "exokrin", "exoterm", "express",
+    "oxide", "oxidasi", "oxigen", "oxim", "oxalis", "oxford", "oximetri", "oxytocin",
+    "ixia", "ixora", "ixodes", "ixodid", "ixion", "uxor", "uxorial", "uxoris", "uxorilokal",
+    "eagle", "earphone", "earbud", "earl", "earth", "easter", "eater",
+    "iem", "ien", "ier", "ies", "iet", "uea", "uefa", "uel", "uen", "uer", "ues", "uet",
+    "uok", "uol", "uom", "uon", "uor", "uos", "uot",
+    "tzar", "tzarina", "tzatziki", "tzigane", "msia", "msin", "msir", "mson", "msul",
+    "rya", "rye", "ryot", "ryu", "ryukyu",
+    -- Tambahan akhiran mematikan (-ks, -ps, -kh, -lm, -ns, -rn, -rt, -rf, -rg, -rd, -rm, -lt, -lf, -ld, -tz, -ax, -ex, -ix, -ox, -ux, -yd, -z, -q, -v, -f)
+    "indeks", "kompleks", "konteks", "refleks", "lateks", "vorteks", "korteks", "apeks", "kodeks",
+    "dupleks", "tripleks", "simpleks", "multipleks", "teks", "hiperteks", "teleks", "antraks",
+    "toraks", "boraks", "klimaks", "paralaks", "sintaks", "paradoks", "ortodoks", "ekuinoks",
+    "botoks", "detoks", "fluks", "refluks", "influks", "matriks", "serviks", "oniks", "feniks",
+    "sfinks", "heliks", "elips", "eklips", "sinaps", "kolaps", "relaps", "prolaps", "korps",
+    "biseps", "triseps", "forseps", "tarikh", "syekh", "barzakh", "farsakh", "mansukh", "tawarikh",
+    "zirnikh", "film", "mikrofilm", "napalm", "psalm", "sains", "ambulans", "evidens", "frekuens",
+    "insidens", "instans", "kadens", "klirens", "koherens", "kompetens", "konferens", "konfidens",
+    "konsekuens", "konsistens", "kontinens", "nuans", "pasiens", "permanens", "preferens", "presens",
+    "referens", "relevans", "renaisans", "residens", "resistens", "resonans", "romans", "sekuens",
+    "sentens", "silens", "substans", "tolerans", "transparans", "turbulens", "urgens", "valens",
+    "varians", "modern", "postmodern", "intern", "ekstern", "konsern", "subaltern", "eksport",
+    "import", "transport", "pasport", "raport", "resort", "konsort", "suport", "sport", "esport",
+    "yogurt", "yoghurt", "dessert", "konsert", "insert", "alert", "expert", "introvert", "ekstrovert",
+    "morf", "alomorf", "endomorf", "ektomorf", "mesomorf", "polimorf", "isomorf", "metamorf",
+    "cyborg", "siborg", "iceberg", "rekord", "akord", "diskord", "konkord", "billboard", "keyboard",
+    "skateboard", "dashboard", "clipboard", "standard", "biliard", "miliard", "bulevard", "leopard",
+    "wizard", "blizzard", "award", "reward", "oxford", "fjord", "absurd", "norm", "form", "uniform",
+    "platform", "reform", "inform", "conform", "perform", "transform", "kloroform", "isoterm",
+    "endoterm", "eksoterm", "geoterm", "kobalt", "basalt", "asfalt", "gestalt", "default", "result",
+    "volt", "kilovolt", "megavolt", "golf", "wolf", "gulf", "emerald", "herald", "kobold", "marigold",
+    "quartz", "hertz", "kilohertz", "megahertz", "gigahertz", "terahertz", "waltz", "blitz", "ersatz",
+    "climax", "borax", "thorax", "anthrax", "syntax", "relax", "index", "apex", "codex", "cortex",
+    "vortex", "latex", "complex", "duplex", "reflex", "convex", "helix", "matrix", "cervix", "onyx",
+    "phoenix", "prefix", "suffix", "affix", "paradox", "orthodox", "equinox", "botox", "detox",
+    "xerox", "flux", "reflux", "influx", "crux", "linux", "unix", "alkyd", "floyd", "lloyd",
+    "jazz", "quiz", "topaz", "iraq", "talaq", "syafaq", "buraq", "razzaq", "khaliq", "sadiq",
+    "tariq", "faruq", "rafiq", "syafiq", "taufiq", "mutlaq", "haq", "ishaq", "molotov", "pavlov",
+    "aktif", "pasif", "positif", "negatif", "kreatif", "inovatif", "produktif", "efektif", "objektif",
+    "subjektif", "selektif", "kolektif", "protektif", "detektif", "perspektif", "adaptif", "adiktif",
+    "agresif", "alternatif", "atraktif", "defensif", "deskriptif", "destruktif", "edukatif", "eksekutif",
+    "eksklusif", "eksplosif", "ekspresif", "fiktif", "imajinatif", "impulsif", "informatif", "inklusif",
+    "insentif", "inspiratif", "intensif", "interaktif", "intuitif", "kognitif", "kolaboratif",
+    "komunikatif", "kompetitif", "komprehensif", "kondusif", "konservatif", "konstruktif", "konsumtif",
+    "kooperatif", "korektif", "kualitatif", "kuantitatif", "masif", "motif", "naratif", "normatif",
+    "obsesif", "ofensif", "operatif", "persuasif", "posesif", "prediktif", "preventif", "primitif",
+    "proaktif", "progresif", "provokatif", "reaktif", "reflektif", "relatif", "representatif",
+    "responsif", "sensitif", "spekulatif", "sportif", "substantif", "sugestif", "suportif",
+}
+
+local FunnyWordSet = {}
+for _, w in ipairs(FUNNY_WORDS_LIST) do
+    FunnyWordSet[w] = true
+end
+
+local DailyWordSet = {}
+for _, w in ipairs(DAILY_WORDS_LIST) do
+    DailyWordSet[w] = true
+end
 
 local function EndsWith(str, suffix)
     local strLen = #str
@@ -226,6 +429,50 @@ local function GetKillerScore(word)
     return 0, 0, nil
 end
 
+-- Hash ringan untuk variasi urutan kata di Mode Santai agar terasa natural & tidak monoton
+local function WordVarietyHash(word)
+    local h = 2166136261
+    for i = 1, #word do
+        h = (h * 16777619 + string.byte(word, i)) % 1000003
+    end
+    return h
+end
+
+-- Skor Mode Santai: prioritaskan kata lucu & keseharian berakhiran ramah, lalu kata umum mudah, baru fallback ke sulit
+local function GetCasualScore(word, brutalTier)
+    local isFunny = FunnyWordSet[word] == true
+    local isDaily = DailyWordSet[word] == true
+    local isEasyEnding = (brutalTier == 0)
+
+    if isFunny and isEasyEnding then
+        return 210, "FUN"
+    elseif isDaily and isEasyEnding then
+        return 190, "HRN"
+    elseif isFunny and brutalTier == 2 then
+        return 165, "FUN"
+    elseif isDaily and brutalTier == 2 then
+        return 150, "HRN"
+    elseif isFunny then
+        return 125, "FUN"
+    elseif isDaily then
+        return 115, "HRN"
+    elseif isEasyEnding then
+        local len = #word
+        if len >= 4 and len <= 7 then
+            return 95, "SNT"
+        elseif len >= 3 and len <= 9 then
+            return 80, "SNT"
+        else
+            return 65, "SNT"
+        end
+    elseif brutalTier == 2 then
+        return 40, "SNT"
+    else
+        -- Fallback terakhir: kata mode brutal jika tidak ada kata harian/mudah untuk awalan tersebut
+        return 10, "BRT"
+    end
+end
+
 -- // 4. PEMBUATAN FLOATING HUD MODERN //
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = GUI_NAME
@@ -258,7 +505,7 @@ local TopAccentBar = Instance.new("Frame")
 TopAccentBar.Name = "TopAccentBar"
 TopAccentBar.Size = UDim2.new(1, 0, 0, 2)
 TopAccentBar.Position = UDim2.new(0, 0, 0, 0)
-TopAccentBar.BackgroundColor3 = COLORS.ACCENT
+TopAccentBar.BackgroundColor3 = COLORS.CASUAL_STROKE
 TopAccentBar.BorderSizePixel = 0
 TopAccentBar.ZIndex = 5
 TopAccentBar.Parent = MainFrame
@@ -295,7 +542,7 @@ DotCorner.Parent = StatusDot
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -158, 1, 0)
+TitleLabel.Size = UDim2.new(1, -193, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -327,6 +574,7 @@ local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textC
     return btn
 end
 
+local ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -173, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
 local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -138, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
 local TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -105, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
 local ResetBtn = CreateHeaderButton("ResetBtn", "RST", 26, -72, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
@@ -715,14 +963,42 @@ local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix)
         slot.Badge.BackgroundColor3 = COLORS.CUSTOM_BG
         slot.Badge.TextColor3 = COLORS.CUSTOM_TEXT
         slot.Badge.Text = "-" .. string.upper(customSuffix)
+    elseif DictMode == "SNT" then
+        slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
+        slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
+        if entry.casualTag == "FUN" then
+            slot.Stroke.Color = COLORS.FUNNY_STROKE
+            slot.Stroke.Transparency = 0.25
+            slot.Badge.BackgroundColor3 = COLORS.FUNNY_BG
+            slot.Badge.TextColor3 = COLORS.FUNNY_TEXT
+            slot.Badge.Text = "FUN"
+        elseif entry.casualTag == "HRN" then
+            slot.Stroke.Color = COLORS.CASUAL_STROKE
+            slot.Stroke.Transparency = 0.3
+            slot.Badge.BackgroundColor3 = COLORS.CASUAL_BG
+            slot.Badge.TextColor3 = COLORS.CASUAL_TEXT
+            slot.Badge.Text = "HRN"
+        elseif entry.casualTag == "BRT" then
+            slot.Stroke.Color = COLORS.BRUTAL_STROKE
+            slot.Stroke.Transparency = 0.35
+            slot.Badge.BackgroundColor3 = COLORS.BRUTAL_BG
+            slot.Badge.TextColor3 = COLORS.BRUTAL_TEXT
+            slot.Badge.Text = entry.suffix and ("-" .. string.upper(entry.suffix)) or "BRT"
+        else
+            slot.Stroke.Color = COLORS.BORDER
+            slot.Stroke.Transparency = 0.55
+            slot.Badge.BackgroundColor3 = COLORS.BG_MAIN
+            slot.Badge.TextColor3 = COLORS.CASUAL_TEXT
+            slot.Badge.Text = "SNT"
+        end
     else
         slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
         slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
         if entry.tier == 1 then
-            slot.Stroke.Color = COLORS.ACCENT
-            slot.Stroke.Transparency = 0.3
-            slot.Badge.BackgroundColor3 = COLORS.ACCENT_DARK
-            slot.Badge.TextColor3 = COLORS.ACCENT_TEXT
+            slot.Stroke.Color = COLORS.BRUTAL_STROKE
+            slot.Stroke.Transparency = 0.25
+            slot.Badge.BackgroundColor3 = COLORS.BRUTAL_BG
+            slot.Badge.TextColor3 = COLORS.BRUTAL_TEXT
             slot.Badge.Text = "-" .. string.upper(entry.suffix)
         elseif entry.tier == 2 then
             slot.Stroke.Color = COLORS.BORDER
@@ -860,15 +1136,44 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix)
             badge.BackgroundColor3 = COLORS.CUSTOM_BG
             badge.TextColor3 = COLORS.CUSTOM_TEXT
             badge.Text = "UJG -" .. string.upper(customSuffix)
+        elseif DictMode == "SNT" then
+            itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
+            rankLbl.TextColor3 = COLORS.TEXT_MUTED
+            wordLbl.TextColor3 = COLORS.TEXT_PRIMARY
+            if entry.casualTag == "FUN" then
+                itemStroke.Color = COLORS.FUNNY_STROKE
+                itemStroke.Transparency = 0.3
+                badge.BackgroundColor3 = COLORS.FUNNY_BG
+                badge.TextColor3 = COLORS.FUNNY_TEXT
+                badge.Text = "LUCU"
+            elseif entry.casualTag == "HRN" then
+                itemStroke.Color = COLORS.CASUAL_STROKE
+                itemStroke.Transparency = 0.35
+                badge.BackgroundColor3 = COLORS.CASUAL_BG
+                badge.TextColor3 = COLORS.CASUAL_TEXT
+                badge.Text = "HARIAN"
+            elseif entry.casualTag == "BRT" then
+                itemStroke.Color = COLORS.BRUTAL_STROKE
+                itemStroke.Transparency = 0.35
+                badge.BackgroundColor3 = COLORS.BRUTAL_BG
+                badge.TextColor3 = COLORS.BRUTAL_TEXT
+                badge.Text = entry.suffix and ("BRT -" .. string.upper(entry.suffix)) or "BRUTAL"
+            else
+                itemStroke.Color = COLORS.BORDER
+                itemStroke.Transparency = 0.55
+                badge.BackgroundColor3 = COLORS.BG_MAIN
+                badge.TextColor3 = COLORS.CASUAL_TEXT
+                badge.Text = "SANTAI"
+            end
         else
             itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
             rankLbl.TextColor3 = COLORS.TEXT_MUTED
             wordLbl.TextColor3 = COLORS.TEXT_PRIMARY
             if entry.tier == 1 then
-                itemStroke.Color = COLORS.ACCENT
-                itemStroke.Transparency = 0.35
-                badge.BackgroundColor3 = COLORS.ACCENT_DARK
-                badge.TextColor3 = COLORS.ACCENT_TEXT
+                itemStroke.Color = COLORS.BRUTAL_STROKE
+                itemStroke.Transparency = 0.3
+                badge.BackgroundColor3 = COLORS.BRUTAL_BG
+                badge.TextColor3 = COLORS.BRUTAL_TEXT
                 badge.Text = "P1 -" .. string.upper(entry.suffix)
             elseif entry.tier == 2 then
                 itemStroke.Color = COLORS.BORDER
@@ -958,7 +1263,8 @@ local function UpdateSuggestions(rawQuery)
     end
 
     local firstChar = string.sub(cleanedPrefix, 1, 1)
-    local bucket = WordsByFirstChar[firstChar]
+    local activeBuckets = (DictMode == "SNT") and CasualBuckets or BrutalBuckets
+    local bucket = activeBuckets[firstChar]
     if not bucket then
         HideQuickSlots("Tidak ada kata KBBI dengan awalan \"" .. string.upper(cleanedPrefix) .. "\"")
         return {}
@@ -1024,10 +1330,14 @@ local function UpdateSuggestions(rawQuery)
         if customMatchCount > 0 then
             HintLabel.Text = "Target UJUNG -" .. string.upper(cleanedSuffix) .. " (" .. tostring(customMatchCount) .. " cocok)"
         else
-            HintLabel.Text = "Ujung -" .. string.upper(cleanedSuffix) .. " kosong untuk " .. string.upper(cleanedPrefix) .. " → Fallback ujung lain"
+            HintLabel.Text = "Ujung -" .. string.upper(cleanedSuffix) .. " kosong untuk " .. string.upper(cleanedPrefix) .. " → Fallback mode " .. DictMode
         end
     else
-        HintLabel.Text = "Top 15 Rekomendasi • Isi UJUNG (mis: if, x) untuk target khusus"
+        if DictMode == "SNT" then
+            HintLabel.Text = "Mode SANTAI (Harian & Lucu) • Fallback otomatis ke Brutal"
+        else
+            HintLabel.Text = "Mode BRUTAL (Akhiran Mematikan) • Isi UJG untuk target khusus"
+        end
     end
 
     -- Tampilkan Top 2 kata di Floating QuickBar atas!
@@ -1088,34 +1398,61 @@ local function LoadDictionary()
             return
         end
 
-        table.clear(WordsByFirstChar)
+        table.clear(BrutalBuckets)
+        table.clear(CasualBuckets)
         table.clear(WordSet)
         local count = 0
 
-        for line in string.gmatch(response, "[^\r\n]+") do
-            local word = string.lower(string.gsub(line, "%s+", ""))
+        local function RegisterWord(rawWord)
+            local word = string.lower(string.gsub(rawWord or "", "%s+", ""))
             if #word >= 3 and not WordSet[word] and string.match(word, "^%a+$") and string.match(word, "[aiueo]") then
                 WordSet[word] = true
                 count += 1
 
                 local firstChar = string.sub(word, 1, 1)
-                local bucket = WordsByFirstChar[firstChar]
-                if not bucket then
-                    bucket = {}
-                    WordsByFirstChar[firstChar] = bucket
+                local brutalBucket = BrutalBuckets[firstChar]
+                if not brutalBucket then
+                    brutalBucket = {}
+                    BrutalBuckets[firstChar] = brutalBucket
+                end
+                local casualBucket = CasualBuckets[firstChar]
+                if not casualBucket then
+                    casualBucket = {}
+                    CasualBuckets[firstChar] = casualBucket
                 end
 
                 local score, tier, suffix = GetKillerScore(word)
-                table.insert(bucket, {
+                local casualScore, casualTag = GetCasualScore(word, tier)
+                local entry = {
                     word = word,
                     score = score,
                     tier = tier,
                     suffix = suffix,
-                })
+                    casualScore = casualScore,
+                    casualTag = casualTag,
+                    variety = WordVarietyHash(word),
+                }
+                table.insert(brutalBucket, entry)
+                table.insert(casualBucket, entry)
             end
         end
 
-        for _, bucket in pairs(WordsByFirstChar) do
+        for line in string.gmatch(response, "[^\r\n]+") do
+            RegisterWord(line)
+        end
+
+        -- Gabungkan bank kata bawaan (Lucu, Harian, Counter awalan ekstrem & Brutal) agar langsung aktif
+        for _, w in ipairs(FUNNY_WORDS_LIST) do
+            RegisterWord(w)
+        end
+        for _, w in ipairs(DAILY_WORDS_LIST) do
+            RegisterWord(w)
+        end
+        for _, w in ipairs(BRUTAL_COUNTER_WORDS_LIST) do
+            RegisterWord(w)
+        end
+
+        for _, bucket in pairs(BrutalBuckets) do
             table.sort(bucket, function(a, b)
                 if a.score ~= b.score then
                     return a.score > b.score
@@ -1124,6 +1461,29 @@ local function LoadDictionary()
                 local bCommon = #b.word >= 4
                 if aCommon ~= bCommon then
                     return aCommon
+                end
+                if #a.word ~= #b.word then
+                    return #a.word < #b.word
+                end
+                return a.word < b.word
+            end)
+        end
+
+        for _, bucket in pairs(CasualBuckets) do
+            table.sort(bucket, function(a, b)
+                if a.casualScore ~= b.casualScore then
+                    return a.casualScore > b.casualScore
+                end
+                if a.casualScore >= 115 then
+                    -- Untuk kata harian & lucu, gunakan variasi hash agar tidak monoton alfabetis
+                    if a.variety ~= b.variety then
+                        return a.variety < b.variety
+                    end
+                elseif a.casualScore == 10 then
+                    -- Fallback brutal: urutkan dari akhiran tersulit
+                    if a.score ~= b.score then
+                        return a.score > b.score
+                    end
                 end
                 if #a.word ~= #b.word then
                     return #a.word < #b.word
@@ -1179,6 +1539,26 @@ end))
 
 TrackConnection(RetryBtn.MouseButton1Click:Connect(function()
     LoadDictionary()
+end))
+
+-- Toggle Mode Kamus: SNT (Santai / Harian & Lucu) <-> BRT (Brutal / Akhiran Sulit)
+TrackConnection(ModeBtn.MouseButton1Click:Connect(function()
+    if DictMode == "SNT" then
+        DictMode = "BRT"
+        ModeBtn.Text = "BRT"
+        ModeBtn.BackgroundColor3 = COLORS.BRUTAL_BG
+        ModeBtn.TextColor3 = COLORS.BRUTAL_TEXT
+        TopAccentBar.BackgroundColor3 = COLORS.BRUTAL_STROKE
+        SetStatus("Mode: BRUTAL (Akhiran Sulit)", COLORS.BRUTAL_TEXT)
+    else
+        DictMode = "SNT"
+        ModeBtn.Text = "SNT"
+        ModeBtn.BackgroundColor3 = COLORS.CASUAL_BG
+        ModeBtn.TextColor3 = COLORS.CASUAL_TEXT
+        TopAccentBar.BackgroundColor3 = COLORS.CASUAL_STROKE
+        SetStatus("Mode: SANTAI (Harian & Lucu)", COLORS.CASUAL_TEXT)
+    end
+    UpdateSuggestions(SearchBox.Text)
 end))
 
 -- Toggle Auto-Detect Soal (1-4 huruf awalan)
@@ -1310,6 +1690,7 @@ local IGNORED_UI_TOKENS = {
     vip = true, wpm = true, fps = true, ping = true, afk = true,
     new = true, max = true, top = true, off = true, nrm = true,
     fst = true, rst = true, auto = true, used = true, pro = true,
+    snt = true, brt = true, fun = true, hrn = true,
     lvl = true, exp = true, win = true, lose = true, rank = true,
     shop = true, play = true, mute = true, chat = true, menu = true,
 }
@@ -1591,8 +1972,31 @@ local function FindOnScreenKeyboard(playerGui)
     }
 end
 
+local function SendMouseJitter(targetX, targetY)
+    if not VirtualInputManager then return end
+    pcall(function()
+        local x, y = targetX, targetY
+        if not x or not y then
+            local cam = workspace and workspace.CurrentCamera
+            local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+            x = math.floor(vp.X * 0.5) + math.random(-24, 24)
+            y = math.floor(vp.Y * 0.5) + math.random(-24, 24)
+        end
+        VirtualInputManager:SendMouseMoveEvent(x, y, game)
+        VirtualInputManager:SendMouseMoveEvent(x + math.random(-3, 3), y + math.random(-3, 3), game)
+    end)
+end
+
 local function ClickGuiButton(btn)
     if not btn or not btn.Parent then return end
+    -- Kirim sinyal gerak pointer ke posisi tombol agar game mendeteksi input UserInputService nyata (anti-AFK)
+    pcall(function()
+        local pos = btn.AbsolutePosition
+        local sz = btn.AbsoluteSize
+        if pos and sz and sz.X > 0 and sz.Y > 0 then
+            SendMouseJitter(math.floor(pos.X + sz.X * 0.5), math.floor(pos.Y + sz.Y * 0.5))
+        end
+    end)
     SafeFireSignal(btn.MouseButton1Down)
     SafeFireSignal(btn.MouseButton1Click)
     SafeFireSignal(btn.Activated)
@@ -1706,6 +2110,11 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
 
             IsAutoTyping = true
 
+            -- Detak aktivitas nyata sebelum mengetik agar timer AFK in-game langsung ter-reset
+            if TriggerAntiAfkPulse then
+                TriggerAntiAfkPulse(true)
+            end
+
             -- Tandai kata terpakai sekarang (jika game menolak nanti, auto-retry akan hapus lalu coba kata berikutnya)
             MarkWordAsUsed(word)
             for _, slot in ipairs(QuickSlots) do
@@ -1815,6 +2224,11 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                     typedCount += 1
                     LastTypedLength = typedCount
 
+                    -- Kirim sinyal aktivitas pointer ringan saat mengetik agar tidak dianggap AFK di mode NRM maupun FST
+                    if idx % 2 == 1 then
+                        SendMouseJitter()
+                    end
+
                     -- Jika game otomatis menyisipkan awalan di depan ketikan pertama, sinkronkan buffer
                     if idx == 1 and #cleanPrefix > 0 and TargetBoxHasPrefix ~= true then
                         task.wait(0.03)
@@ -1860,6 +2274,11 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 end
 
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
+                -- Detak aktivitas nyata setelah submit (fokus sudah dilepas) agar tidak terdeteksi AFK
+                task.wait(0.06)
+                if TriggerAntiAfkPulse then
+                    TriggerAntiAfkPulse(true)
+                end
             elseif onScreenKb then
                 -- Jika retry (kata sebelumnya salah/ditolak), HAPUS dulu kata yang salah sebelum mengetik kata baru!
                 if isRetry then
@@ -1920,6 +2339,10 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                     SendSingleKey(Enum.KeyCode.Return)
                 end
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
+                task.wait(0.06)
+                if TriggerAntiAfkPulse then
+                    TriggerAntiAfkPulse(true)
+                end
             end
         end)
 
@@ -2218,48 +2641,78 @@ local function StartUsedWordTrackers()
     end)
 end
 
--- // 9D. ANTI-AFK OTOMATIS (ANTI IDLE KICK ROBLOX & ANTI AFK IN-GAME) //
+-- // 9D. ANTI-AFK OTOMATIS (ANTI IDLE KICK ROBLOX & ANTI AFK IN-GAME SAAT AUTO-TYPE) //
 local function StartAntiAfk()
     local localPlayer = Players.LocalPlayer
     if not localPlayer then return end
 
-    local function TriggerAntiAfkPulse()
+    local shiftToggle = false
+
+    TriggerAntiAfkPulse = function(allowKey)
         if IsDestroyed then return end
+
+        -- 1. VirtualUser di koordinat layar acak (bukan 0,0) untuk reset idle timer Roblox
         if VirtualUser then
             pcall(function()
+                local cam = workspace and workspace.CurrentCamera
+                local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+                local rx = math.random(20, math.max(21, math.floor(vp.X) - 20))
+                local ry = math.random(20, math.max(21, math.floor(vp.Y) - 20))
                 VirtualUser:CaptureController()
-                VirtualUser:ClickButton2(Vector2.new())
+                VirtualUser:ClickButton2(Vector2.new(rx, ry))
             end)
         end
-        -- Kirim sinyal tombol aman (LeftShift tidak mengetik huruf & tidak menggerakkan karakter)
-        -- hanya saat tidak sedang mengetik dan tidak fokus ke TextBox agar tidak mengganggu input
-        if VirtualInputManager and not IsAutoTyping and not UserInputService:GetFocusedTextBox() then
+
+        -- 2. Sinyal gerak mouse ringan (selalu aman, tidak mengganggu TextBox/karakter, memicu UserInputService.InputChanged)
+        SendMouseJitter()
+
+        -- 3. Sinyal tombol aman (LeftShift/RightShift tidak mengetik huruf & tidak membuat karakter berdiri/lompat)
+        -- memicu UserInputService.InputBegan & InputEnded saat tidak sedang fokus TextBox
+        local canSendKey = (allowKey ~= false)
+        if canSendKey and VirtualInputManager and not UserInputService:GetFocusedTextBox() then
+            shiftToggle = not shiftToggle
+            local safeKey = shiftToggle and Enum.KeyCode.LeftShift or Enum.KeyCode.RightShift
             pcall(function()
-                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)
-                task.wait(0.04)
-                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game)
+                VirtualInputManager:SendKeyEvent(true, safeKey, false, game)
+                task.wait(0.035)
+                VirtualInputManager:SendKeyEvent(false, safeKey, false, game)
             end)
         end
     end
 
-    -- 1. Tangkap event Roblox Idled langsung agar tidak kena kick 20 menit
+    -- 1. Nonaktifkan koneksi Idled bawaan jika executor mendukung getconnections
+    if typeof(getconnections) == "function" then
+        pcall(function()
+            for _, conn in ipairs(getconnections(localPlayer.Idled)) do
+                if conn and conn.Disable then
+                    pcall(function()
+                        conn:Disable()
+                    end)
+                end
+            end
+        end)
+    end
+
+    -- 2. Tangkap event Roblox Idled langsung agar tidak kena kick 20 menit
     pcall(function()
         TrackConnection(localPlayer.Idled:Connect(function()
-            TriggerAntiAfkPulse()
+            TriggerAntiAfkPulse(not IsAutoTyping)
         end))
     end)
 
-    -- 2. Detak berkala tiap 35-50 detik untuk mencegah deteksi AFK dari script game Sambung Kata
+    -- 3. Detak berkala tiap 12-18 detik untuk mencegah deteksi AFK dari script game Sambung Kata
+    -- (aktif baik saat menunggu giliran maupun saat Auto-Type NRM / FST menyala)
     task.spawn(function()
         while not IsDestroyed do
-            local waitTime = 35 + math.random() * 15
+            local waitTime = CONFIG.ANTI_AFK_MIN_INTERVAL
+                + math.random() * (CONFIG.ANTI_AFK_MAX_INTERVAL - CONFIG.ANTI_AFK_MIN_INTERVAL)
             local elapsed = 0
             while elapsed < waitTime and not IsDestroyed do
                 task.wait(1)
                 elapsed += 1
             end
             if IsDestroyed then break end
-            TriggerAntiAfkPulse()
+            TriggerAntiAfkPulse(not IsAutoTyping)
         end
     end)
 end

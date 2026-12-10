@@ -16,74 +16,38 @@ local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
-local okGs, GuiService = pcall(function()
-    return game:GetService("GuiService")
-end)
-if not okGs then
-    GuiService = nil
+local function SafeGetService(serviceName)
+    local ok, svc = pcall(function()
+        return game:GetService(serviceName)
+    end)
+    return ok and svc or nil
 end
 
-local okPf, PathfindingService = pcall(function()
-    return game:GetService("PathfindingService")
-end)
-if not okPf then
-    PathfindingService = nil
-end
-
-local okVim, VirtualInputManager = pcall(function()
-    return game:GetService("VirtualInputManager")
-end)
-if not okVim then
-    VirtualInputManager = nil
-end
-
-local okTcs, TextChatService = pcall(function()
-    return game:GetService("TextChatService")
-end)
-if not okTcs then
-    TextChatService = nil
-end
-
-local okRs, RunService = pcall(function()
-    return game:GetService("RunService")
-end)
-if not okRs then
-    RunService = nil
-end
-
-local okTp, TeleportService = pcall(function()
-    return game:GetService("TeleportService")
-end)
-if not okTp then
-    TeleportService = nil
-end
-
-local okVu, VirtualUser = pcall(function()
-    return game:GetService("VirtualUser")
-end)
-if not okVu then
-    VirtualUser = nil
-end
+local GuiService = SafeGetService("GuiService")
+local PathfindingService = SafeGetService("PathfindingService")
+local VirtualInputManager = SafeGetService("VirtualInputManager")
+local TextChatService = SafeGetService("TextChatService")
+local RunService = SafeGetService("RunService")
+local TeleportService = SafeGetService("TeleportService")
+local VirtualUser = SafeGetService("VirtualUser")
 
 local GUI_NAME = "SambungKataKillerGUI"
-
-local function GetGuiParent()
+local GuiParent
+do
     local ok, parent = pcall(function()
         return CoreGui
     end)
     if ok and parent then
-        return parent
+        GuiParent = parent
+    elseif typeof(gethui) == "function" then
+        GuiParent = gethui()
+    else
+        GuiParent = Players.LocalPlayer:WaitForChild("PlayerGui")
     end
-    if typeof(gethui) == "function" then
-        return gethui()
+    local existingGui = GuiParent:FindFirstChild(GUI_NAME)
+    if existingGui then
+        existingGui:Destroy()
     end
-    return Players.LocalPlayer:WaitForChild("PlayerGui")
-end
-
-local GuiParent = GetGuiParent()
-local existingGui = GuiParent:FindFirstChild(GUI_NAME)
-if existingGui then
-    existingGui:Destroy()
 end
 
 -- // 1. KONFIGURASI //
@@ -203,9 +167,31 @@ local TypingSessionId = 0
 local LastDetectedPrompt = ""
 local LastAutoTypedPrompt = ""
 local LastAutoTypedWord = ""
-local LastAutoTypedWasGuess = false
-local SurvivalTriedSet = {}
 local LastAutoTypeFinishTime = 0
+local Survival = {
+    LastWasGuess = false,
+    Tried = {},
+    SpecialHints = {
+        egi = { "egis", "egir", "egin", "egit", "egil", "egik", "egian", "egio", "egiptologi" },
+        nt  = { "ntah", "ntar", "ntik", "ntan", "ntis", "ntok", "ntuk", "ntus", "ntri", "nta", "nti" },
+        ds  = { "dsb", "dsa", "dsi", "dsar", "dsin", "dsis", "dsan", "dson" },
+        rf  = { "rfid", "rfa", "rfi", "rfis", "rfik", "rfan", "rfon" },
+        ns  = { "nsaid", "nsi", "nsia", "nsan", "nsis", "nsor", "nsur", "nsik" },
+        ks  = { "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil", "ksilosa", "ksilografi", "ksenofobia" },
+    },
+    AfterVowel = {
+        "s", "n", "r", "t", "k", "l", "m", "p", "h",
+        "an", "in", "is", "ik", "ir", "al", "ar", "as", "at", "ak",
+        "us", "um", "un", "si", "ti", "ni", "ri", "la", "ra", "na", "ta", "ka", "sa", "ng",
+    },
+    AfterConsonant = {
+        "a", "i", "u", "e", "o",
+        "an", "ah", "ar", "as", "at", "ak", "al",
+        "in", "is", "ik", "ir", "id",
+        "on", "or", "os", "um", "un", "us",
+        "en", "er", "es", "ia", "io", "ua", "ui", "ai", "au", "ang", "ing", "ung",
+    },
+}
 local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
@@ -441,6 +427,9 @@ local KBBI6_EXTRA_SET = {
     ["ultrakonservatif"] = true, ["vasoaktif"] = true, ["waif"] = true,
 }
 
+local FunnyWordSet = {}
+local DailyWordSet = {}
+do
 -- Bank kata Lucu/Seru (Mode Santai). v4: HANYA kata KBBI V resmi di kbbi.txt.
 local FUNNY_WORDS_LIST = {
     "absurd", "aduh", "aduhai", "ajaib", "alamak", "alot", "ambyar", "amburadul", "ampun", "aneh",
@@ -650,6 +639,14 @@ local DAILY_WORDS_LIST = {
     "idah", "khuluk", "nafkah", "sakinah",
 }
 
+for _, w in ipairs(FUNNY_WORDS_LIST) do
+    FunnyWordSet[w] = true
+end
+for _, w in ipairs(DAILY_WORDS_LIST) do
+    DailyWordSet[w] = true
+end
+end
+
 -- v4.1: HANYA kata KBBI V/VI asli yang terverifikasi untuk memperkaya counter KS dan akhiran mematikan (-ps/-ks/-tz/-rf/-if).
 -- Tetap bebas dari kata Inggris mentah / kata karangan.
 local KBBI_VERIFIED_EXTRAS = {
@@ -665,16 +662,6 @@ local KBBI_VERIFIED_EXTRAS = {
     "motivatif", "natif", "obligatif", "prohibitif", "proliferatif", "propagatif",
     "reversif", "rotatif", "simulatif", "subjungtif", "volatif",
 }
-
-local FunnyWordSet = {}
-for _, w in ipairs(FUNNY_WORDS_LIST) do
-    FunnyWordSet[w] = true
-end
-
-local DailyWordSet = {}
-for _, w in ipairs(DAILY_WORDS_LIST) do
-    DailyWordSet[w] = true
-end
 
 local function EndsWith(str, suffix)
     local strLen = #str
@@ -773,15 +760,17 @@ MainFrame.ClipsDescendants = true
 MainFrame.ZIndex = 10
 MainFrame.Parent = ScreenGui
 
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 9)
-MainCorner.Parent = MainFrame
+do
+    local MainCorner = Instance.new("UICorner")
+    MainCorner.CornerRadius = UDim.new(0, 9)
+    MainCorner.Parent = MainFrame
 
-local MainStroke = Instance.new("UIStroke")
-MainStroke.Color = COLORS.BORDER
-MainStroke.Thickness = 1.2
-MainStroke.Transparency = 0.25
-MainStroke.Parent = MainFrame
+    local MainStroke = Instance.new("UIStroke")
+    MainStroke.Color = COLORS.BORDER
+    MainStroke.Thickness = 1.2
+    MainStroke.Transparency = 0.25
+    MainStroke.Parent = MainFrame
+end
 
 local TopAccentBar = Instance.new("Frame")
 TopAccentBar.Name = "TopAccentBar"
@@ -802,13 +791,15 @@ Header.BorderSizePixel = 0
 Header.Active = true
 Header.Parent = MainFrame
 
-local HeaderDivider = Instance.new("Frame")
-HeaderDivider.Size = UDim2.new(1, 0, 0, 1)
-HeaderDivider.Position = UDim2.new(0, 0, 1, -1)
-HeaderDivider.BackgroundColor3 = COLORS.BORDER
-HeaderDivider.BackgroundTransparency = 0.55
-HeaderDivider.BorderSizePixel = 0
-HeaderDivider.Parent = Header
+do
+    local HeaderDivider = Instance.new("Frame")
+    HeaderDivider.Size = UDim2.new(1, 0, 0, 1)
+    HeaderDivider.Position = UDim2.new(0, 0, 1, -1)
+    HeaderDivider.BackgroundColor3 = COLORS.BORDER
+    HeaderDivider.BackgroundTransparency = 0.55
+    HeaderDivider.BorderSizePixel = 0
+    HeaderDivider.Parent = Header
+end
 
 local StatusDot = Instance.new("Frame")
 StatusDot.Name = "StatusDot"
@@ -818,9 +809,11 @@ StatusDot.BackgroundColor3 = COLORS.ACCENT
 StatusDot.BorderSizePixel = 0
 StatusDot.Parent = Header
 
-local DotCorner = Instance.new("UICorner")
-DotCorner.CornerRadius = UDim.new(1, 0)
-DotCorner.Parent = StatusDot
+do
+    local DotCorner = Instance.new("UICorner")
+    DotCorner.CornerRadius = UDim.new(1, 0)
+    DotCorner.Parent = StatusDot
+end
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
@@ -835,35 +828,38 @@ TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 TitleLabel.Parent = Header
 
-local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textColor)
-    local btn = Instance.new("TextButton")
-    btn.Name = name
-    btn.Size = UDim2.new(0, width, 0, 17)
-    btn.Position = UDim2.new(1, rightOffset, 0.5, -8)
-    btn.BackgroundColor3 = bgColor
-    btn.BorderSizePixel = 0
-    btn.AutoButtonColor = false
-    btn.Font = Enum.Font.GothamBold
-    btn.Text = text
-    btn.TextColor3 = textColor
-    btn.TextSize = 8
-    btn.Parent = Header
+local SleepBtn, SeatBtn, ModeBtn, AutoBtn, TypeBtn, ResetBtn, ExpandBtn, CloseBtn
+do
+    local function CreateHeaderButton(name, text, width, rightOffset, bgColor, textColor)
+        local btn = Instance.new("TextButton")
+        btn.Name = name
+        btn.Size = UDim2.new(0, width, 0, 17)
+        btn.Position = UDim2.new(1, rightOffset, 0.5, -8)
+        btn.BackgroundColor3 = bgColor
+        btn.BorderSizePixel = 0
+        btn.AutoButtonColor = false
+        btn.Font = Enum.Font.GothamBold
+        btn.Text = text
+        btn.TextColor3 = textColor
+        btn.TextSize = 8
+        btn.Parent = Header
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 5)
-    corner.Parent = btn
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 5)
+        corner.Parent = btn
 
-    return btn
+        return btn
+    end
+
+    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -236, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -206, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -173, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
+    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -138, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
+    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -105, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ResetBtn = CreateHeaderButton("ResetBtn", "RST", 26, -72, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
+    ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
+    CloseBtn = CreateHeaderButton("CloseBtn", "X", 18, -22, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 end
-
-local SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -236, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-local SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -206, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-local ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -173, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
-local AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -138, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
-local TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -105, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-local ResetBtn = CreateHeaderButton("ResetBtn", "RST", 26, -72, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
-local ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
-local CloseBtn = CreateHeaderButton("CloseBtn", "X", 18, -22, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 
 -- // 4B. BARIS FILTER DUAL: AWALAN (AUTO/MANUAL) + UJUNG TARGET (MIS: if, x, ks) //
 local FilterRow = Instance.new("Frame")
@@ -1050,9 +1046,11 @@ RetryBtn.Visible = false
 RetryBtn.ZIndex = 6
 RetryBtn.Parent = QuickBar
 
-local RetryCorner = Instance.new("UICorner")
-RetryCorner.CornerRadius = UDim.new(0, 5)
-RetryCorner.Parent = RetryBtn
+do
+    local RetryCorner = Instance.new("UICorner")
+    RetryCorner.CornerRadius = UDim.new(0, 5)
+    RetryCorner.Parent = RetryBtn
+end
 
 -- // 4C2. BARIS COUNTER AWALAN (SISA KATA KBBI BERAWALAN IF / RF / DS / NT + AWALAN SOAL AKTIF) //
 local CounterLabel = Instance.new("TextLabel")
@@ -1104,13 +1102,15 @@ ExpandedBody.BackgroundTransparency = 1
 ExpandedBody.Visible = false
 ExpandedBody.Parent = MainFrame
 
-local ExpandDivider = Instance.new("Frame")
-ExpandDivider.Size = UDim2.new(1, -12, 0, 1)
-ExpandDivider.Position = UDim2.new(0, 6, 0, 0)
-ExpandDivider.BackgroundColor3 = COLORS.BORDER
-ExpandDivider.BackgroundTransparency = 0.55
-ExpandDivider.BorderSizePixel = 0
-ExpandDivider.Parent = ExpandedBody
+do
+    local ExpandDivider = Instance.new("Frame")
+    ExpandDivider.Size = UDim2.new(1, -12, 0, 1)
+    ExpandDivider.Position = UDim2.new(0, 6, 0, 0)
+    ExpandDivider.BackgroundColor3 = COLORS.BORDER
+    ExpandDivider.BackgroundTransparency = 0.55
+    ExpandDivider.BorderSizePixel = 0
+    ExpandDivider.Parent = ExpandedBody
+end
 
 local HintLabel = Instance.new("TextLabel")
 HintLabel.Name = "HintLabel"
@@ -1137,15 +1137,17 @@ ResultScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 ResultScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 ResultScroll.Parent = ExpandedBody
 
-local ResultLayout = Instance.new("UIListLayout")
-ResultLayout.SortOrder = Enum.SortOrder.LayoutOrder
-ResultLayout.Padding = UDim.new(0, 3)
-ResultLayout.Parent = ResultScroll
+do
+    local ResultLayout = Instance.new("UIListLayout")
+    ResultLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ResultLayout.Padding = UDim.new(0, 3)
+    ResultLayout.Parent = ResultScroll
 
-local ResultPadding = Instance.new("UIPadding")
-ResultPadding.PaddingRight = UDim.new(0, 5)
-ResultPadding.PaddingBottom = UDim.new(0, 3)
-ResultPadding.Parent = ResultScroll
+    local ResultPadding = Instance.new("UIPadding")
+    ResultPadding.PaddingRight = UDim.new(0, 5)
+    ResultPadding.PaddingBottom = UDim.new(0, 3)
+    ResultPadding.Parent = ResultScroll
+end
 
 local Footer = Instance.new("Frame")
 Footer.Name = "Footer"
@@ -1155,13 +1157,15 @@ Footer.BackgroundColor3 = COLORS.BG_HEADER
 Footer.BorderSizePixel = 0
 Footer.Parent = ExpandedBody
 
-local FooterDivider = Instance.new("Frame")
-FooterDivider.Size = UDim2.new(1, 0, 0, 1)
-FooterDivider.Position = UDim2.new(0, 0, 0, 0)
-FooterDivider.BackgroundColor3 = COLORS.BORDER
-FooterDivider.BackgroundTransparency = 0.55
-FooterDivider.BorderSizePixel = 0
-FooterDivider.Parent = Footer
+do
+    local FooterDivider = Instance.new("Frame")
+    FooterDivider.Size = UDim2.new(1, 0, 0, 1)
+    FooterDivider.Position = UDim2.new(0, 0, 0, 0)
+    FooterDivider.BackgroundColor3 = COLORS.BORDER
+    FooterDivider.BackgroundTransparency = 0.55
+    FooterDivider.BorderSizePixel = 0
+    FooterDivider.Parent = Footer
+end
 
 local StatusLabel = Instance.new("TextLabel")
 StatusLabel.Name = "StatusLabel"
@@ -3046,20 +3050,21 @@ local function HasActiveGameInput(playerGui)
     return false
 end
 
--- Peta tombol QWERTY bertetangga untuk simulasi mikro-typo manusiawi yang realistis
-local QWERTY_NEIGHBORS = {
-    a = "sqw", b = "vgn", c = "xdf", d = "sfe", e = "wr",  f = "dgr",
-    g = "fht", h = "gjy", i = "uo",  j = "hku", k = "jli", l = "ko",
-    m = "nj",  n = "bmh", o = "ip",  p = "ol",  q = "wa",  r = "et",
-    s = "adw", t = "ry",  u = "yi",  v = "cb",  w = "qe",  x = "zc",
-    y = "tu",  z = "xs",
+-- Peta tombol QWERTY bertetangga & konfigurasi ritme jari manusia (digabung 1 tabel agar hemat register lokal Luau)
+local TYPING_CFG = {
+    Neighbors = {
+        a = "sqw", b = "vgn", c = "xdf", d = "sfe", e = "wr",  f = "dgr",
+        g = "fht", h = "gjy", i = "uo",  j = "hku", k = "jli", l = "ko",
+        m = "nj",  n = "bmh", o = "ip",  p = "ol",  q = "wa",  r = "et",
+        s = "adw", t = "ry",  u = "yi",  v = "cb",  w = "qe",  x = "zc",
+        y = "tu",  z = "xs",
+    },
+    RareKeys = { x = true, z = true, q = true, v = true, f = true, w = true, y = true },
+    FastKeys = { a = true, i = true, u = true, e = true, o = true, n = true, r = true, s = true, t = true, k = true },
 }
 
-local RARE_KEYS = { x = true, z = true, q = true, v = true, f = true, w = true, y = true }
-local FAST_KEYS = { a = true, i = true, u = true, e = true, o = true, n = true, r = true, s = true, t = true, k = true }
-
 local function PickRealisticTypo(ch)
-    local neighbors = QWERTY_NEIGHBORS[ch]
+    local neighbors = TYPING_CFG.Neighbors[ch]
     if not neighbors or #neighbors == 0 then
         return nil
     end
@@ -3073,10 +3078,10 @@ local function GetHumanCharDelay(ch, prevCh, speed)
     if prevCh and ch == prevCh then
         -- Huruf kembar (misal: kk, nn, tt) biasanya ditekan lebih cepat
         base *= 0.68
-    elseif RARE_KEYS[ch] then
+    elseif TYPING_CFG.RareKeys[ch] then
         -- Huruf jarang butuh waktu cari lebih lama
         base *= (1.18 + math.random() * 0.22)
-    elseif FAST_KEYS[ch] then
+    elseif TYPING_CFG.FastKeys[ch] then
         base *= (0.86 + math.random() * 0.18)
     end
     -- Sesekali ada jeda mikir sangat singkat di tengah kata agar tidak seperti robot
@@ -3087,55 +3092,28 @@ local function GetHumanCharDelay(ch, prevCh, speed)
 end
 
 -- Generator tebakan darurat HANYA saat kamus KBBI benar-benar 0 hasil tersisa untuk awalan tersebut
--- (misal awalan mustahil seperti egi, nt, ds, rf, ns saat Auto-Type / Mode Tidur aktif).
--- Tidak pernah menambah kata ke kbbi.txt / UsedWords permanen / Blacklist.
-local SURVIVAL_SPECIAL_HINTS = {
-    egi = { "egis", "egir", "egin", "egit", "egil", "egik", "egian", "egio", "egiptologi" },
-    nt  = { "ntah", "ntar", "ntik", "ntan", "ntis", "ntok", "ntuk", "ntus", "ntri", "nta", "nti" },
-    ds  = { "dsb", "dsa", "dsi", "dsar", "dsin", "dsis", "dsan", "dson" },
-    rf  = { "rfid", "rfa", "rfi", "rfis", "rfik", "rfan", "rfon" },
-    ns  = { "nsaid", "nsi", "nsia", "nsan", "nsis", "nsor", "nsur", "nsik" },
-    ks  = { "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil", "ksilosa", "ksilografi", "ksenofobia" },
-}
-
-local SURVIVAL_AFTER_VOWEL = {
-    "s", "n", "r", "t", "k", "l", "m", "p", "h",
-    "an", "in", "is", "ik", "ir", "al", "ar", "as", "at", "ak",
-    "us", "um", "un", "si", "ti", "ni", "ri", "la", "ra", "na", "ta", "ka", "sa", "ng",
-}
-
-local SURVIVAL_AFTER_CONSONANT = {
-    "a", "i", "u", "e", "o",
-    "an", "ah", "ar", "as", "at", "ak", "al",
-    "in", "is", "ik", "ir", "id",
-    "on", "or", "os", "um", "un", "us",
-    "en", "er", "es", "ia", "io", "ua", "ui", "ai", "au", "ang", "ing", "ung",
-}
-
 local function GenerateSurvivalGuess(prefix)
     local clean = string.lower((string.gsub(prefix or "", "[^%a]", "")))
     if #clean == 0 then return nil end
 
-    -- 1. Coba daftar kandidat paling mungkin untuk awalan spesifik (egi, nt, ds, rf, ns, ks)
-    local special = SURVIVAL_SPECIAL_HINTS[clean]
+    local special = Survival.SpecialHints[clean]
     if special then
         for _, cand in ipairs(special) do
-            if #cand > #clean and not SurvivalTriedSet[cand] and not UsedWords[cand] and not RejectedWords[cand] then
-                SurvivalTriedSet[cand] = true
+            if #cand > #clean and not Survival.Tried[cand] and not UsedWords[cand] and not RejectedWords[cand] then
+                Survival.Tried[cand] = true
                 return cand
             end
         end
     end
 
-    -- 2. Pola lanjutan fonetis bahasa Indonesia umum (berdasarkan huruf terakhir awalan)
     local lastCh = string.sub(clean, #clean, #clean)
     local isVowelEnd = (lastCh == "a" or lastCh == "i" or lastCh == "u" or lastCh == "e" or lastCh == "o")
-    local pool = isVowelEnd and SURVIVAL_AFTER_VOWEL or SURVIVAL_AFTER_CONSONANT
+    local pool = isVowelEnd and Survival.AfterVowel or Survival.AfterConsonant
 
     for _, ext in ipairs(pool) do
         local cand = clean .. ext
-        if #cand >= 3 and #cand > #clean and not SurvivalTriedSet[cand] and not UsedWords[cand] and not RejectedWords[cand] then
-            SurvivalTriedSet[cand] = true
+        if #cand >= 3 and #cand > #clean and not Survival.Tried[cand] and not UsedWords[cand] and not RejectedWords[cand] then
+            Survival.Tried[cand] = true
             return cand
         end
     end
@@ -3551,8 +3529,8 @@ local function StartAutoDetectLoop()
                         GetCurrentMatchRound(playerGui)
                         LastAutoTypedPrompt = ""
                         LastAutoTypedWord = ""
-                        LastAutoTypedWasGuess = false
-                        table.clear(SurvivalTriedSet)
+                        Survival.LastWasGuess = false
+                        table.clear(Survival.Tried)
                         LastTypedLength = 0
                         TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
@@ -3576,17 +3554,17 @@ local function StartAutoDetectLoop()
                     if not inputActive then
                         LastAutoTypedPrompt = ""
                         LastAutoTypedWord = ""
-                        LastAutoTypedWasGuess = false
-                        table.clear(SurvivalTriedSet)
+                        Survival.LastWasGuess = false
+                        table.clear(Survival.Tried)
                         LastTypedLength = 0
                         TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
                     elseif AutoTypeMode > 0 and not IsAutoTyping then
                         local maxRetries = SleepModeEnabled and CONFIG.SLEEP_MAX_RETRIES or CONFIG.MAX_AUTO_RETRIES_PER_TURN
-                        if LastAutoTypedWasGuess then
+                        if Survival.LastWasGuess then
                             maxRetries = math.max(maxRetries, CONFIG.SURVIVAL_MAX_GUESSES or 10)
                         end
-                        local retryWait = LastAutoTypedWasGuess and 0.70 or 0.90
+                        local retryWait = Survival.LastWasGuess and 0.70 or 0.90
                         local shouldFirstType = (LastAutoTypedPrompt ~= detected)
                         local shouldAutoRetry = (LastAutoTypedPrompt == detected)
                             and (AutoRetryCount < maxRetries)
@@ -3600,11 +3578,11 @@ local function StartAutoDetectLoop()
                             elseif shouldAutoRetry then
                                 AutoRetryCount += 1
                                 -- Hanya masukkan kata KBBI asli yang ditolak ke Blacklist permanen (bukan tebakan survival)
-                                if not LastAutoTypedWasGuess and #LastAutoTypedWord >= 3 then
+                                if not Survival.LastWasGuess and #LastAutoTypedWord >= 3 then
                                     AddWordToBlacklist(LastAutoTypedWord)
                                 end
                                 UpdateSuggestions(detected)
-                                if not LastAutoTypedWasGuess then
+                                if not Survival.LastWasGuess then
                                     SetStatus("Blacklist + Coba #" .. tostring(AutoRetryCount + 1) .. "...", COLORS.CUSTOM_TEXT)
                                 end
                             end
@@ -3615,7 +3593,7 @@ local function StartAutoDetectLoop()
                                 and string.sub(topWord, 1, #detected) == detected then
                                 LastAutoTypedPrompt = detected
                                 LastAutoTypedWord = topWord
-                                LastAutoTypedWasGuess = false
+                                Survival.LastWasGuess = false
                                 AutoTypeWord(topWord, detected, shouldFirstType, shouldAutoRetry, false)
                             else
                                 -- MENTOK KOSONG DI KAMUS: aktifkan Survival Auto-Guess (ketik lanjutan fonetis yang mungkin lolos)
@@ -3623,7 +3601,7 @@ local function StartAutoDetectLoop()
                                 if guessWord then
                                     LastAutoTypedPrompt = detected
                                     LastAutoTypedWord = guessWord
-                                    LastAutoTypedWasGuess = true
+                                    Survival.LastWasGuess = true
                                     SetStatus("Mentok! Tebak: " .. guessWord, COLORS.CUSTOM_TEXT)
                                     AutoTypeWord(guessWord, detected, false, shouldAutoRetry, true)
                                 end

@@ -159,6 +159,7 @@ local Prefix1KillerCount = {} -- Anti-Bumerang: jumlah kata Tier-1 berawalan 1 h
 local Prefix2KillerCount = {} -- Anti-Bumerang: jumlah kata Tier-1 berawalan 2 huruf tertentu
 local UsedWords = {}      -- Riwayat lintas match (TIDAK reset otomatis agar terus buka Achievement/Index; reset manual via RST)
 local MatchUsedWords = {} -- Riwayat khusus match saat ini (direset otomatis tiap match selesai)
+local MatchUsedCount = 0  -- Jumlah kata terpakai di match saat ini (untuk estimasi ronde akurat!)
 local UsedCount = 0
 local RejectedWords = {}
 local RejectedCount = 0
@@ -1668,6 +1669,7 @@ local function MarkWordAsUsed(word)
     local changed = false
     if not MatchUsedWords[word] then
         MatchUsedWords[word] = true
+        MatchUsedCount += 1
         DecrementPrefixCounts(word)
         changed = true
     end
@@ -2912,10 +2914,10 @@ do
         return ok
     end
 
-    function Learned.AbsorbFromEliminatedGui(playerGui)
+    function Learned.AbsorbFromEliminatedGui(playerGui, forceNow)
         if IsDestroyed or not IsDictionaryLoaded or not playerGui then return 0 end
         local now = os.clock()
-        if (now - (Learned.LastScanAt or 0)) < 1.0 then return 0 end
+        if not forceNow and (now - (Learned.LastScanAt or 0)) < 1.0 then return 0 end
         Learned.LastScanAt = now
 
         local anchorObj = nil
@@ -2950,17 +2952,26 @@ do
         if not container then return 0 end
 
         local absorbed = {}
+        local function TryAbsorbToken(tok)
+            local clean = string.lower(tok or "")
+            if #clean >= 3 and #clean <= 20 and string.match(clean, "^%a+$") and not LEARN_IGNORE[clean] then
+                local prefixOk = (#hintPrefix == 0)
+                    or (#clean > #hintPrefix and string.sub(clean, 1, #hintPrefix) == hintPrefix)
+                if prefixOk and Learned.RegisterLive(clean) then
+                    table.insert(absorbed, clean)
+                end
+            end
+        end
+
         for _, desc in ipairs(container:GetDescendants()) do
             if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
                 local raw = string.gsub(desc.Text or "", "<[^>]+>", "")
-                local clean = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
-                if #clean >= 3 and string.match(clean, "^%a+$") and not LEARN_IGNORE[clean] then
-                    local prefixOk = (#hintPrefix == 0)
-                        or (#clean > #hintPrefix and string.sub(clean, 1, #hintPrefix) == hintPrefix)
-                    if prefixOk then
-                        if Learned.RegisterLive(clean) then
-                            table.insert(absorbed, clean)
-                        end
+                local single = string.match(raw, "^%s*(%a+)%s*$")
+                if single then
+                    TryAbsorbToken(single)
+                elseif string.find(raw, ",", 1, true) or string.find(raw, "•", 1, true) or string.find(raw, "|", 1, true) then
+                    for tok in string.gmatch(raw, "%a+") do
+                        TryAbsorbToken(tok)
                     end
                 end
             end
@@ -3459,6 +3470,7 @@ end))
 -- sedangkan UsedWords (riwayat lintas match untuk Achievement/Index) TETAP UTUH!
 ResetMatchWords = function(reasonText)
     table.clear(MatchUsedWords)
+    MatchUsedCount = 0
     CurrentMatchRound = 1
     PromptTurnCount = 0
     Attrition.LockedSuffix = ""
@@ -3487,6 +3499,7 @@ end
 ResetUsedWords = function(reasonText)
     table.clear(UsedWords)
     table.clear(MatchUsedWords)
+    MatchUsedCount = 0
     UsedCount = 0
     SaveUsedHistoryToDisk()
     CurrentMatchRound = 1
@@ -3685,7 +3698,7 @@ GetCurrentMatchRound = function(playerGui)
         CurrentMatchRound = uiRound
         return uiRound
     end
-    local est = math.max(1, UsedCount + 1, PromptTurnCount)
+    local est = math.max(1, MatchUsedCount + 1, PromptTurnCount)
     CurrentMatchRound = est
     return est
 end
@@ -4116,6 +4129,60 @@ GenerateSurvivalGuess = function(prefix)
     return nil
 end
 
+local SubmitTypoCountdown = math.random(7, 10)
+
+-- Buat rencana typo manusiawi lalu klik OK -> hapus -> ketik benar -> klik OK lagi (depan / tengah / akhir)
+-- Contoh akhir: "bayi" -> ketik "bayii" -> OK -> hapus 1 huruf -> "bayi" -> OK!
+local function BuildSubmitTypoPlan(cleanPrefix, continuation)
+    local cLen = #continuation
+    if cLen < 2 then return nil end
+
+    -- Pilih posisi acak: 1 = depan, 2 = tengah (jika >=3 huruf), 3 = akhir (dobel huruf terakhir, mis. bayii)
+    local mode = (cLen >= 3) and math.random(1, 3) or ((math.random(1, 2) == 1) and 1 or 3)
+    local typoCont, eraseCount, retypeTail
+
+    if mode == 3 then
+        -- Typo akhir: dobel huruf terakhir (bayi -> bayii), hapus 1 huruf, langsung OK lagi!
+        local lastCh = string.sub(continuation, cLen, cLen)
+        typoCont = continuation .. lastCh
+        eraseCount = 1
+        retypeTail = ""
+    elseif mode == 2 then
+        -- Typo tengah: ganti 1 huruf tengah dengan tombol QWERTY sebelah, lalu hapus mundur & perbaiki
+        local midIdx = math.random(2, cLen - 1)
+        local origCh = string.sub(continuation, midIdx, midIdx)
+        local wrongCh = PickRealisticTypo(origCh) or origCh
+        typoCont = string.sub(continuation, 1, midIdx - 1) .. wrongCh .. string.sub(continuation, midIdx + 1)
+        eraseCount = cLen - midIdx + 1
+        retypeTail = string.sub(continuation, midIdx)
+    else
+        -- Typo depan: ganti huruf pertama lanjutan dengan tombol QWERTY sebelah, lalu hapus & ketik ulang
+        local firstCh = string.sub(continuation, 1, 1)
+        local wrongCh = PickRealisticTypo(firstCh) or firstCh
+        typoCont = wrongCh .. string.sub(continuation, 2)
+        eraseCount = cLen
+        retypeTail = continuation
+    end
+
+    -- Pastikan hasil typo BUKAN kata KBBI valid (agar tidak malah diterima sebagai kata aneh!)
+    local fullTypo = cleanPrefix .. typoCont
+    if typoCont == continuation or WordSet[fullTypo] then
+        local lastCh = string.sub(continuation, cLen, cLen)
+        typoCont = continuation .. lastCh
+        eraseCount = 1
+        retypeTail = ""
+        if WordSet[cleanPrefix .. typoCont] then
+            return nil
+        end
+    end
+
+    return {
+        typoCont = typoCont,
+        eraseCount = eraseCount,
+        retypeTail = retypeTail,
+    }
+end
+
 AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurvivalGuess)
     if IsDestroyed or AutoTypeMode == 0 or typeof(word) ~= "string" or #word == 0 then
         return
@@ -4153,12 +4220,27 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
         and "TBK"
         or (isPanic and "PNC" or ((AutoTypeMode == 4) and (speed.name .. "•R" .. tostring(activeRound)) or speed.name))
 
-    -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (MATI di retry / survival / panic / ronde 25+ / lawan Lv 30+)
+    -- Tentukan apakah kata ini memakai typo manusiawi:
+    -- Hanya aktif di Mode Santai (SNT) pada Ronde 1-19 (dan tidak melawan Lv 20+ / tidak Panic / bukan retry).
+    -- Di atas Ronde 19 atau melawan Lv 20+, SEMUA typo dimatikan total agar 100% akurat & cepat!
     local typoIndex = -1
+    local submitTypoPlan = nil
     local disableTypo = isRetry or isSurvivalGuess or isPanic
         or TableThreat.IsProMatch
-        or (activeRound >= (CONFIG.SHORT_WORD_ROUND or 25))
-    if not disableTypo and #continuation >= 4 and speed.typoChance and math.random() < speed.typoChance then
+        or (TableThreat.MaxLevel >= 20)
+        or (activeRound >= 20)
+
+    if not disableTypo and DictMode == "SNT" and #continuation >= 2
+        and (not TurnTimerState.Seconds or TurnTimerState.Seconds > 5.0) then
+        SubmitTypoCountdown -= 1
+        if SubmitTypoCountdown <= 0 then
+            SubmitTypoCountdown = math.random(7, 10)
+            submitTypoPlan = BuildSubmitTypoPlan(cleanPrefix, continuation)
+        end
+    end
+
+    if not disableTypo and not submitTypoPlan and #continuation >= 4
+        and speed.typoChance and math.random() < speed.typoChance then
         typoIndex = math.random(2, #continuation - 1)
     end
 
@@ -4311,7 +4393,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                     end
                 end
 
-                local textToType = continuation
+                local textToType = submitTypoPlan and submitTypoPlan.typoCont or continuation
                 local typedCount = 0
                 local prevCh = nil
                 SetStatus("Mengetik (" .. speedBadge .. "): " .. word, COLORS.ACCENT)
@@ -4398,6 +4480,63 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                     end
                 end
 
+                -- Simulasi manusiawi Submit-Typo (mis. bayii -> OK -> hapus 1 huruf -> bayi -> OK!)
+                if submitTypoPlan and targetBox and targetBox.Parent and IsInstanceVisible(targetBox, playerGui) then
+                    task.wait(0.42 + math.random() * 0.22)
+                    if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0
+                        or not targetBox.Parent or not IsInstanceVisible(targetBox, playerGui) then
+                        return
+                    end
+                    SetStatus("Perbaiki typo: " .. word, COLORS.CUSTOM_TEXT)
+                    pcall(function() targetBox:CaptureFocus() end)
+                    task.wait(0.06)
+                    for _ = 1, submitTypoPlan.eraseCount do
+                        if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+                            return
+                        end
+                        local curT = targetBox.Text or ""
+                        if #curT > 0 then
+                            targetBox.Text = string.sub(curT, 1, #curT - 1)
+                            typedBuffer = targetBox.Text
+                        else
+                            SendSingleKey(Enum.KeyCode.Backspace)
+                        end
+                        task.wait(0.055 + math.random() * 0.03)
+                    end
+                    if #submitTypoPlan.retypeTail > 0 then
+                        local prevFix = nil
+                        for j = 1, #submitTypoPlan.retypeTail do
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not targetBox.Parent then
+                                return
+                            end
+                            local chFix = string.sub(submitTypoPlan.retypeTail, j, j)
+                            typedBuffer = (targetBox.Text or "") .. chFix
+                            targetBox.Text = typedBuffer
+                            task.wait(GetHumanCharDelay(chFix, prevFix, speed))
+                            prevFix = chFix
+                        end
+                    end
+                    LastTypedLength = #continuation
+                    task.wait(0.13 + math.random() * 0.08)
+                    pcall(function()
+                        if not targetBox:IsFocused() then
+                            targetBox:CaptureFocus()
+                            task.wait(0.03)
+                        end
+                    end)
+                    SendSingleKey(Enum.KeyCode.Return)
+                    pcall(function() targetBox:ReleaseFocus(true) end)
+                    SafeFireSignal(targetBox.FocusLost, true)
+                    task.wait(0.16)
+                    if targetBox and targetBox.Parent and IsInstanceVisible(targetBox, playerGui)
+                        and #(targetBox.Text or "") >= #continuation then
+                        local submitBtn2 = FindNearbySubmitButton(targetBox, playerGui)
+                        if submitBtn2 then
+                            ClickGuiButton(submitBtn2)
+                        end
+                    end
+                end
+
                 SleepStats.Words += 1
                 if not isSurvivalGuess then
                     UpdateAttritionAfterSend(word)
@@ -4438,7 +4577,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 end
 
                 -- Mode Keyboard Layar A-Z: hanya tekan huruf LANJUTAN (tanpa mengulang awalan 1-4 huruf!)
-                local lettersToTap = continuation
+                local lettersToTap = submitTypoPlan and submitTypoPlan.typoCont or continuation
                 local typedCount = 0
                 local prevCh = nil
                 SetStatus("Mengetik (" .. speedBadge .. "): " .. word, COLORS.ACCENT)
@@ -4488,6 +4627,49 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 else
                     SendSingleKey(Enum.KeyCode.Return)
                 end
+
+                -- Simulasi manusiawi Submit-Typo di keyboard layar (klik OK -> jeda sadar -> hapus -> ketik benar -> klik OK!)
+                if submitTypoPlan and HasActiveGameInput(playerGui) then
+                    task.wait(0.42 + math.random() * 0.22)
+                    if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 or not HasActiveGameInput(playerGui) then
+                        return
+                    end
+                    SetStatus("Perbaiki typo: " .. word, COLORS.CUSTOM_TEXT)
+                    for _ = 1, submitTypoPlan.eraseCount do
+                        if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                            return
+                        end
+                        if onScreenKb.backspace then
+                            ClickGuiButton(onScreenKb.backspace)
+                        else
+                            SendSingleKey(Enum.KeyCode.Backspace)
+                        end
+                        task.wait(0.06 + math.random() * 0.03)
+                    end
+                    if #submitTypoPlan.retypeTail > 0 then
+                        local prevFix = nil
+                        for j = 1, #submitTypoPlan.retypeTail do
+                            if IsDestroyed or mySession ~= TypingSessionId or AutoTypeMode == 0 then
+                                return
+                            end
+                            local chFix = string.sub(submitTypoPlan.retypeTail, j, j)
+                            local fixBtn = onScreenKb.letters[chFix]
+                            if fixBtn then
+                                ClickGuiButton(fixBtn)
+                            end
+                            task.wait(GetHumanCharDelay(chFix, prevFix, speed))
+                            prevFix = chFix
+                        end
+                    end
+                    LastTypedLength = #continuation
+                    task.wait(0.13 + math.random() * 0.08)
+                    if onScreenKb.submit then
+                        ClickGuiButton(onScreenKb.submit)
+                    else
+                        SendSingleKey(Enum.KeyCode.Return)
+                    end
+                end
+
                 SleepStats.Words += 1
                 if not isSurvivalGuess then
                     UpdateAttritionAfterSend(word)
@@ -4799,6 +4981,7 @@ local function MarkExternalWordUsed(word, sourceName)
     end
 
     MatchUsedWords[word] = true
+    MatchUsedCount += 1
     DecrementPrefixCounts(word)
     -- Hanya kata yang kita ketik sendiri ("Kamu") yang disimpan ke riwayat lintas match (Achievement/Index)
     if sourceName == "Kamu" and not UsedWords[word] then
@@ -6102,7 +6285,7 @@ local function StartAutoSeatLoop()
     local function DismissMatchEndPopup(playerGui)
         if not playerGui then return false end
         if Learned.AbsorbFromEliminatedGui then
-            pcall(Learned.AbsorbFromEliminatedGui, playerGui)
+            pcall(Learned.AbsorbFromEliminatedGui, playerGui, true)
         end
         local hasTapAnywhere = false
         for _, obj in ipairs(playerGui:GetDescendants()) do

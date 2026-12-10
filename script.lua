@@ -795,38 +795,105 @@ local function WordVarietyHash(word)
     return h
 end
 
--- Skor Mode Santai: prioritaskan kata lucu & keseharian berakhiran ramah, lalu kata umum mudah, baru fallback ke sulit
+-- Deteksi kata yang terasa asing/ilmiah/teknis/dinosaurus agar TIDAK muncul di Mode Santai (anti-dicurigai!)
+local function IsWeirdForCasual(word)
+    if string.find(word, "[xqzvf]") then
+        return true
+    end
+    if string.find(word, "ae") or string.find(word, "oe") or string.find(word, "eu")
+        or string.find(word, "uo") or string.find(word, "ue") or string.find(word, "ii")
+        or string.find(word, "uu") or string.find(word, "ee") or string.find(word, "aa")
+        or string.find(word, "oo") or string.find(word, "iu") or string.find(word, "oa")
+        or string.find(word, "ea") then
+        return true
+    end
+    local weirdPatterns = {
+        "saurus", "raptor", "pteryx", "logi", "grafi", "metri", "fobia", "filia",
+        "itis", "ektomi", "skopi", "morf", "plasma", "genik", "tropik", "oksida",
+        "klorida", "elektro", "mikro", "makro", "pseudo", "hetero", "poli", "mono",
+        "neuro", "psiko", "kardio", "gastro", "hepato", "hiper", "hipo", "ultra",
+        "proto", "endo", "ekto", "meso", "hidro", "bakteri", "kinetik", "statik",
+    }
+    for _, pat in ipairs(weirdPatterns) do
+        if string.find(word, pat, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Cek apakah suatu kata adalah turunan berimbuhan yang wajar dari kata sehari-hari (mis: makanan, bermain, kesehatan)
+local function IsEverydayDerived(word)
+    local len = #word
+    if len < 5 or len > 11 then return false end
+    local function CheckRoot(r)
+        return #r >= 3 and (DailyWordSet[r] == true or FunnyWordSet[r] == true)
+    end
+    -- Cek akhiran umum (-an, -kan, -i, -nya)
+    if EndsWith(word, "an") and CheckRoot(string.sub(word, 1, len - 2)) then return true end
+    if EndsWith(word, "kan") and CheckRoot(string.sub(word, 1, len - 3)) then return true end
+    if EndsWith(word, "nya") and CheckRoot(string.sub(word, 1, len - 3)) then return true end
+    if EndsWith(word, "i") and CheckRoot(string.sub(word, 1, len - 1)) then return true end
+    -- Cek awalan umum (ber-, ter-, di-, me-, mem-, men-, meng-, pe-, se-, ke-)
+    local pres = { "ber", "ter", "mem", "men", "meng", "di", "me", "pe", "se", "ke" }
+    for _, p in ipairs(pres) do
+        if len > #p + 2 and string.sub(word, 1, #p) == p then
+            local rest = string.sub(word, #p + 1)
+            if CheckRoot(rest) then return true end
+            if EndsWith(rest, "an") and CheckRoot(string.sub(rest, 1, #rest - 2)) then return true end
+            if EndsWith(rest, "kan") and CheckRoot(string.sub(rest, 1, #rest - 3)) then return true end
+        end
+    end
+    return false
+end
+
+-- Skor Mode Santai: prioritaskan kata sehari-hari (HRN) & santai (FUN) yang natural & tidak aneh (anti-dicurigai!)
 local function GetCasualScore(word, brutalTier)
-    local isFunny = FunnyWordSet[word] == true
     local isDaily = DailyWordSet[word] == true
+    local isFunny = FunnyWordSet[word] == true
     local isEasyEnding = (brutalTier == 0)
 
-    if isFunny and isEasyEnding then
-        return 210, "FUN"
-    elseif isDaily and isEasyEnding then
-        return 190, "HRN"
+    if isDaily and isEasyEnding then
+        return 230, "HRN"
+    elseif isFunny and isEasyEnding then
+        return 215, "FUN"
+    elseif isDaily and brutalTier == 2 then
+        return 175, "HRN"
     elseif isFunny and brutalTier == 2 then
         return 165, "FUN"
-    elseif isDaily and brutalTier == 2 then
-        return 150, "HRN"
+    elseif isDaily then
+        return 135, "HRN"
     elseif isFunny then
         return 125, "FUN"
-    elseif isDaily then
-        return 115, "HRN"
-    elseif isEasyEnding then
+    end
+
+    -- Kata turunan dari kata sehari-hari (mis: makanan, bermain, berjalan, kesehatan) -> sangat natural!
+    if isEasyEnding and IsEverydayDerived(word) and not IsWeirdForCasual(word) then
+        return 155, "HRN"
+    end
+
+    -- Kata aneh / ilmiah / dinosaurus / huruf langka -> turunkan jauh ke bawah agar TIDAK muncul di Mode Santai!
+    if IsWeirdForCasual(word) then
+        return isEasyEnding and 14 or 5, "BRT"
+    end
+
+    if isEasyEnding then
         local len = #word
+        local lastCh = string.sub(word, len, len)
+        local friendlyEnd = (string.find("aiueonrtkslmgh", lastCh, 1, true) ~= nil)
+        local bonus = friendlyEnd and 10 or 0
         if len >= 4 and len <= 7 then
-            return 95, "SNT"
+            return 100 + bonus, "SNT"
         elseif len >= 3 and len <= 9 then
-            return 80, "SNT"
+            return 82 + bonus, "SNT"
         else
-            return 65, "SNT"
+            return 48 + bonus, "SNT"
         end
     elseif brutalTier == 2 then
-        return 40, "SNT"
+        return 35, "SNT"
     else
         -- Fallback terakhir: kata mode brutal jika tidak ada kata harian/mudah untuk awalan tersebut
-        return 10, "BRT"
+        return 8, "BRT"
     end
 end
 
@@ -2195,6 +2262,7 @@ local function UpdateSuggestionsCore(rawQuery)
         local scanLimit = CONFIG.DEAD_END_SCAN_LIMIT
         local isPanicNow = TurnTimerState.IsPanic or (AutoRetryCount >= 2)
         local questLongActive = QuestState.NeedLongWords
+            and DictMode == "BRT"
             and not isPanicNow
             and not TableThreat.IsProMatch
             and (CurrentMatchRound <= (CONFIG.AUTO_QUEST_MAX_ROUND or 12))
@@ -2304,7 +2372,7 @@ local function UpdateSuggestionsCore(rawQuery)
 
                     -- 4. Prioritas Kata Terverifikasi Server (Auto-Learn dari ELIMINATED / Lawan)
                     if Learned.Words[w] then
-                        dynScore += 24
+                        dynScore += (DictMode == "BRT") and 24 or 4
                     end
 
                     -- 5. Smart Counter Hoarding: pada giliran 1-huruf biasa, HEMAT kata counter jebakan 2-huruf

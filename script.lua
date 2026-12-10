@@ -5669,8 +5669,9 @@ local function StartAutoSeatLoop()
         local isOpenLobby = false
         local isConfirmedMatch = false
         local tableCapacity = 0
+        local isSpectateOrArena = false
         if not seat or not seat.Parent then
-            return true, 0, false, false, 0
+            return true, 0, false, false, 0, false
         end
 
         local seatPos = seat.Position
@@ -5709,6 +5710,7 @@ local function StartAutoSeatLoop()
                 or string.find(lt, "in the arena", 1, true)
                 or string.find(lt, "di arena", 1, true) then
                 inProgress = true
+                isSpectateOrArena = true
                 return
             end
 
@@ -5767,6 +5769,7 @@ local function StartAutoSeatLoop()
                     local pTxt = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
                     if ContainsSpectateText(pTxt) then
                         inProgress = true
+                        isSpectateOrArena = true
                         break
                     end
                 elseif obj:IsA("TextLabel") and obj.Visible then
@@ -5792,6 +5795,7 @@ local function StartAutoSeatLoop()
                         local pTxt = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
                         if ContainsSpectateText(pTxt) then
                             inProgress = true
+                            isSpectateOrArena = true
                             break
                         end
                     end
@@ -5818,7 +5822,7 @@ local function StartAutoSeatLoop()
             end
         end
 
-        return inProgress, waitingCount, isOpenLobby, isConfirmedMatch, tableCapacity
+        return inProgress, waitingCount, isOpenLobby, isConfirmedMatch, tableCapacity, isSpectateOrArena
     end
 
     local function FindBestAvailableSeat(rootPart, avoidSeat, ignoreAvoid)
@@ -6384,6 +6388,111 @@ local function StartAutoSeatLoop()
         end
     end
 
+    -- Deteksi apakah layar sedang dalam fase Starting / Countdown / Voting pemilihan mode kesulitan
+    local function IsVotingOrStartingUiVisible(playerGui)
+        if not playerGui then return false end
+        local hasClassicChoice = false
+        local hasOtherDiffChoice = false
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and IsInstanceVisible(obj, playerGui) then
+                local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+                local lt = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+                if #lt > 0 and #lt <= 60 then
+                    if string.find(lt, "voting", 1, true)
+                        or string.find(lt, "vote ", 1, true) or lt == "vote"
+                        or string.find(lt, "pilih mode", 1, true)
+                        or string.find(lt, "pilih kesulitan", 1, true)
+                        or string.find(lt, "choose mode", 1, true)
+                        or string.find(lt, "choose difficulty", 1, true)
+                        or string.find(lt, "select mode", 1, true)
+                        or string.find(lt, "select difficulty", 1, true)
+                        or string.find(lt, "difficulty", 1, true)
+                        or string.find(lt, "kesulitan", 1, true)
+                        or string.find(lt, "starting in", 1, true)
+                        or string.find(lt, "mulai dalam", 1, true)
+                        or string.find(lt, "get ready", 1, true)
+                        or string.find(lt, "bersiap", 1, true)
+                        or string.find(lt, "game starting", 1, true)
+                        or string.find(lt, "match starting", 1, true)
+                        or (lt == "starting..." or lt == "starting" or lt == "memulai...") then
+                        return true
+                    end
+                    if lt == "classic" or lt == "klasik" or string.sub(lt, 1, 7) == "classic" or string.sub(lt, 1, 6) == "klasik" then
+                        if not string.find(lt, "shop", 1, true) and not string.find(lt, "skin", 1, true) and not string.find(lt, "bundle", 1, true) then
+                            hasClassicChoice = true
+                        end
+                    elseif lt == "brutal" or lt == "hard" or lt == "normal" or lt == "chill"
+                        or lt == "insane" or lt == "extreme" or lt == "easy" or lt == "mudah" or lt == "sulit"
+                        or string.sub(lt, 1, 6) == "brutal" or string.sub(lt, 1, 6) == "normal"
+                        or string.sub(lt, 1, 5) == "chill" or string.sub(lt, 1, 4) == "hard" then
+                        if not string.find(lt, "won in", 1, true) and not string.find(lt, "win ", 1, true) then
+                            hasOtherDiffChoice = true
+                        end
+                    end
+                end
+            end
+        end
+        return hasClassicChoice and hasOtherDiffChoice
+    end
+
+    -- Auto-Vote: saat SEAT atau ZZZ aktif dan muncul voting kesulitan, otomatis pilih "Classic"!
+    local lastClassicVoteAt = 0
+    local function FindAndClickClassicVote(playerGui, isSeatedNow)
+        if not playerGui or (not AutoSeatEnabled and not SleepModeEnabled) then return false end
+        local now = os.clock()
+        if (now - lastClassicVoteAt) < 3.0 then return false end
+
+        local votingUiOpen = IsVotingOrStartingUiVisible(playerGui)
+        if not votingUiOpen and not isSeatedNow then return false end
+
+        local bestBtn = nil
+        local bestScore = -1
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and obj.Active
+                and IsInstanceVisible(obj, playerGui) then
+                local sz = obj.AbsoluteSize
+                if sz.X >= 24 and sz.Y >= 18 then
+                    local txt = GetButtonCombinedText(obj)
+                    local nameLower = string.lower(obj.Name or "")
+                    local fullLower = string.lower(obj:GetFullName())
+                    -- Tolak semua tombol toko/Robux/spectate/skin
+                    if not ContainsSpectateText(txt)
+                        and not string.find(txt, "shop", 1, true) and not string.find(fullLower, "shop", 1, true)
+                        and not string.find(txt, "store", 1, true) and not string.find(fullLower, "store", 1, true)
+                        and not string.find(txt, "buy", 1, true) and not string.find(txt, "beli", 1, true)
+                        and not string.find(txt, "robux", 1, true) and not string.find(txt, "vip", 1, true)
+                        and not string.find(txt, "bundle", 1, true) and not string.find(txt, "skin", 1, true) then
+                        local sc = -1
+                        if txt == "classic" or txt == "klasik" or txt == "classic mode" or txt == "mode classic" then
+                            sc = 150
+                        elseif string.sub(txt, 1, 7) == "classic" or string.sub(txt, 1, 6) == "klasik" then
+                            sc = 120
+                        elseif votingUiOpen and (string.find(txt, "classic", 1, true) or string.find(txt, "klasik", 1, true)
+                            or string.find(nameLower, "classic", 1, true)) then
+                            sc = 95
+                        end
+                        if sc > bestScore then
+                            bestScore = sc
+                            bestBtn = obj
+                        end
+                    end
+                end
+            end
+        end
+
+        if bestBtn then
+            lastClassicVoteAt = now
+            ClickJoinButton(bestBtn)
+            SetStatus("Auto-Vote: Memilih Classic!", COLORS.SEAT_TEXT)
+            return true
+        end
+        return false
+    end
+
     task.spawn(function()
         local playerGui = localPlayer:WaitForChild("PlayerGui")
         local wasSeated = false
@@ -6398,6 +6507,7 @@ local function StartAutoSeatLoop()
 
             if humanoid and rootPart and humanoid.Health > 0 then
                 local isSeated = humanoid.Sit or (humanoid.SeatPart ~= nil)
+                local votingOrStarting = IsVotingOrStartingUiVisible(playerGui)
 
                 if isSeated then
                     if not wasSeated then
@@ -6413,6 +6523,14 @@ local function StartAutoSeatLoop()
                         TableThreat.IsProMatch = false
                     end
 
+                    -- Jika sedang Voting kesulitan atau Starting countdown -> JANGAN berdiri, dan otomatis vote Classic!
+                    if votingOrStarting then
+                        matchStartedInSeat = true
+                        if AutoSeatEnabled or SleepModeEnabled then
+                            FindAndClickClassicVote(playerGui, true)
+                        end
+                    end
+
                     -- Deteksi apakah pertandingan sudah benar-benar mulai di kursi ini
                     if not matchStartedInSeat then
                         local activeInput = HasActiveGameInput(playerGui)
@@ -6426,8 +6544,10 @@ local function StartAutoSeatLoop()
                         SleepStats.LastMatchAt = os.clock()
                     end
 
-                    -- Jika tanpa sengaja terduduk di ayunan / kursi air / kursi dekorasi saat jalan -> LANGSUNG berdiri!
-                    if AutoSeatEnabled and not matchStartedInSeat and not IsAutoTyping and not HasActiveGameInput(playerGui) then
+                    -- Jika tanpa sengaja terduduk di ayunan / kursi air / kursi tribun Arena saat jalan -> LANGSUNG berdiri!
+                    -- PENTING: HANYA cek isSpectateOrArena (BUKAN inProgress/meja penuh 2/2!), dan JANGAN berdiri saat Voting/Starting!
+                    if AutoSeatEnabled and not matchStartedInSeat and not votingOrStarting
+                        and not IsAutoTyping and not HasActiveGameInput(playerGui) then
                         local curSeat = humanoid.SeatPart
                         if curSeat then
                             local badSeat = IsSwingOrPhysicsSeat(curSeat)
@@ -6435,8 +6555,8 @@ local function StartAutoSeatLoop()
                                 or ContainsDecorativeSeatKeyword(curSeat:GetFullName())
                                 or IsSeatNearWater(curSeat, CollectWaterParts())
                             if not badSeat then
-                                local nearSpectateOrArena, _, isOpenTbl = InspectTableStatus(curSeat)
-                                if nearSpectateOrArena and not isOpenTbl then
+                                local _, _, _, isConfirmedMatch, _, isSpecArena = InspectTableStatus(curSeat)
+                                if isSpecArena and not isConfirmedMatch then
                                     badSeat = true
                                 end
                             end
@@ -6453,7 +6573,8 @@ local function StartAutoSeatLoop()
                     end
 
                     -- Jika Auto-Seat aktif & duduk >= 1 menit (60 detik) belum mulai -> klik tombol LEAVE & cari kursi lain!
-                    if AutoSeatEnabled and not matchStartedInSeat and not IsAutoTyping and not HasActiveGameInput(playerGui)
+                    if AutoSeatEnabled and not matchStartedInSeat and not votingOrStarting
+                        and not IsAutoTyping and not HasActiveGameInput(playerGui)
                         and (os.clock() - seatedSince) >= CONFIG.AUTO_SEAT_WAIT_TIMEOUT then
                         local curSeat = humanoid.SeatPart
                         local curPos = (curSeat and curSeat.Position) or rootPart.Position
@@ -6501,8 +6622,12 @@ local function StartAutoSeatLoop()
                         end
                     end
 
-                    -- Jika Auto-Seat aktif, tunggu jeda singkat (2.5 detik) lalu tekan Join / cari kursi pertandingan!
-                    if AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui) then
+                    -- Jika sedang fase Voting/Starting, tetap klik Classic dan JANGAN lari mencari kursi lain!
+                    if votingOrStarting then
+                        if AutoSeatEnabled or SleepModeEnabled then
+                            FindAndClickClassicVote(playerGui, false)
+                        end
+                    elseif AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui) then
                         -- Jika tanpa sengaja sedang mode Spectate, otomatis keluar dulu
                         if FindAndClickStopSpectate(playerGui) then
                             SetStatus("Keluar mode Spectate...", COLORS.CUSTOM_TEXT)

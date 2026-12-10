@@ -48,17 +48,17 @@
 
 - **`ZZZ` (Mode Tidur)**: Sekali klik untuk meninggalkan HP semalaman:
   - Otomatis menyalakan **Auto-Seat + Auto-Detect + Auto-Type Adaptif Ronde (`RND`)**.
-  - **Otomatis berpindah kemampuan `SNT` ↔ `BRT` dengan rasio 65:35** (65% mode santai/mudah, 35% mode brutal) melawan pemain biasa — dan otomatis beralih ke **Auto-Tryhard (85% Brutal, 100% Brutal di Ronde 15+)** saat mendeteksi lawan **Lv 30+** di meja.
-  - **Kecepatan ketik otomatis mengikuti ronde**: Ronde **1–10** memakai **`SLW`**, Ronde **11–40** memakai **`NRM`**, Ronde **41+** memakai **`FST`** (vs Lv 30+: minimal `NRM`, `FST` di Ronde 20+; jika timer ≤ 3,8 detik langsung **`PNC` / Panic Boost** tanpa typo).
+  - **Otomatis berpindah kemampuan `SNT` ↔ `BRT` dengan rasio 65:35** (65% mode santai/mudah, 35% mode brutal) melawan pemain biasa — dan otomatis beralih ke **Auto-Tryhard (85% Brutal, 100% Brutal di Ronde 15+)** saat mendeteksi lawan **Lv 25+** di meja.
+  - **Kecepatan ketik otomatis mengikuti ronde**: Ronde **1–10** memakai **`SLW`**, Ronde **11–40** memakai **`NRM`**, Ronde **41+** memakai **`FST`** (vs Lv 25+: minimal `NRM`, `FST` di Ronde 20+; jika timer ≤ 3,8 detik langsung **`PNC` / Panic Boost** tanpa typo).
   - Menutup layar dengan overlay hitam (menampilkan durasi, match, kata, mode aktif / peringatan `PRO Lv.XX`, kunci akhiran Attrition, dan ronde → kecepatan) + mematikan render 3D + membatasi FPS ke 12 + mute audio untuk menghemat baterai & menjaga suhu HP.
   - **Filter Kursi Ketat (Anti-Ayunan & Anti-Kursi Air)**: Otomatis menolak ayunan (unanchored / `RopeConstraint` / `Swing`) dan kursi tepi air/kolam/dekorasi, hanya fokus pada meja pertandingan **2, 4, 2v2, dan lingkaran tengah hingga 8 orang**, serta langsung berdiri jika tidak sengaja tersenggol.
   - Otomatis mencoba hingga **12 kata** per giliran dan **Auto-Rejoin** jika terputus/ter-kick (serta melanjutkan Mode Tidur otomatis saat masuk lagi).
   - Ketuk **`ZZZ`** lagi (atau **`X`**) untuk keluar dari Mode Tidur dan memulihkan layar, FPS, grafis, dan volume.
-- **Upgrade Anti-Lv 30+ (Aktif Otomatis):**
-  - **Auto-Tryhard vs Lv 30+**: Membaca level lawan di meja (`BillboardGui` & `leaderstats`), otomatis menaikkan porsi Brutal, mematikan mikro-typo, dan mempercepat tempo.
+- **Upgrade Anti-Lv 25+ (Aktif Otomatis):**
+  - **Auto-Tryhard vs Lv 25+**: Membaca level lawan di meja (`BillboardGui` & `leaderstats`), otomatis menaikkan porsi Brutal, mematikan mikro-typo, dan mempercepat tempo.
   - **Panic Timer Boost (`PNC`)**: Saat sisa waktu giliran ≤ 3,8 detik (atau retry ≥ 2×), jeda reaksi dipangkas menjadi `0,04 dtk`, mengetik kilat (`0,035–0,065 dtk/huruf`), dan memprioritaskan kata pendek 4–6 huruf.
   - **Dual-Layer Dead-End Radar & Anti-Bumerang**: Menghitung sisa balasan 2 huruf + 1 huruf langka (`x`, `q`, `z`, `v`, `f`, `y`, `w`) dan menghindari akhiran yang memberi lawan banyak kata serangan balik.
-  - **Attrition Lock (Kunci/Kuras Hafalan)**: Menggempur akhiran killer yang sama hingga 5× beruntun di ronde 8+ / vs Lv 30+ untuk menguras hafalan lawan, lalu otomatis berotasi.
+  - **Attrition Lock (Kunci/Kuras Hafalan)**: Menggempur akhiran killer yang sama hingga 5× beruntun di ronde 8+ / vs Lv 25+ untuk menguras hafalan lawan, lalu otomatis berotasi.
   - **Pelacakan Kata Ketat + Prioritas Kata Pendek (Ronde 25+)**: Memantau chat, billboard kepala, dan UI riwayat kata di layar + memprioritaskan kata killer pendek di ronde lanjut.
   - **Sinkronisasi Auto-Learn**: Menyerap kata rekomendasi dari layar `ELIMINATED` maupun kata valid yang dimainkan lawan di meja (jika terbukti lolos oleh server) dengan prioritas `+24` permanen.
 - **`SEAT` (Auto-Seat Hands-Free)**: Otomatis mencari kursi, duduk, menyalakan **Auto-Detect + Auto-Type Adaptif Ronde (`RND`)** agar akun langsung bermain sendiri saat HP ditinggal (tanpa menggelapkan layar).

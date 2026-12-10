@@ -74,8 +74,8 @@ local CONFIG = {
     SURVIVAL_MAX_GUESSES = 10,     -- Maksimal tebakan fonetis saat kamus benar-benar 0 kata (mode Auto-Type / Tidur)
     -- MODE TIDUR (tombol ZZZ): akun tetap main sendiri, cari meja otomatis, hemat baterai & auto-rejoin
     SLEEP_CASUAL_CHANCE = 0.65,    -- Perbandingan Mode Tidur normal: 65% Santai (mudah) : 35% Brutal
-    PRO_OPPONENT_LEVEL = 30,       -- Lawan Lv 30+ di meja otomatis memicu Mode Tryhard (anti-kalah vs pro)
-    PRO_SLEEP_CASUAL_CHANCE = 0.15,-- Saat lawan Lv 30+: Mode Tidur naik jadi 85% Brutal (100% Brutal di Ronde 15+)
+    PRO_OPPONENT_LEVEL = 25,       -- Lawan Lv 25+ di meja otomatis memicu Mode Tryhard (anti-kalah vs pro)
+    PRO_SLEEP_CASUAL_CHANCE = 0.15,-- Saat lawan Lv 25+: Mode Tidur naik jadi 85% Brutal (100% Brutal di Ronde 15+)
     PANIC_TIMER_THRESHOLD = 3.8,   -- Jika sisa timer giliran <= 3.8 detik -> aktifkan Panic Boost (cepat + kata pendek)
     SHORT_WORD_ROUND = 25,         -- Mulai Ronde 25+ prioritaskan kata killer pendek (4-8 huruf) agar anti-timeout
     SLEEP_MAX_RETRIES = 12,        -- coba hingga 12 kata per giliran saat mode tidur aktif
@@ -4178,7 +4178,7 @@ ScanTableOpponentMaxLevel = function(forceScan)
     local wasPro = TableThreat.IsProMatch
     TableThreat.MaxLevel = maxLv
     TableThreat.ProName = proName
-    TableThreat.IsProMatch = (maxLv >= (CONFIG.PRO_OPPONENT_LEVEL or 30))
+    TableThreat.IsProMatch = (maxLv >= (CONFIG.PRO_OPPONENT_LEVEL or 25))
     if TableThreat.IsProMatch and not wasPro then
         SetStatus("Lawan PRO Lv." .. tostring(maxLv) .. " terdeteksi! Auto-Tryhard aktif", COLORS.BRUTAL_TEXT)
     end

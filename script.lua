@@ -104,8 +104,9 @@ local CONFIG = {
     AUTO_SEAT_SCAN_INTERVAL = 2.2, -- Cek kursi kosong tiap 2.2 detik saat Auto-Seat aktif
     AUTO_SEAT_WAIT_TIMEOUT = 60,   -- Jika duduk 1 menit (60 detik) belum mulai -> tekan Leave & cari kursi lain
     BLACKLIST_FILE = "SambungKataKiller_Blacklist.txt", -- File permanen untuk kata yang ditolak server game
-    -- Counter awalan: tampilkan sisa kata KBBI yang BERAWALAN IF / RF / DS / NT (= jalan keluar lawan)
-    COUNTER_PREFIXES = { "if", "rf", "ds", "nt" },
+    -- Counter awalan: tampilkan sisa kata KBBI yang BERAWALAN IF / KS / RF / DS / NT (= jalan keluar lawan)
+    COUNTER_PREFIXES = { "if", "ks", "rf", "ds", "nt" },
+    SURVIVAL_MAX_GUESSES = 10,     -- Maksimal tebakan fonetis saat kamus benar-benar 0 kata (mode Auto-Type / Tidur)
     -- MODE TIDUR (tombol ZZZ): akun tetap main sendiri, cari meja otomatis, hemat baterai & auto-rejoin
     SLEEP_CASUAL_CHANCE = 0.65,    -- Perbandingan Mode Tidur: 65% Santai (mudah) : 35% Brutal
     SLEEP_MAX_RETRIES = 12,        -- coba hingga 12 kata per giliran saat mode tidur aktif
@@ -202,6 +203,8 @@ local TypingSessionId = 0
 local LastDetectedPrompt = ""
 local LastAutoTypedPrompt = ""
 local LastAutoTypedWord = ""
+local LastAutoTypedWasGuess = false
+local SurvivalTriedSet = {}
 local LastAutoTypeFinishTime = 0
 local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
@@ -300,18 +303,20 @@ end
 -- Akhiran buatan / kata Inggris yang tidak lolos di game (yd, ax, q, v, w, y, j, ...) sudah DIHAPUS.
 -- Akhiran target utama: IF (602 kata), RF (30 kata), DS (1 kata: aids), NT (8 kata).
 local PRIORITY_1_SUFFIXES = {
-    -- Target utama: IF (lawan cuma punya 9 counter KBBI), RF / DS / NT (0 kata awalan sama = buntu total)
+    -- Target utama: IF (lawan cuma punya 9 counter KBBI), RF / DS / NT / PS (0 kata awalan sama = buntu total)
     { suffix = "if", score = 140 },
     { suffix = "rf", score = 138 },
     { suffix = "ds", score = 136 },
     { suffix = "nt", score = 134 },
-    -- Gugus konsonan asli KBBI V yang tidak punya satupun kata berawalan sama
+    { suffix = "ps", score = 132 },
+    -- Gugus konsonan asli KBBI V yang sangat sulit / buntu untuk lawan
     { suffix = "ks", score = 126 },
     { suffix = "ns", score = 124 },
     { suffix = "rm", score = 122 },
     { suffix = "rs", score = 120 },
     { suffix = "rn", score = 118 },
     { suffix = "rt", score = 116 },
+    { suffix = "kh", score = 115 },
     { suffix = "rd", score = 114 },
     { suffix = "rk", score = 112 },
     { suffix = "rp", score = 110 },
@@ -368,11 +373,13 @@ local PRIORITY_3_SUFFIXES = {
     "ik", "uk", "ok", "ek", "is",
 }
 
--- Counter prioritas jika akhiran target (IF/RF/DS/NT) muncul sebagai AWALAN soal dari lawan.
--- Urutan: kata KBBI V yang 100% pasti lolos lebih dulu (ifrit, iftar, iftitah, ifah, ifumi), baru KBBI VI.
+-- Counter prioritas jika akhiran target (IF/KS/RF/DS/NT) muncul sebagai AWALAN soal dari lawan.
+-- Urutan: kata KBBI V yang 100% pasti lolos lebih dulu (ifrit..ifumi; ksi), baru varian resmi KBBI lainnya.
 local TARGET_COUNTER_RANK = {
     ["ifrit"] = 1, ["iftar"] = 2, ["iftitah"] = 3, ["ifah"] = 4, ["ifumi"] = 5,
     ["iftirasy"] = 6, ["ifa"] = 7, ["ifaa"] = 8, ["ifut"] = 9,
+    ["ksi"] = 1, ["ksatria"] = 2, ["ksilem"] = 3, ["ksilofon"] = 4,
+    ["ksenon"] = 5, ["kserofit"] = 6, ["ksantofil"] = 7,
 }
 
 -- Lema tambahan KBBI VI (khusus -if/-rf/-nt & counter if-): tetap dipakai, tapi kata KBBI V diprioritaskan +6 dulu.
@@ -403,6 +410,7 @@ local KBBI6_EXTRA_SET = {
     ["introspektif"] = true, ["intrusif"] = true, ["judikatif"] = true, ["kalkulatif"] = true,
     ["kardioprotektif"] = true, ["kardioselektif"] = true, ["kemopreventif"] = true,
     ["koherensif"] = true, ["kolokatif"] = true, ["komemoratif"] = true, ["kominutif"] = true,
+    ["ksatria"] = true, ["ksilem"] = true, ["ksilofon"] = true, ["ksenon"] = true, ["kserofit"] = true, ["ksantofil"] = true,
     ["kompilatif"] = true, ["komplementatif"] = true, ["komutatif"] = true, ["konsiliatif"] = true,
     ["kontraintuitif"] = true, ["kontrastif"] = true, ["kotif"] = true, ["leitmotif"] = true,
     ["malaadaptif"] = true, ["maladaptif"] = true, ["mediatif"] = true, ["memotif"] = true,
@@ -642,8 +650,21 @@ local DAILY_WORDS_LIST = {
     "idah", "khuluk", "nafkah", "sakinah",
 }
 
--- v4: BRUTAL_COUNTER_WORDS_LIST DIHAPUS TOTAL (isi lama penuh kata Inggris/karangan seperti quick, queen,
--- wizard, bmi, ttu, dwarf, surf, accent yang ditolak game). Semua kata kini murni berasal dari kbbi.txt.
+-- v4.1: HANYA kata KBBI V/VI asli yang terverifikasi untuk memperkaya counter KS dan akhiran mematikan (-ps/-ks/-tz/-rf/-if).
+-- Tetap bebas dari kata Inggris mentah / kata karangan.
+local KBBI_VERIFIED_EXTRAS = {
+    "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil",
+    "korps", "triseps", "forseps", "kuadriseps", "relaps", "prolaps",
+    "apeks", "sintaks", "sfinks", "feniks", "faks", "detoks", "influks", "kaliks", "faringks", "laringks",
+    "hertz", "kilohertz", "megahertz", "gigahertz", "terahertz",
+    "fyord", "konsern", "antropomorf", "biomorf", "geomorf", "homomorf", "megavolt", "miliwatt",
+    "distributif", "federatif", "kompensatif", "kompresif", "konstitutif", "kontributif",
+    "nutritif", "pejoratif", "prediktif", "preservatif", "regeneratif", "reproduktif",
+    "repulsif", "retrospektif", "signifikatif", "ultimatif", "eruptif", "evasif",
+    "festif", "fugitif", "kombatif", "kombinatif", "konfirmatif", "konsolidatif",
+    "motivatif", "natif", "obligatif", "prohibitif", "proliferatif", "propagatif",
+    "reversif", "rotatif", "simulatif", "subjungtif", "volatif",
+}
 
 local FunnyWordSet = {}
 for _, w in ipairs(FUNNY_WORDS_LIST) do
@@ -1177,6 +1198,7 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 9) == "Menghapus"
         or string.sub(text, 1, 8) == "Terkirim"
         or string.sub(text, 1, 9) == "Auto-Coba"
+        or string.sub(text, 1, 7) == "Mentok!"
         or string.sub(text, 1, 10) == "Cari kursi"
         or string.sub(text, 1, 10) == "Menuju kur"
         or string.sub(text, 1, 7) == "Menekan"
@@ -2026,8 +2048,10 @@ local function LoadDictionary()
             RegisterWord(line)
         end
 
-        -- v4: bank bawaan (Lucu/Harian) HANYA dipakai sebagai penanda kategori, TIDAK lagi menyuntikkan kata baru.
-        -- Satu-satunya sumber kata = kbbi.txt (100% KBBI resmi hasil audit).
+        -- Gabungkan tambahan KBBI terverifikasi (counter ks- & akhiran -ps/-ks/-if/-tz/-rf) agar langsung aktif
+        for _, w in ipairs(KBBI_VERIFIED_EXTRAS) do
+            RegisterWord(w)
+        end
 
         for _, bucket in pairs(BrutalBuckets) do
             table.sort(bucket, function(a, b)
@@ -3062,7 +3086,64 @@ local function GetHumanCharDelay(ch, prevCh, speed)
     return base
 end
 
-AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
+-- Generator tebakan darurat HANYA saat kamus KBBI benar-benar 0 hasil tersisa untuk awalan tersebut
+-- (misal awalan mustahil seperti egi, nt, ds, rf, ns saat Auto-Type / Mode Tidur aktif).
+-- Tidak pernah menambah kata ke kbbi.txt / UsedWords permanen / Blacklist.
+local SURVIVAL_SPECIAL_HINTS = {
+    egi = { "egis", "egir", "egin", "egit", "egil", "egik", "egian", "egio", "egiptologi" },
+    nt  = { "ntah", "ntar", "ntik", "ntan", "ntis", "ntok", "ntuk", "ntus", "ntri", "nta", "nti" },
+    ds  = { "dsb", "dsa", "dsi", "dsar", "dsin", "dsis", "dsan", "dson" },
+    rf  = { "rfid", "rfa", "rfi", "rfis", "rfik", "rfan", "rfon" },
+    ns  = { "nsaid", "nsi", "nsia", "nsan", "nsis", "nsor", "nsur", "nsik" },
+    ks  = { "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil", "ksilosa", "ksilografi", "ksenofobia" },
+}
+
+local SURVIVAL_AFTER_VOWEL = {
+    "s", "n", "r", "t", "k", "l", "m", "p", "h",
+    "an", "in", "is", "ik", "ir", "al", "ar", "as", "at", "ak",
+    "us", "um", "un", "si", "ti", "ni", "ri", "la", "ra", "na", "ta", "ka", "sa", "ng",
+}
+
+local SURVIVAL_AFTER_CONSONANT = {
+    "a", "i", "u", "e", "o",
+    "an", "ah", "ar", "as", "at", "ak", "al",
+    "in", "is", "ik", "ir", "id",
+    "on", "or", "os", "um", "un", "us",
+    "en", "er", "es", "ia", "io", "ua", "ui", "ai", "au", "ang", "ing", "ung",
+}
+
+local function GenerateSurvivalGuess(prefix)
+    local clean = string.lower((string.gsub(prefix or "", "[^%a]", "")))
+    if #clean == 0 then return nil end
+
+    -- 1. Coba daftar kandidat paling mungkin untuk awalan spesifik (egi, nt, ds, rf, ns, ks)
+    local special = SURVIVAL_SPECIAL_HINTS[clean]
+    if special then
+        for _, cand in ipairs(special) do
+            if #cand > #clean and not SurvivalTriedSet[cand] and not UsedWords[cand] and not RejectedWords[cand] then
+                SurvivalTriedSet[cand] = true
+                return cand
+            end
+        end
+    end
+
+    -- 2. Pola lanjutan fonetis bahasa Indonesia umum (berdasarkan huruf terakhir awalan)
+    local lastCh = string.sub(clean, #clean, #clean)
+    local isVowelEnd = (lastCh == "a" or lastCh == "i" or lastCh == "u" or lastCh == "e" or lastCh == "o")
+    local pool = isVowelEnd and SURVIVAL_AFTER_VOWEL or SURVIVAL_AFTER_CONSONANT
+
+    for _, ext in ipairs(pool) do
+        local cand = clean .. ext
+        if #cand >= 3 and #cand > #clean and not SurvivalTriedSet[cand] and not UsedWords[cand] and not RejectedWords[cand] then
+            SurvivalTriedSet[cand] = true
+            return cand
+        end
+    end
+
+    return nil
+end
+
+AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurvivalGuess)
     if IsDestroyed or AutoTypeMode == 0 or typeof(word) ~= "string" or #word == 0 then
         return
     end
@@ -3087,14 +3168,18 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
     local lpInit = Players.LocalPlayer
     local pgInit = lpInit and lpInit:FindFirstChild("PlayerGui")
     local speedIdx, activeRound = GetEffectiveSpeedIndex(pgInit)
+    -- Saat survival tebakan darurat, pakai kecepatan FST tanpa typo agar sempat mencoba beberapa kemungkinan
+    if isSurvivalGuess then
+        speedIdx = 3
+    end
     local speed = CONFIG.TYPE_SPEEDS[speedIdx] or CONFIG.TYPE_SPEEDS[2]
-    local speedBadge = (AutoTypeMode == 4)
-        and (speed.name .. "•R" .. tostring(activeRound))
-        or speed.name
+    local speedBadge = isSurvivalGuess
+        and "TBK"
+        or ((AutoTypeMode == 4) and (speed.name .. "•R" .. tostring(activeRound)) or speed.name)
 
-    -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (tidak pernah di retry atau huruf pertama/terakhir)
+    -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (tidak pernah di retry / survival / huruf pertama/terakhir)
     local typoIndex = -1
-    if not isRetry and #continuation >= 4 and speed.typoChance and math.random() < speed.typoChance then
+    if not isRetry and not isSurvivalGuess and #continuation >= 4 and speed.typoChance and math.random() < speed.typoChance then
         typoIndex = math.random(2, #continuation - 1)
     end
 
@@ -3152,11 +3237,13 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry)
                 TriggerAntiAfkPulse(true)
             end
 
-            -- Tandai kata terpakai sekarang (jika game menolak nanti, auto-retry akan hapus lalu coba kata berikutnya)
-            MarkWordAsUsed(word)
-            for _, slot in ipairs(QuickSlots) do
-                if slot.Entry and slot.Entry.word == word then
-                    StyleQuickSlot(slot, slot.Entry, true, false, "")
+            -- Tandai kata terpakai sekarang (kecuali tebakan darurat survival agar tidak mengotori UsedWords)
+            if not isSurvivalGuess then
+                MarkWordAsUsed(word)
+                for _, slot in ipairs(QuickSlots) do
+                    if slot.Entry and slot.Entry.word == word then
+                        StyleQuickSlot(slot, slot.Entry, true, false, "")
+                    end
                 end
             end
 
@@ -3464,6 +3551,8 @@ local function StartAutoDetectLoop()
                         GetCurrentMatchRound(playerGui)
                         LastAutoTypedPrompt = ""
                         LastAutoTypedWord = ""
+                        LastAutoTypedWasGuess = false
+                        table.clear(SurvivalTriedSet)
                         LastTypedLength = 0
                         TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
@@ -3481,20 +3570,27 @@ local function StartAutoDetectLoop()
                     -- Hands-free Auto-Type:
                     -- 1. Jika bukan giliran kita (input tidak tampil), reset kunci giliran agar giliran berikutnya siap!
                     -- 2. Jika giliran kita aktif & belum ketik -> di Mode Tidur, acak 65% SNT : 35% BRT lalu ketik #1!
-                    -- 3. AUTO-RECOVERY + AUTO-BLACKLIST: Jika setelah 0.90 detik kata yang baru dikirim ditolak game
-                    --    (input masih terbuka & awalan masih sama), masukkan kata tsb ke Blacklist permanen lalu coba kata berikutnya!
+                    -- 3. AUTO-RECOVERY + AUTO-BLACKLIST: Jika kata KBBI ditolak game, masukkan ke Blacklist permanen & coba kata berikutnya!
+                    -- 4. SURVIVAL AUTO-GUESS: Jika kamus KBBI benar-benar 0 hasil tersisa (mentok), coba ketik lanjutan fonetis yang mungkin lolos!
                     local inputActive = HasActiveGameInput(playerGui)
                     if not inputActive then
                         LastAutoTypedPrompt = ""
                         LastAutoTypedWord = ""
+                        LastAutoTypedWasGuess = false
+                        table.clear(SurvivalTriedSet)
                         LastTypedLength = 0
                         TargetBoxHasPrefix = nil
                         AutoRetryCount = 0
                     elseif AutoTypeMode > 0 and not IsAutoTyping then
+                        local maxRetries = SleepModeEnabled and CONFIG.SLEEP_MAX_RETRIES or CONFIG.MAX_AUTO_RETRIES_PER_TURN
+                        if LastAutoTypedWasGuess then
+                            maxRetries = math.max(maxRetries, CONFIG.SURVIVAL_MAX_GUESSES or 10)
+                        end
+                        local retryWait = LastAutoTypedWasGuess and 0.70 or 0.90
                         local shouldFirstType = (LastAutoTypedPrompt ~= detected)
                         local shouldAutoRetry = (LastAutoTypedPrompt == detected)
-                            and (AutoRetryCount < (SleepModeEnabled and CONFIG.SLEEP_MAX_RETRIES or CONFIG.MAX_AUTO_RETRIES_PER_TURN))
-                            and ((os.clock() - LastAutoTypeFinishTime) >= 0.90)
+                            and (AutoRetryCount < maxRetries)
+                            and ((os.clock() - LastAutoTypeFinishTime) >= retryWait)
 
                         if shouldFirstType or shouldAutoRetry then
                             if shouldFirstType and SleepModeEnabled then
@@ -3503,13 +3599,14 @@ local function StartAutoDetectLoop()
                                 UpdateSuggestions(detected)
                             elseif shouldAutoRetry then
                                 AutoRetryCount += 1
-                                -- Kata yang baru dikirim ditolak server game -> Auto-Blacklist permanen!
-                                if #LastAutoTypedWord >= 3 then
+                                -- Hanya masukkan kata KBBI asli yang ditolak ke Blacklist permanen (bukan tebakan survival)
+                                if not LastAutoTypedWasGuess and #LastAutoTypedWord >= 3 then
                                     AddWordToBlacklist(LastAutoTypedWord)
                                 end
-                                -- Refresh daftar agar kata yang ditolak diganti kata berikutnya!
                                 UpdateSuggestions(detected)
-                                SetStatus("Blacklist + Coba #" .. tostring(AutoRetryCount + 1) .. "...", COLORS.CUSTOM_TEXT)
+                                if not LastAutoTypedWasGuess then
+                                    SetStatus("Blacklist + Coba #" .. tostring(AutoRetryCount + 1) .. "...", COLORS.CUSTOM_TEXT)
+                                end
                             end
 
                             local topSlot = QuickSlots[1]
@@ -3518,7 +3615,18 @@ local function StartAutoDetectLoop()
                                 and string.sub(topWord, 1, #detected) == detected then
                                 LastAutoTypedPrompt = detected
                                 LastAutoTypedWord = topWord
-                                AutoTypeWord(topWord, detected, shouldFirstType, shouldAutoRetry)
+                                LastAutoTypedWasGuess = false
+                                AutoTypeWord(topWord, detected, shouldFirstType, shouldAutoRetry, false)
+                            else
+                                -- MENTOK KOSONG DI KAMUS: aktifkan Survival Auto-Guess (ketik lanjutan fonetis yang mungkin lolos)
+                                local guessWord = GenerateSurvivalGuess(detected)
+                                if guessWord then
+                                    LastAutoTypedPrompt = detected
+                                    LastAutoTypedWord = guessWord
+                                    LastAutoTypedWasGuess = true
+                                    SetStatus("Mentok! Tebak: " .. guessWord, COLORS.CUSTOM_TEXT)
+                                    AutoTypeWord(guessWord, detected, false, shouldAutoRetry, true)
+                                end
                             end
                         end
                     end

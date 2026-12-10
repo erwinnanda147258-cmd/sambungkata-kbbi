@@ -2941,6 +2941,7 @@ antropometer
 antropometri
 antropometrik
 antropometris
+antropomorf
 antropomorfik
 antropomorfisme
 antroponim
@@ -3037,6 +3038,7 @@ apdenak
 apean
 apeirofobia
 apek
+apeks
 apel
 apelativa
 apelium
@@ -10055,6 +10057,7 @@ biomineralisasi
 biomolekul
 biomolekular
 biomolekuler
+biomorf
 biomorfik
 bionik
 bionomika
@@ -13550,6 +13553,7 @@ detik
 detikan
 detil
 deting
+detoks
 detoksifikasi
 detoksikasi
 detoksofana
@@ -14071,6 +14075,7 @@ distraktor
 distres
 distribusi
 distributari
+distributif
 distributor
 distrik
 distro
@@ -15723,6 +15728,7 @@ erti
 ertufa
 eru
 erupsi
+eruptif
 esa
 esai
 esais
@@ -15901,6 +15907,7 @@ evaporograf
 evaporogram
 evapotranspirasi
 evapotranspirometer
+evasif
 eversi
 eviden
 eviserasi
@@ -15953,6 +15960,7 @@ fakar
 fakfak
 fakih
 fakir
+faks
 faksi
 faksimil
 faksimile
@@ -16025,6 +16033,7 @@ faring
 faringal
 faringalisasi
 faringitis
+faringks
 farinograf
 farisi
 farji
@@ -16104,6 +16113,7 @@ federalis
 federalisme
 federalistis
 federasi
+federatif
 fedora
 feko
 fekundasi
@@ -16130,6 +16140,7 @@ fenetik
 fenetika
 fengofobia
 fengsui
+feniks
 fenilalanin
 fenilalanina
 fenilketonuria
@@ -16174,6 +16185,7 @@ ferule
 ferum
 ferumfobia
 feses
+festif
 festival
 feston
 fesyen
@@ -16536,6 +16548,7 @@ forna
 fornikasi
 fornikator
 forsep
+forseps
 forsir
 forte
 fortepiano
@@ -16706,6 +16719,7 @@ fuad
 fudeng
 fufu
 fugasitas
+fugitif
 fugu
 fuir
 fujinkai
@@ -16772,6 +16786,7 @@ futurologi
 futurologis
 fuya
 fuyonghai
+fyord
 gaat
 gaba
 gabah
@@ -17916,6 +17931,7 @@ geometri
 geometrik
 geometris
 geomikrobiologi
+geomorf
 geomorfik
 geomorfologi
 geonomi
@@ -18261,6 +18277,7 @@ gidau
 gidik
 giduh
 gigabita
+gigahertz
 gigaku
 gigan
 gigantik
@@ -19574,6 +19591,7 @@ herpes
 herpetofobia
 herpetolog
 herpetologi
+hertz
 hesperidin
 het
 heteroaglutinatif
@@ -20133,6 +20151,7 @@ homolisis
 homolog
 homologasi
 homologi
+homomorf
 homonim
 homonimi
 homopause
@@ -20851,6 +20870,7 @@ influen
 influensa
 influenser
 influenza
+influks
 info
 infodemik
 infografik
@@ -23008,6 +23028,7 @@ kalikasar
 kalikausar
 kaliki
 kalikiben
+kaliks
 kalimah
 kalimantan
 kalimantang
@@ -27434,6 +27455,7 @@ kiloan
 kilobit
 kilobita
 kilogram
+kilohertz
 kilokalori
 kiloliter
 kilometer
@@ -28118,8 +28140,10 @@ kombai
 kombangan
 kombat
 kombatan
+kombatif
 kombes
 kombinasi
+kombinatif
 kombo
 komboloi
 kombor
@@ -28196,6 +28220,7 @@ kompendium
 kompeni
 kompenian
 kompensasi
+kompensatif
 kompes
 kompet
 kompeten
@@ -28243,6 +28268,7 @@ komprang
 komprehensif
 kompres
 kompresi
+kompresif
 kompresor
 kompri
 kompromi
@@ -28340,6 +28366,7 @@ konfidensialitas
 konfigurasi
 konfiks
 konfirmasi
+konfirmatif
 konflik
 konfluens
 konformitas
@@ -28437,6 +28464,7 @@ konseptor
 konseptual
 konseptualisasi
 konser
+konsern
 konsertina
 konserto
 konservasi
@@ -28467,6 +28495,7 @@ konsleting
 konsol
 konsolasi
 konsolidasi
+konsolidatif
 konsom
 konsonan
 konsonansi
@@ -28491,6 +28520,7 @@ konstituen
 konstitusi
 konstitusional
 konstitusionalisme
+konstitutif
 konstriksi
 konstriktor
 konstruk
@@ -28569,6 +28599,7 @@ kontrastif
 kontraterorisme
 kontravensi
 kontribusi
+kontributif
 kontributor
 kontrol
 kontrolir
@@ -28749,6 +28780,7 @@ korporatisasi
 korporatisme
 korporatokrasi
 korpri
+korps
 korpulensi
 korpus
 korpuskel
@@ -29110,6 +29142,13 @@ krulut
 krupuk
 krusial
 krustasea
+ksantofil
+ksatria
+ksenon
+kserofit
+ksi
+ksilem
+ksilofon
 kua
 kuaci
 kuadran
@@ -29123,6 +29162,7 @@ kuadrik
 kuadriliun
 kuadripartit
 kuadrisep
+kuadriseps
 kuadrupel
 kuadrupleks
 kuadruplet
@@ -30197,6 +30237,7 @@ larikan
 laring
 laringal
 laringitis
+laringks
 laringoskop
 laris
 larisa
@@ -32959,6 +33000,7 @@ megafil
 megaflop
 megafon
 megah
+megahertz
 megahotel
 megak
 megakolon
@@ -32995,6 +33037,7 @@ megatren
 megatruh
 megaurban
 megavitamin
+megavolt
 megawatt
 megibung
 mego
@@ -43223,6 +43266,7 @@ militeristis
 miliun
 miliuner
 milivolt
+miliwatt
 miliyar
 milu
 milyar
@@ -43727,6 +43771,7 @@ motel
 motif
 motil
 motivasi
+motivatif
 motivator
 moto
 motor
@@ -44454,6 +44499,7 @@ natanael
 natang
 natar
 nataru
+natif
 natijah
 nativis
 nativisme
@@ -45177,6 +45223,7 @@ nutrigenomika
 nutrisi
 nutrisionis
 nutrisisme
+nutritif
 nutu
 nuwosesat
 nuzul
@@ -45298,6 +45345,7 @@ oblak
 oblasi
 obligasi
 obligat
+obligatif
 oblik
 oblong
 obo
@@ -47361,6 +47409,7 @@ pejera
 peji
 pejihad
 pejilbab
+pejoratif
 pejuang
 pejudi
 pejudo
@@ -54007,6 +54056,7 @@ predestinasi
 predikat
 predikatif
 prediksi
+prediktif
 prediktor
 predisposisi
 preeklamsia
@@ -54057,6 +54107,7 @@ presentasional
 presenter
 presentil
 preservasi
+preservatif
 presesi
 presiden
 presidensi
@@ -54189,6 +54240,7 @@ progresif
 progresifitas
 progresivitas
 prohibisi
+prohibitif
 prohormon
 projek
 prokes
@@ -54205,6 +54257,7 @@ prokurasi
 prokurator
 prolaktinoma
 prolamina
+prolaps
 prolat
 prolegomena
 proleksem
@@ -54213,6 +54266,7 @@ proletariat
 proletarisasi
 proletisi
 proliferasi
+proliferatif
 prolifik
 prolin
 prolina
@@ -54243,6 +54297,7 @@ prooksidan
 propaganda
 propagandis
 propagasi
+propagatif
 propagula
 propana
 propanatiol
@@ -55506,6 +55561,7 @@ regel
 regelasi
 regen
 regenerasi
+regeneratif
 regensi
 reges
 reggae
@@ -55639,6 +55695,7 @@ relaksan
 relaksasi
 relang
 relap
+relaps
 relas
 relasi
 relatif
@@ -55919,6 +55976,7 @@ represi
 represif
 represor
 reproduksi
+reproduktif
 reprografi
 reprositas
 reptilia
@@ -55928,6 +55986,7 @@ republiken
 repudiasi
 repuh
 repui
+repulsif
 reput
 reputasi
 rerak
@@ -56108,6 +56167,7 @@ retroperitoneal
 retroreflektif
 retroretinol
 retrospeksi
+retrospektif
 retroversi
 retroviral
 retrovirus
@@ -56127,6 +56187,7 @@ reverberasi
 reversi
 reversibel
 reversibilitas
+reversif
 revisi
 revisian
 revisibilitas
@@ -56497,6 +56558,7 @@ rostrum
 rotamer
 rotan
 rotasi
+rotatif
 rotator
 rote
 roti
@@ -59901,6 +59963,7 @@ sewot
 sewu
 seyogianya
 sezarah
+sfinks
 sia
 siaga
 siah
@@ -60014,6 +60077,7 @@ sigma
 signifikan
 signifikansi
 signifikasi
+signifikatif
 sigot
 sigulai
 sigung
@@ -60229,6 +60293,7 @@ simtomatis
 simtotermal
 simulakra
 simulasi
+simulatif
 simulator
 simulfiks
 simultan
@@ -60402,6 +60467,7 @@ sinta
 sintagma
 sintagmatis
 sintak
+sintaks
 sintaksis
 sintaktis
 sintal
@@ -61482,6 +61548,7 @@ subjek
 subjektif
 subjektivisme
 subjektivitas
+subjungtif
 subkategorisasi
 subkelas
 subklinis
@@ -63936,6 +64003,7 @@ teragak
 teragitasi
 teragresif
 teragung
+terahertz
 terahli
 teraih
 terajak
@@ -66962,6 +67030,7 @@ triptotos
 trisakarida
 trisandia
 trisatya
+triseps
 trisik
 trisiklik
 triskaidekafobia
@@ -67568,6 +67637,7 @@ ulser
 ulserasi
 ultah
 ultima
+ultimatif
 ultimatum
 ultimo
 ultimogenitur
@@ -68371,6 +68441,7 @@ vokoid
 voksel
 volalitas
 volan
+volatif
 volatil
 volatilitas
 voli

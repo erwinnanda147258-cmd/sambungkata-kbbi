@@ -68,6 +68,7 @@ local CONFIG = {
     AUTO_SEAT_SCAN_INTERVAL = 2.2, -- Cek kursi kosong tiap 2.2 detik saat Auto-Seat aktif
     AUTO_SEAT_WAIT_TIMEOUT = 60,   -- Jika duduk 1 menit (60 detik) belum mulai -> tekan Leave & cari kursi lain
     BLACKLIST_FILE = "SambungKataKiller_Blacklist.txt", -- File permanen untuk kata yang ditolak server game
+    LEARNED_FILE = "SambungKataKiller_Learned.txt",     -- File permanen untuk kata yang diserap dari layar ELIMINATED
     -- Counter awalan: tampilkan sisa kata KBBI yang BERAWALAN IF / KS / RF / DS / NT (= jalan keluar lawan)
     COUNTER_PREFIXES = { "if", "ks", "rf", "ds", "nt" },
     SURVIVAL_MAX_GUESSES = 10,     -- Maksimal tebakan fonetis saat kamus benar-benar 0 kata (mode Auto-Type / Tidur)
@@ -209,6 +210,7 @@ pcall(function()
 end)
 local TriggerAntiAfkPulse -- Forward declaration agar bisa dipanggil saat Auto-Type
 local ResetUsedWords      -- Forward declaration agar Auto-Seat bisa auto-reset tiap match baru
+local Learned = { Words = {}, Count = 0, LastScanAt = 0 } -- Auto-Learn kata rekomendasi saat kalah (ELIMINATED)
 
 local function TrackConnection(conn)
     table.insert(Connections, conn)
@@ -1203,6 +1205,7 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 8) == "Terkirim"
         or string.sub(text, 1, 9) == "Auto-Coba"
         or string.sub(text, 1, 7) == "Mentok!"
+        or string.sub(text, 1, 5) == "Serap"
         or string.sub(text, 1, 10) == "Cari kursi"
         or string.sub(text, 1, 10) == "Menuju kur"
         or string.sub(text, 1, 7) == "Menekan"
@@ -2057,6 +2060,14 @@ local function LoadDictionary()
             RegisterWord(w)
         end
 
+        -- Gabungkan kata hasil Auto-Learn (diserap dari layar kalah ELIMINATED pada pertandingan sebelumnya)
+        if Learned.Load then
+            Learned.Load()
+        end
+        for w in pairs(Learned.Words) do
+            RegisterWord(w, true)
+        end
+
         for _, bucket in pairs(BrutalBuckets) do
             table.sort(bucket, function(a, b)
                 if a.score ~= b.score then
@@ -2117,6 +2128,182 @@ local function LoadDictionary()
             SetStatus("Error: 0 kata dimuat", COLORS.USED_TEXT)
         end
     end)
+end
+
+-- // 7B. AUTO-LEARN: SERAP 3 KATA REKOMENDASI DARI LAYAR KALAH (ELIMINATED) //
+do
+    function Learned.Load()
+        table.clear(Learned.Words)
+        Learned.Count = 0
+        if typeof(isfile) == "function" and typeof(readfile) == "function" then
+            local okEx, exists = pcall(isfile, CONFIG.LEARNED_FILE)
+            if okEx and exists then
+                local okRd, content = pcall(readfile, CONFIG.LEARNED_FILE)
+                if okRd and typeof(content) == "string" then
+                    for line in string.gmatch(content, "[^\r\n]+") do
+                        local w = string.lower((string.gsub(line, "%s+", "")))
+                        if #w >= 3 and string.match(w, "^%a+$") and not Learned.Words[w] then
+                            Learned.Words[w] = true
+                            Learned.Count += 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    function Learned.SaveWord(word)
+        if typeof(writefile) ~= "function" then return end
+        if typeof(appendfile) == "function" and typeof(isfile) == "function" then
+            local okEx, exists = pcall(isfile, CONFIG.LEARNED_FILE)
+            if okEx and exists then
+                pcall(appendfile, CONFIG.LEARNED_FILE, "\n" .. word)
+                return
+            end
+        end
+        local lines = {}
+        for w in pairs(Learned.Words) do
+            table.insert(lines, w)
+        end
+        table.sort(lines)
+        pcall(writefile, CONFIG.LEARNED_FILE, table.concat(lines, "\n"))
+    end
+
+    function Learned.RegisterLive(rawWord)
+        local word = string.lower((string.gsub(rawWord or "", "%s+", "")))
+        if #word < 3 or not string.match(word, "^%a+$") then
+            return false
+        end
+        local isNew = false
+        if not Learned.Words[word] then
+            Learned.Words[word] = true
+            Learned.Count += 1
+            Learned.SaveWord(word)
+            isNew = true
+        end
+        -- Jika sebelumnya pernah ter-blacklist, bersihkan karena server sendiri merekomendasikannya!
+        if RejectedWords[word] then
+            RejectedWords[word] = nil
+            RejectedCount = math.max(0, RejectedCount - 1)
+            SaveBlacklistToDisk()
+        end
+        if not WordSet[word] then
+            WordSet[word] = true
+            TotalWordsLoaded += 1
+            local firstChar = string.sub(word, 1, 1)
+            local firstTwo = string.sub(word, 1, 2)
+            Prefix1Total[firstChar] = (Prefix1Total[firstChar] or 0) + 1
+            Prefix2Total[firstTwo] = (Prefix2Total[firstTwo] or 0) + 1
+            if not UsedWords[word] then
+                Prefix1Remaining[firstChar] = (Prefix1Remaining[firstChar] or 0) + 1
+                Prefix2Remaining[firstTwo] = (Prefix2Remaining[firstTwo] or 0) + 1
+            end
+            local brutalBucket = BrutalBuckets[firstChar]
+            if not brutalBucket then
+                brutalBucket = {}
+                BrutalBuckets[firstChar] = brutalBucket
+            end
+            local casualBucket = CasualBuckets[firstChar]
+            if not casualBucket then
+                casualBucket = {}
+                CasualBuckets[firstChar] = casualBucket
+            end
+            local score, tier, suffix = GetKillerScore(word)
+            local casualScore, casualTag = GetCasualScore(word, tier)
+            local entry = {
+                word = word,
+                score = score,
+                tier = tier,
+                suffix = suffix,
+                casualScore = casualScore,
+                casualTag = casualTag,
+                variety = WordVarietyHash(word),
+            }
+            table.insert(brutalBucket, entry)
+            table.insert(casualBucket, entry)
+            table.sort(brutalBucket, function(a, b)
+                if a.score ~= b.score then return a.score > b.score end
+                if a.score == 0 and a.casualScore ~= b.casualScore then return a.casualScore > b.casualScore end
+                if #a.word ~= #b.word then return #a.word < #b.word end
+                return a.word < b.word
+            end)
+            table.sort(casualBucket, function(a, b)
+                if a.casualScore ~= b.casualScore then return a.casualScore > b.casualScore end
+                if #a.word ~= #b.word then return #a.word < #b.word end
+                return a.word < b.word
+            end)
+            isNew = true
+        end
+        return isNew
+    end
+
+    local LEARN_IGNORE = {
+        eliminated = true, winning = true, bonus = true, correct = true, answer = true,
+        restore = true, streak = true, server = true, close = true, anywhere = true,
+        new = true, more = true, words = true, start = true, with = true, could = true,
+        have = true, used = true, spectate = true, chill = true, ranked = true,
+    }
+
+    function Learned.AbsorbFromEliminatedGui(playerGui)
+        if IsDestroyed or not IsDictionaryLoaded or not playerGui then return 0 end
+        local now = os.clock()
+        if (now - (Learned.LastScanAt or 0)) < 1.0 then return 0 end
+        Learned.LastScanAt = now
+
+        local anchorObj = nil
+        local hintPrefix = ""
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
+                local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+                local lt = string.lower(raw)
+                if string.find(lt, "could have used", 1, true)
+                    or string.find(lt, "bisa memakai", 1, true)
+                    or string.find(lt, "kata yang bisa", 1, true) then
+                    anchorObj = obj
+                end
+                local prefMatch = string.match(lt, "start%s+with%s*['\"]?(%a+)['\"]?")
+                    or string.match(lt, "awalan%s*['\"]?(%a+)['\"]?")
+                if prefMatch and #prefMatch >= 1 and #prefMatch <= 5 then
+                    hintPrefix = prefMatch
+                    if not anchorObj then anchorObj = obj end
+                end
+            end
+        end
+
+        if not anchorObj then return 0 end
+        if #hintPrefix == 0 and #LastDetectedPrompt >= 1 and #LastDetectedPrompt <= 5 then
+            hintPrefix = string.lower(LastDetectedPrompt)
+        end
+
+        local container = anchorObj.Parent
+        if container and container.Parent and container.Parent ~= playerGui and not container.Parent:IsA("ScreenGui") then
+            container = container.Parent
+        end
+        if not container then return 0 end
+
+        local absorbed = {}
+        for _, desc in ipairs(container:GetDescendants()) do
+            if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
+                local raw = string.gsub(desc.Text or "", "<[^>]+>", "")
+                local clean = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+                if #clean >= 3 and string.match(clean, "^%a+$") and not LEARN_IGNORE[clean] then
+                    local prefixOk = (#hintPrefix == 0)
+                        or (#clean > #hintPrefix and string.sub(clean, 1, #hintPrefix) == hintPrefix)
+                    if prefixOk then
+                        if Learned.RegisterLive(clean) then
+                            table.insert(absorbed, clean)
+                        end
+                    end
+                end
+            end
+        end
+
+        if #absorbed > 0 then
+            SetStatus("Serap +" .. tostring(#absorbed) .. " kata: " .. table.concat(absorbed, ", "), COLORS.ACCENT)
+            UpdateCounterBar(SearchBox.Text)
+        end
+        return #absorbed
+    end
 end
 
 -- // 8. EVENT HANDLERS //
@@ -3610,6 +3797,9 @@ local function StartAutoDetectLoop()
                     end
                 end
             end
+            if IsDictionaryLoaded and not IsAutoTyping and Learned.AbsorbFromEliminatedGui then
+                pcall(Learned.AbsorbFromEliminatedGui, playerGui)
+            end
             task.wait(CONFIG.AUTO_DETECT_INTERVAL)
         end
     end)
@@ -4153,6 +4343,135 @@ local function StartAutoSeatLoop()
         return occupied, totalNearby
     end
 
+    -- Deteksi apakah meja dari kursi ini SUDAH MULAI (ada timer M:SS seperti 2:29, label In Progress, penuh X/X, atau prompt Lihat Pertandingan/Spectate)
+    local function InspectTableStatus(seat)
+        local inProgress = false
+        local waitingCount = 0
+        local isOpenLobby = false
+        if not seat or not seat.Parent then
+            return true, 0, false
+        end
+
+        local seatPos = seat.Position
+        local tableRoot = seat.Parent
+        if tableRoot and tableRoot.Parent and tableRoot.Parent ~= workspace then
+            local pName = string.lower(tableRoot.Name or "")
+            if string.find(pName, "chair", 1, true) or string.find(pName, "seat", 1, true)
+                or string.find(pName, "kursi", 1, true) then
+                tableRoot = tableRoot.Parent
+            end
+        end
+
+        local function CheckTextStatus(rawText)
+            if typeof(rawText) ~= "string" or #rawText == 0 then return end
+            local stripped = string.gsub(rawText, "<[^>]+>", "")
+            local lt = string.lower((string.match(stripped, "^%s*(.-)%s*$") or ""))
+            if #lt == 0 then return end
+
+            if ContainsSpectateText(lt) then
+                inProgress = true
+                return
+            end
+
+            -- Cek rasio pemain X/Y (contoh: 0/2, 1/4, 2/2, 0/8)
+            local curStr, maxStr = string.match(lt, "(%d+)%s*/%s*(%d+)")
+            if curStr and maxStr then
+                local curN = tonumber(curStr) or 0
+                local maxN = tonumber(maxStr) or 0
+                if maxN > 0 then
+                    if curN >= maxN then
+                        inProgress = true
+                    elseif curN > 0 then
+                        waitingCount = math.max(waitingCount, curN)
+                        isOpenLobby = true
+                    else
+                        isOpenLobby = true
+                    end
+                end
+            end
+
+            -- Cek timer pertandingan berjalan seperti "2:29", "1:15", "0:48" (bukan countdown mulai singkat)
+            local minStr, secStr = string.match(lt, "(%d+)%s*:%s*(%d%d)")
+            if minStr and secStr then
+                local mins = tonumber(minStr) or 0
+                local secs = tonumber(secStr) or 0
+                local isStartingSoon = string.find(lt, "start", 1, true) or string.find(lt, "mulai", 1, true)
+                if not isStartingSoon and (mins >= 1 or secs > 15) then
+                    inProgress = true
+                end
+            end
+
+            if string.find(lt, "in progress", 1, true)
+                or string.find(lt, "sedang main", 1, true)
+                or string.find(lt, "berlangsung", 1, true)
+                or string.find(lt, "playing", 1, true)
+                or string.find(lt, "round ", 1, true)
+                or string.find(lt, "ronde ", 1, true) then
+                inProgress = true
+            end
+        end
+
+        -- 1. Pindai di dalam model meja itu sendiri
+        if tableRoot and tableRoot ~= workspace then
+            for _, obj in ipairs(tableRoot:GetDescendants()) do
+                if obj:IsA("ProximityPrompt") and obj.Enabled then
+                    local pTxt = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
+                    if ContainsSpectateText(pTxt) then
+                        inProgress = true
+                        break
+                    end
+                elseif obj:IsA("TextLabel") and obj.Visible then
+                    CheckTextStatus(obj.Text)
+                end
+            end
+        end
+
+        -- 2. Pindai juga BillboardGui / SurfaceGui / ProximityPrompt terdekat (radius 24 stud dari kursi)
+        if not inProgress then
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("ProximityPrompt") and obj.Enabled then
+                    local parentPart = obj.Parent
+                    local pPos = nil
+                    if parentPart and parentPart:IsA("BasePart") then
+                        pPos = parentPart.Position
+                    elseif parentPart and parentPart:IsA("Attachment") then
+                        pPos = parentPart.WorldPosition
+                    elseif parentPart and parentPart:IsA("Model") and parentPart.PrimaryPart then
+                        pPos = parentPart.PrimaryPart.Position
+                    end
+                    if pPos and (pPos - seatPos).Magnitude <= 22 then
+                        local pTxt = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
+                        if ContainsSpectateText(pTxt) then
+                            inProgress = true
+                            break
+                        end
+                    end
+                elseif (obj:IsA("BillboardGui") or obj:IsA("SurfaceGui")) and obj.Enabled then
+                    local adornee = obj.Adornee or obj.Parent
+                    local gPos = nil
+                    if adornee and adornee:IsA("BasePart") then
+                        gPos = adornee.Position
+                    elseif adornee and adornee:IsA("Attachment") then
+                        gPos = adornee.WorldPosition
+                    elseif adornee and adornee:IsA("Model") and adornee.PrimaryPart then
+                        gPos = adornee.PrimaryPart.Position
+                    end
+                    if gPos and (gPos - seatPos).Magnitude <= 24 then
+                        for _, child in ipairs(obj:GetDescendants()) do
+                            if child:IsA("TextLabel") and child.Visible then
+                                CheckTextStatus(child.Text)
+                                if inProgress then break end
+                            end
+                        end
+                        if inProgress then break end
+                    end
+                end
+            end
+        end
+
+        return inProgress, waitingCount, isOpenLobby
+    end
+
     local function FindBestAvailableSeat(rootPart, avoidSeat, ignoreAvoid)
         local allSeats = CollectAllSeats()
         local maxDist = SleepModeEnabled and 5000 or 650
@@ -4164,36 +4483,44 @@ local function StartAutoSeatLoop()
             if seat ~= avoidSeat and IsValidMatchSeat(seat, ignoreAvoid) then
                 local dist = (seat.Position - rootPart.Position).Magnitude
                 if dist <= maxDist then
-                    local occupiedNeighbors, totalNeighbors = CountNearbyOccupiedSeats(seat, allSeats, 32)
-                    local score = 0
+                    -- WAJIB lewati meja yang SUDAH MULAI (ada timer 2:29 / Spectate / Lihat Pertandingan / penuh)!
+                    local inProgress, waitingCount, isOpenLobby = InspectTableStatus(seat)
+                    if not inProgress then
+                        local occupiedNeighbors, totalNeighbors = CountNearbyOccupiedSeats(seat, allSeats, 32)
+                        local score = 0
 
-                    -- Prioritas utama: meja yang sudah ada pemain lain menunggu agar match cepat mulai!
-                    if occupiedNeighbors > 0 then
-                        score += 500 + (occupiedNeighbors * 80)
-                    end
-                    -- Meja pertandingan biasanya punya minimal 1 kursi lain di dekatnya
-                    if totalNeighbors >= 1 then
-                        score += 120
-                    end
+                        -- Prioritas utama: meja TERBUKA (belum mulai) yang sudah ada pemain menunggu (misal 1/4)!
+                        if waitingCount > 0 then
+                            score += 620 + (waitingCount * 90)
+                        elseif isOpenLobby then
+                            score += 240
+                        elseif occupiedNeighbors > 0 then
+                            score += 360 + (occupiedNeighbors * 60)
+                        end
+                        -- Meja pertandingan biasanya punya minimal 1 kursi lain di dekatnya
+                        if totalNeighbors >= 1 then
+                            score += 120
+                        end
 
-                    local fullLower = string.lower(seat:GetFullName())
-                    if string.find(fullLower, "match", 1, true)
-                        or string.find(fullLower, "arena", 1, true)
-                        or string.find(fullLower, "game", 1, true)
-                        or string.find(fullLower, "table", 1, true)
-                        or string.find(fullLower, "meja", 1, true)
-                        or string.find(fullLower, "stage", 1, true)
-                        or string.find(fullLower, "play", 1, true) then
-                        score += 60
-                    end
+                        local fullLower = string.lower(seat:GetFullName())
+                        if string.find(fullLower, "match", 1, true)
+                            or string.find(fullLower, "arena", 1, true)
+                            or string.find(fullLower, "game", 1, true)
+                            or string.find(fullLower, "table", 1, true)
+                            or string.find(fullLower, "meja", 1, true)
+                            or string.find(fullLower, "stage", 1, true)
+                            or string.find(fullLower, "play", 1, true) then
+                            score += 60
+                        end
 
-                    -- Penalti jarak ringan agar memilih yang terdekat di kelas prioritas yang sama
-                    score -= dist * 0.35
+                        -- Penalti jarak ringan agar memilih yang terdekat di kelas prioritas yang sama
+                        score -= dist * 0.35
 
-                    if score > bestScore then
-                        bestScore = score
-                        bestSeat = seat
-                        bestOccupied = occupiedNeighbors
+                        if score > bestScore then
+                            bestScore = score
+                            bestSeat = seat
+                            bestOccupied = math.max(waitingCount, occupiedNeighbors)
+                        end
                     end
                 end
             end
@@ -4572,6 +4899,16 @@ local function StartAutoSeatLoop()
             end
         end
 
+        -- Cek ulang sebelum teleport/fallback: jika meja keburu mulai saat kita jalan, tandai hindari 65 detik & batal!
+        if not humanoid.Sit and seat.Parent then
+            local startedNow = InspectTableStatus(seat)
+            if startedNow then
+                MarkTableAvoided(seat.Position, 65)
+                SetStatus("Meja sudah mulai • Cari meja lain...", COLORS.CUSTOM_TEXT)
+                return false
+            end
+        end
+
         -- Fallback aman anti-nyangkut: jika terhalang pagar/tembok atau belum duduk, posisikan tepat di kursi lalu tekan Join
         if not humanoid.Sit and seat.Parent and seat.Occupant == nil then
             pcall(function()
@@ -4586,47 +4923,81 @@ local function StartAutoSeatLoop()
             SetStatus("Duduk di kursi • Siap main!", COLORS.SEAT_TEXT)
             return true
         end
+        -- Gagal duduk (meja terkunci / sudah mulai) -> hindari meja ini 65 detik agar langsung pindah ke meja lain!
+        if seat and seat.Parent then
+            MarkTableAvoided(seat.Position, 65)
+        end
         return false
     end
 
     -- Tutup layar hasil pertandingan (Win / Lose / Eliminated) jika muncul agar langsung lanjut cari meja
+    -- Sebelum menutup, SERAP dulu 3 kata rekomendasi ("You could have used:") agar jadi amunisi permanen!
     local function DismissMatchEndPopup(playerGui)
         if not playerGui then return false end
+        if Learned.AbsorbFromEliminatedGui then
+            pcall(Learned.AbsorbFromEliminatedGui, playerGui)
+        end
+        local hasTapAnywhere = false
         for _, obj in ipairs(playerGui:GetDescendants()) do
-            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+            if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
+                local lt = string.lower((string.gsub(obj.Text or "", "<[^>]+>", "")))
+                if string.find(lt, "tap anywhere to close", 1, true)
+                    or string.find(lt, "ketuk di mana saja", 1, true) then
+                    hasTapAnywhere = true
+                end
+            elseif (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and obj.Active
                 and IsInstanceVisible(obj, playerGui) then
                 local txt = GetButtonCombinedText(obj)
-                local isDirectNext = (txt == "play again" or txt == "main lagi"
-                    or txt == "back to lobby" or txt == "kembali ke lobby"
-                    or txt == "lobby" or txt == "return to lobby")
-                local isOkClose = (txt == "ok" or txt == "continue" or txt == "lanjut"
-                    or txt == "close" or txt == "tutup" or txt == "claim" or txt == "klaim")
-                local inResultModal = false
-                if isOkClose then
-                    local container = obj.Parent and (obj.Parent.Parent or obj.Parent)
-                    if container and container ~= playerGui and not container:IsA("ScreenGui") then
-                        for _, desc in ipairs(container:GetDescendants()) do
-                            if desc:IsA("TextLabel") and desc.Visible and typeof(desc.Text) == "string" then
-                                local lt = string.lower((string.gsub(desc.Text, "<[^>]+>", "")))
-                                if string.find(lt, "menang", 1, true) or string.find(lt, "kalah", 1, true)
-                                    or string.find(lt, "winner", 1, true) or string.find(lt, "victory", 1, true)
-                                    or string.find(lt, "defeat", 1, true) or string.find(lt, "eliminat", 1, true)
-                                    or string.find(lt, "game over", 1, true) or string.find(lt, "round over", 1, true)
-                                    or string.find(lt, "pemenang", 1, true) or string.find(lt, "babak selesai", 1, true) then
-                                    inResultModal = true
-                                    break
+                -- Jangan pernah klik tombol Robux ("Restore Streak?")
+                if not string.find(txt, "restore", 1, true) and not string.find(txt, "streak", 1, true)
+                    and not string.find(txt, "robux", 1, true) then
+                    local isDirectNext = (txt == "play again" or txt == "main lagi"
+                        or txt == "back to lobby" or txt == "kembali ke lobby"
+                        or txt == "lobby" or txt == "return to lobby")
+                    local isOkClose = (txt == "ok" or txt == "continue" or txt == "lanjut"
+                        or txt == "close" or txt == "tutup" or txt == "claim" or txt == "klaim")
+                    local inResultModal = false
+                    if isOkClose then
+                        local container = obj.Parent and (obj.Parent.Parent or obj.Parent)
+                        if container and container ~= playerGui and not container:IsA("ScreenGui") then
+                            for _, desc in ipairs(container:GetDescendants()) do
+                                if desc:IsA("TextLabel") and desc.Visible and typeof(desc.Text) == "string" then
+                                    local lt = string.lower((string.gsub(desc.Text, "<[^>]+>", "")))
+                                    if string.find(lt, "menang", 1, true) or string.find(lt, "kalah", 1, true)
+                                        or string.find(lt, "winner", 1, true) or string.find(lt, "victory", 1, true)
+                                        or string.find(lt, "defeat", 1, true) or string.find(lt, "eliminat", 1, true)
+                                        or string.find(lt, "game over", 1, true) or string.find(lt, "round over", 1, true)
+                                        or string.find(lt, "pemenang", 1, true) or string.find(lt, "babak selesai", 1, true) then
+                                        inResultModal = true
+                                        break
+                                    end
                                 end
                             end
                         end
                     end
-                end
-                if isDirectNext or inResultModal then
-                    ClickJoinButton(obj)
-                    return true
+                    if isDirectNext or inResultModal then
+                        ClickJoinButton(obj)
+                        return true
+                    end
                 end
             end
+        end
+        -- Jika layar ELIMINATED memakai "Tap anywhere to close", ketuk area aman di kiri bawah (jauh dari HUD & tombol Restore)
+        if hasTapAnywhere and VirtualInputManager then
+            pcall(function()
+                local cam = workspace and workspace.CurrentCamera
+                local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+                local tx = math.floor(vp.X * 0.14)
+                local ty = math.floor(vp.Y * 0.72)
+                VirtualInputManager:SendMouseMoveEvent(tx, ty, game)
+                task.wait(0.02)
+                VirtualInputManager:SendMouseButtonEvent(tx, ty, 0, true, game, 1)
+                task.wait(0.04)
+                VirtualInputManager:SendMouseButtonEvent(tx, ty, 0, false, game, 1)
+            end)
+            return true
         end
         return false
     end

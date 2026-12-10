@@ -73,7 +73,11 @@ local CONFIG = {
     COUNTER_PREFIXES = { "if", "ks", "rf", "ds", "nt" },
     SURVIVAL_MAX_GUESSES = 10,     -- Maksimal tebakan fonetis saat kamus benar-benar 0 kata (mode Auto-Type / Tidur)
     -- MODE TIDUR (tombol ZZZ): akun tetap main sendiri, cari meja otomatis, hemat baterai & auto-rejoin
-    SLEEP_CASUAL_CHANCE = 0.65,    -- Perbandingan Mode Tidur: 65% Santai (mudah) : 35% Brutal
+    SLEEP_CASUAL_CHANCE = 0.65,    -- Perbandingan Mode Tidur normal: 65% Santai (mudah) : 35% Brutal
+    PRO_OPPONENT_LEVEL = 30,       -- Lawan Lv 30+ di meja otomatis memicu Mode Tryhard (anti-kalah vs pro)
+    PRO_SLEEP_CASUAL_CHANCE = 0.15,-- Saat lawan Lv 30+: Mode Tidur naik jadi 85% Brutal (100% Brutal di Ronde 15+)
+    PANIC_TIMER_THRESHOLD = 3.8,   -- Jika sisa timer giliran <= 3.8 detik -> aktifkan Panic Boost (cepat + kata pendek)
+    SHORT_WORD_ROUND = 25,         -- Mulai Ronde 25+ prioritaskan kata killer pendek (4-8 huruf) agar anti-timeout
     SLEEP_MAX_RETRIES = 12,        -- coba hingga 12 kata per giliran saat mode tidur aktif
     SLEEP_FPS_CAP = 12,            -- batasi FPS saat tidur (hemat baterai & suhu HP)
     SLEEP_FPS_RESTORE = 60,        -- FPS saat mode tidur dimatikan
@@ -94,6 +98,7 @@ local CONFIG = {
         [1] = { name = "SLW", label = "Pelan Santai",  minDelay = 0.20, maxDelay = 0.32, typoChance = 0.18, hesitateChance = 0.12 },
         [2] = { name = "NRM", label = "Normal Santai", minDelay = 0.14, maxDelay = 0.24, typoChance = 0.16, hesitateChance = 0.08 },
         [3] = { name = "FST", label = "Lebih Cepat",   minDelay = 0.08, maxDelay = 0.14, typoChance = 0.06, hesitateChance = 0.03 },
+        [4] = { name = "PNC", label = "Panic Cepat",   minDelay = 0.035, maxDelay = 0.065, typoChance = 0, hesitateChance = 0 },
     },
 }
 
@@ -148,6 +153,8 @@ local Prefix1Total = {}
 local Prefix2Total = {}
 local Prefix1Remaining = {}
 local Prefix2Remaining = {}
+local Prefix1KillerCount = {} -- Anti-Bumerang: jumlah kata Tier-1 berawalan 1 huruf tertentu
+local Prefix2KillerCount = {} -- Anti-Bumerang: jumlah kata Tier-1 berawalan 2 huruf tertentu
 local UsedWords = {}
 local UsedCount = 0
 local RejectedWords = {}
@@ -201,9 +208,25 @@ local SleepModeEnabled = false -- Mode Tidur (tombol ZZZ): auto seat + auto type
 local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0, SntTurns = 0, BrtTurns = 0 }
 local SleepRestore -- Forward declaration agar Cleanup bisa mengembalikan grafis/suara
 local DetectRoundFromPlayerGui -- Forward declaration untuk deteksi ronde dari GUI game
+local DetectTurnTimerFromPlayerGui -- Forward declaration untuk deteksi sisa timer giliran (Panic Boost)
+local ScanTableOpponentMaxLevel    -- Forward declaration untuk deteksi lawan Lv 30+ di meja
 local GetCurrentMatchRound     -- Forward declaration untuk nomor ronde aktif
-local GetEffectiveSpeedIndex   -- Forward declaration untuk kecepatan ketik efektif (1=SLW, 2=NRM, 3=FST)
-local RollSleepDictMode        -- Forward declaration untuk acak 65% SNT : 35% BRT di Mode Tidur
+local GetEffectiveSpeedIndex   -- Forward declaration untuk kecepatan ketik efektif (1=SLW, 2=NRM, 3=FST, 4=PNC)
+local RollSleepDictMode        -- Forward declaration untuk acak SNT/BRT (65:35 normal, 15:85 vs Lv 30+)
+local IsInstanceVisible        -- Forward declaration agar bisa dipakai di Learned & detector tanpa shadow
+
+-- State Pro / Lv 30+ Threat, Panic Timer & Attrition Lock (Kunci/Kuras Hafalan)
+local TableThreat = { MaxLevel = 0, ProName = "", IsProMatch = false, LastScanAt = 0 }
+local TurnTimerState = { Seconds = nil, IsPanic = false, LastScanAt = 0 }
+local Attrition = { LockedSuffix = "", HitCount = 0 }
+local ATTRITION_ELIGIBLE = {
+    ["if"] = true, ["ks"] = true, ["ns"] = true, ["rm"] = true,
+    ["rf"] = true, ["rs"] = true, ["rn"] = true, ["rt"] = true,
+    ["lt"] = true, ["nt"] = true, ["f"] = true, ["z"] = true,
+}
+local RARE_LAST_CHAR_BONUS = {
+    x = 60, q = 60, z = 48, v = 42, y = 34, w = 32, f = 36,
+}
 
 pcall(function()
     math.randomseed(os.time() + math.floor(os.clock() * 1000))
@@ -1326,6 +1349,18 @@ local function GetRemainingReplies2(word)
     return math.max(0, rem)
 end
 
+-- Hitung sisa kata balasan yang belum terpakai untuk akhiran 1 huruf (Dual-Layer Radar)
+local function GetRemainingReplies1(word)
+    local len = #word
+    if len < 1 then return 999 end
+    local last1 = string.sub(word, len, len)
+    local rem = Prefix1Remaining[last1] or 0
+    if string.sub(word, 1, 1) == last1 and not UsedWords[word] then
+        rem -= 1
+    end
+    return math.max(0, rem)
+end
+
 -- Hitung kata KBBI yang BERAWALAN `prefix` (1..n huruf). totalMode=true -> abaikan kata terpakai/ditolak.
 local function CountStartingWith(prefix, totalMode)
     local n = #prefix
@@ -1823,19 +1858,30 @@ local function UpdateSuggestionsCore(rawQuery)
 
         local candidates = {}
         local scanLimit = CONFIG.DEAD_END_SCAN_LIMIT
+        local isPanicNow = TurnTimerState.IsPanic or (AutoRetryCount >= 2)
+        local preferShort = isPanicNow or TableThreat.IsProMatch or (CurrentMatchRound >= CONFIG.SHORT_WORD_ROUND)
+        local activeLock = (DictMode == "BRT" and #Attrition.LockedSuffix > 0
+            and (TableThreat.IsProMatch or CurrentMatchRound >= 8)) and Attrition.LockedSuffix or ""
+
         for i = 1, #bucket do
             local entry = bucket[i]
             if not UsedWords[entry.word] and not RejectedWords[entry.word] and not alreadyAdded[entry.word] then
                 local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix) then
-                    local rem2 = GetRemainingReplies2(entry.word)
+                    local w = entry.word
+                    local wLen = #w
+                    local rem2 = GetRemainingReplies2(w)
+                    local rem1 = GetRemainingReplies1(w)
+                    local last1 = string.sub(w, wLen, wLen)
+                    local last2 = wLen >= 2 and string.sub(w, wLen - 1, wLen) or last1
                     local dynScore = 0
-                    local ctrRank = TARGET_COUNTER_RANK[entry.word]
+                    local ctrRank = TARGET_COUNTER_RANK[w]
+
                     if ctrRank ~= nil and cleanedPrefix == "if" then
                         -- Counter awalan IF: selalu dahulukan kata KBBI V resmi (ifrit, iftar, iftitah, ifah, ifumi)
                         dynScore = 1000 - (ctrRank * 10)
                     elseif DictMode == "BRT" then
-                        -- Dead-End Radar: prioritaskan akhiran yang balasan tersisanya 0 (SKAKMAT) atau 1-3 (MATI)
+                        -- 1. Dual-Layer Dead-End Radar (2-huruf + 1-huruf langka)
                         dynScore = entry.score
                         if rem2 == 0 then
                             dynScore += 500
@@ -1851,10 +1897,46 @@ local function UpdateSuggestionsCore(rawQuery)
                                 dynScore += 16
                             end
                         end
+
+                        -- Layer 1-huruf: sangat mematikan pada mode 1-huruf & ronde tinggi (kuras stok X/Q/Z/V/F/Y/W)
+                        if rem1 == 0 then
+                            dynScore += 450
+                        elseif rem1 <= 15 then
+                            dynScore += 180 - (rem1 * 6)
+                        elseif rem1 <= 60 then
+                            dynScore += 75 - rem1
+                        end
+                        local rareBonus = RARE_LAST_CHAR_BONUS[last1]
+                        if rareBonus then
+                            dynScore += rareBonus
+                        end
+
+                        -- 2. Anti-Bumerang (Lookahead 1 langkah): hindari menyodorkan awalan yang punya banyak killer balik
+                        local oppKill1 = Prefix1KillerCount[last1] or 0
+                        local oppKill2 = Prefix2KillerCount[last2] or 0
+                        if rem2 > 8 then
+                            if oppKill1 >= 45 then
+                                dynScore -= 22
+                            elseif oppKill1 <= 8 then
+                                dynScore += 24
+                            end
+                        end
+                        if oppKill2 == 0 and rem2 <= 12 then
+                            dynScore += 18 -- Lawan tidak punya balasan killer 2-huruf dari akhiran ini!
+                        end
+                        -- Bonus Counter-Safe: jika akhiran masih punya stok counter aman atau 0 balasan
+                        if rem2 == 0 or (last2 == "if" and (Prefix2Remaining["if"] or 0) >= 2) then
+                            dynScore += 14
+                        end
+
+                        -- 3. Strategi Kunci / Kuras Hafalan (Attrition Lock): gempur akhiran killer sama berturut-turut!
+                        if #activeLock > 0 and EndsWith(w, activeLock) then
+                            dynScore += 75
+                        end
                     else
                         -- Mode Santai: hindari memberi jalan buntu ke lawan pemula, dan utamakan kata natural 4-6 huruf
                         dynScore = entry.casualScore
-                        if #entry.word >= 4 and #entry.word <= 6 then
+                        if wLen >= 4 and wLen <= 6 then
                             dynScore += 12
                         end
                         if rem2 <= 3 and entry.casualScore > 10 then
@@ -1863,6 +1945,33 @@ local function UpdateSuggestionsCore(rawQuery)
                             dynScore += 8
                         end
                     end
+
+                    -- 4. Prioritas Kata Terverifikasi Server (Auto-Learn dari ELIMINATED / Lawan)
+                    if Learned.Words[w] then
+                        dynScore += 24
+                    end
+
+                    -- 5. Prioritas Kata Pendek di Ronde 25+ / Lawan Lv 30+ / Panic Timer Boost (Anti-Timeout!)
+                    if isPanicNow then
+                        if wLen >= 4 and wLen <= 6 then
+                            dynScore += 75
+                        elseif wLen <= 8 then
+                            dynScore += 30
+                        elseif wLen >= 10 then
+                            dynScore -= 85
+                        end
+                    elseif preferShort then
+                        if wLen >= 4 and wLen <= 6 then
+                            dynScore += 34
+                        elseif wLen <= 8 then
+                            dynScore += 16
+                        elseif wLen >= 13 then
+                            dynScore -= 55
+                        elseif wLen >= 10 then
+                            dynScore -= 26
+                        end
+                    end
+
                     table.insert(candidates, {
                         entry = entry,
                         rem2 = rem2,
@@ -1926,12 +2035,16 @@ local function UpdateSuggestionsCore(rawQuery)
             HintLabel.Text = "Mode SANTAI (Harian & Lucu) • Hindari jalan buntu otomatis"
         else
             local topRem = resultsRem2[1]
-            if topRem and topRem == 0 then
-                HintLabel.Text = "RADAR SKAKMAT! Rekomendasi #1 punya 0 kata balasan tersisa!"
+            local proTag = TableThreat.IsProMatch and ("PRO Lv." .. tostring(TableThreat.MaxLevel) .. " • ") or ""
+            local lockTag = (#Attrition.LockedSuffix > 0) and ("KUNCI -" .. string.upper(Attrition.LockedSuffix) .. " • ") or ""
+            if TurnTimerState.IsPanic then
+                HintLabel.Text = "PANIC BOOST! Prioritas kata pendek & ketik kilat!"
+            elseif topRem and topRem == 0 then
+                HintLabel.Text = proTag .. lockTag .. "SKAKMAT! #1 punya 0 balasan tersisa"
             elseif topRem and topRem <= 3 then
-                HintLabel.Text = "RADAR MATI! Rekomendasi #1 hanya menyisakan " .. tostring(topRem) .. " balasan"
+                HintLabel.Text = proTag .. lockTag .. "RADAR MATI! #1 sisa " .. tostring(topRem) .. " balasan"
             else
-                HintLabel.Text = "Mode BRUTAL + Dead-End Radar • Isi UJG untuk target khusus"
+                HintLabel.Text = proTag .. lockTag .. "BRUTAL + Dual-Radar & Anti-Bumerang"
             end
         end
     end
@@ -2007,6 +2120,8 @@ local function LoadDictionary()
         table.clear(Prefix2Total)
         table.clear(Prefix1Remaining)
         table.clear(Prefix2Remaining)
+        table.clear(Prefix1KillerCount)
+        table.clear(Prefix2KillerCount)
         local count = 0
 
         local function RegisterWord(rawWord, allowAcronym)
@@ -2037,6 +2152,10 @@ local function LoadDictionary()
 
                 local score, tier, suffix = GetKillerScore(word)
                 local casualScore, casualTag = GetCasualScore(word, tier)
+                if tier == 1 then
+                    Prefix1KillerCount[firstChar] = (Prefix1KillerCount[firstChar] or 0) + 1
+                    Prefix2KillerCount[firstTwo] = (Prefix2KillerCount[firstTwo] or 0) + 1
+                end
                 local entry = {
                     word = word,
                     score = score,
@@ -2210,6 +2329,10 @@ do
             end
             local score, tier, suffix = GetKillerScore(word)
             local casualScore, casualTag = GetCasualScore(word, tier)
+            if tier == 1 then
+                Prefix1KillerCount[firstChar] = (Prefix1KillerCount[firstChar] or 0) + 1
+                Prefix2KillerCount[firstTwo] = (Prefix2KillerCount[firstTwo] or 0) + 1
+            end
             local entry = {
                 word = word,
                 score = score,
@@ -2243,6 +2366,21 @@ do
         new = true, more = true, words = true, start = true, with = true, could = true,
         have = true, used = true, spectate = true, chill = true, ranked = true,
     }
+
+    -- Serap kata valid yang benar-benar lolos dimainkan lawan di meja (jika belum ada di kamus)
+    function Learned.AbsorbOpponentWord(rawWord)
+        if IsDestroyed or not IsDictionaryLoaded or typeof(rawWord) ~= "string" then return false end
+        local clean = string.lower((string.match(rawWord, "^%s*(.-)%s*$") or ""))
+        if #clean < 3 or #clean > 18 or not string.match(clean, "^%a+$") then return false end
+        if not string.match(clean, "[aiueo]") or LEARN_IGNORE[clean] then return false end
+        if WordSet[clean] or Learned.Words[clean] then return false end
+        local ok = Learned.RegisterLive(clean)
+        if ok then
+            SetStatus("Serap kata lawan: " .. clean, COLORS.ACCENT)
+            UpdateCounterBar(SearchBox.Text)
+        end
+        return ok
+    end
 
     function Learned.AbsorbFromEliminatedGui(playerGui)
         if IsDestroyed or not IsDictionaryLoaded or not playerGui then return 0 end
@@ -2380,9 +2518,12 @@ local function ApplyDictMode(newMode, refreshSuggestions, statusText)
     end
 end
 
--- Acak mode di Mode Tidur: 65% Santai (mudah) : 35% Brutal
+-- Acak mode di Mode Tidur: 65% Santai : 35% Brutal (otomatis naik jadi 85%-100% Brutal saat lawan Lv 30+!)
 RollSleepDictMode = function(refreshSuggestions)
     local chance = CONFIG.SLEEP_CASUAL_CHANCE or 0.65
+    if TableThreat.IsProMatch then
+        chance = (CurrentMatchRound >= 15) and 0 or (CONFIG.PRO_SLEEP_CASUAL_CHANCE or 0.15)
+    end
     local chosen = (math.random() < chance) and "SNT" or "BRT"
     if chosen == "SNT" then
         SleepStats.SntTurns += 1
@@ -2393,10 +2534,36 @@ RollSleepDictMode = function(refreshSuggestions)
     return chosen
 end
 
+-- Perbarui kunci akhiran Attrition (Kuras Hafalan) setelah kita mengirim kata killer
+local function UpdateAttritionAfterSend(word)
+    if DictMode ~= "BRT" or typeof(word) ~= "string" or #word < 3 then return end
+    local wLen = #word
+    local last2 = string.sub(word, wLen - 1, wLen)
+    local last1 = string.sub(word, wLen, wLen)
+    local matchedSuf = ATTRITION_ELIGIBLE[last2] and last2 or (ATTRITION_ELIGIBLE[last1] and last1 or nil)
+    if not matchedSuf then return end
+
+    if Attrition.LockedSuffix == matchedSuf then
+        Attrition.HitCount += 1
+        -- Setelah menggempur akhiran sama 5x, rotasi agar tak mudah ditebak jika lawan punya stok cadangan
+        if Attrition.HitCount >= 5 then
+            Attrition.LockedSuffix = ""
+            Attrition.HitCount = 0
+        end
+    elseif #Attrition.LockedSuffix == 0 and (TableThreat.IsProMatch or CurrentMatchRound >= 8) then
+        Attrition.LockedSuffix = matchedSuf
+        Attrition.HitCount = 1
+    end
+end
+
 -- Pilih indeks kecepatan ketik berdasarkan nomor ronde:
--- Ronde 1-10 -> 1 (SLW), Ronde 11-40 -> 2 (NRM), Ronde 41+ -> 3 (FST)
+-- Normal: Ronde 1-10 -> 1 (SLW), Ronde 11-40 -> 2 (NRM), Ronde 41+ -> 3 (FST)
+-- Vs Lawan Lv 30+: minimal NRM (2), dan mulai Ronde 20+ langsung FST (3)!
 local function GetRoundBasedSpeedIndex(roundNum)
     local r = math.max(1, tonumber(roundNum) or 1)
+    if TableThreat.IsProMatch then
+        return (r >= 20) and 3 or 2
+    end
     if r <= CONFIG.ROUND_SLOW_MAX then
         return 1
     elseif r <= CONFIG.ROUND_NORMAL_MAX then
@@ -2407,13 +2574,19 @@ local function GetRoundBasedSpeedIndex(roundNum)
 end
 
 GetEffectiveSpeedIndex = function(playerGui)
+    local r = GetCurrentMatchRound and GetCurrentMatchRound(playerGui) or CurrentMatchRound
+    if DetectTurnTimerFromPlayerGui then
+        DetectTurnTimerFromPlayerGui(playerGui)
+    end
+    if TurnTimerState.IsPanic then
+        return 4, r
+    end
     if AutoTypeMode == 1 or AutoTypeMode == 2 or AutoTypeMode == 3 then
-        return AutoTypeMode, CurrentMatchRound
+        return AutoTypeMode, r
     elseif AutoTypeMode == 4 then
-        local r = GetCurrentMatchRound and GetCurrentMatchRound(playerGui) or CurrentMatchRound
         return GetRoundBasedSpeedIndex(r), r
     end
-    return 2, CurrentMatchRound
+    return 2, r
 end
 
 -- Auto-Type & 4 Mode Aktif: 0 = OFF, 1 = SLW (Pelan), 2 = NRM (Normal), 3 = FST (Cepat), 4 = RND (Adaptif Ronde)
@@ -2547,11 +2720,17 @@ local function RefreshSleepOverlay()
     local speedTag = (AutoTypeMode == 4)
         and ("Ronde " .. tostring(curRound) .. " -> " .. effSpeed.name)
         or (effSpeed.name .. " (Ronde " .. tostring(curRound) .. ")")
+    local ratioTag = TableThreat.IsProMatch
+        and ("TRYHARD vs Lv." .. tostring(TableThreat.MaxLevel))
+        or "Auto 65/35"
+    local lockInfo = (#Attrition.LockedSuffix > 0)
+        and ("  |  Kunci -" .. string.upper(Attrition.LockedSuffix))
+        or ""
     SleepInfoLabel.Text = "MODE TIDUR AKTIF\n"
         .. "Durasi " .. FormatDuration(os.clock() - SleepStats.StartTime)
         .. "  |  Match " .. tostring(SleepStats.Matches)
         .. "  |  Kata " .. tostring(SleepStats.Words) .. "\n"
-        .. "Mode: " .. DictMode .. " (Auto 65/35)  |  Ketik: " .. speedTag .. "\n"
+        .. "Mode: " .. DictMode .. " (" .. ratioTag .. ")  |  Ketik: " .. speedTag .. lockInfo .. "\n"
         .. tostring(StatusLabel.Text) .. "\n\n"
         .. "(Ketuk tombol ZZZ di HUD atas untuk keluar Mode Tidur)"
 end
@@ -2749,6 +2928,13 @@ ResetUsedWords = function(reasonText)
     UsedCount = 0
     CurrentMatchRound = 1
     PromptTurnCount = 0
+    Attrition.LockedSuffix = ""
+    Attrition.HitCount = 0
+    TableThreat.MaxLevel = 0
+    TableThreat.ProName = ""
+    TableThreat.IsProMatch = false
+    TurnTimerState.Seconds = nil
+    TurnTimerState.IsPanic = false
     RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
@@ -2812,7 +2998,7 @@ TrackConnection(CloseBtn.MouseButton1Click:Connect(function()
 end))
 
 -- // 9. AUTO-DETECT OTOMATIS (1-4 HURUF: Starts with: & BillboardGui Kepala) //
-local function IsInstanceVisible(inst, stopAt)
+IsInstanceVisible = function(inst, stopAt)
     local cur = inst
     while cur and cur ~= stopAt and cur ~= game do
         if cur:IsA("ScreenGui") or cur:IsA("BillboardGui") then
@@ -2870,6 +3056,58 @@ DetectRoundFromPlayerGui = function(playerGui)
         end
     end
     return nil
+end
+
+-- Deteksi sisa timer giliran (detik) di PlayerGui untuk memicu Panic Boost saat waktu <= 3.8 detik
+DetectTurnTimerFromPlayerGui = function(playerGui)
+    if not playerGui then
+        TurnTimerState.Seconds = nil
+        TurnTimerState.IsPanic = false
+        return nil
+    end
+    local now = os.clock()
+    if (now - (TurnTimerState.LastScanAt or 0)) < 0.25 then
+        return TurnTimerState.Seconds
+    end
+    TurnTimerState.LastScanAt = now
+
+    local foundSec = nil
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
+            local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+            local trimmed = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+            if #trimmed > 0 and #trimmed <= 16 then
+                local sec = nil
+                local s1 = string.match(trimmed, "^(%d+%.?%d*)%s*s$") or string.match(trimmed, "^(%d+%.?%d*)%s*dtk$")
+                if s1 then
+                    sec = tonumber(s1)
+                else
+                    local s0 = string.match(trimmed, "^0:(%d%d)$") or string.match(trimmed, "^00:(%d%d)$")
+                    if s0 then
+                        sec = tonumber(s0)
+                    else
+                        local nLower = string.lower(obj.Name or "")
+                        if string.find(nLower, "timer", 1, true)
+                            or string.find(nLower, "time", 1, true)
+                            or string.find(nLower, "countdown", 1, true)
+                            or string.find(nLower, "waktu", 1, true)
+                            or string.find(nLower, "detik", 1, true) then
+                            sec = tonumber(string.match(trimmed, "^(%d+%.?%d*)$"))
+                        end
+                    end
+                end
+                if sec and sec > 0 and sec <= 25 then
+                    if not foundSec or sec < foundSec then
+                        foundSec = sec
+                    end
+                end
+            end
+        end
+    end
+
+    TurnTimerState.Seconds = foundSec
+    TurnTimerState.IsPanic = (foundSec ~= nil and foundSec <= (CONFIG.PANIC_TIMER_THRESHOLD or 3.8))
+    return foundSec
 end
 
 -- Nomor ronde aktif: utamakan pembacaan langsung UI game, fallback ke penghitung giliran/kata match ini
@@ -3333,18 +3571,24 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
     local lpInit = Players.LocalPlayer
     local pgInit = lpInit and lpInit:FindFirstChild("PlayerGui")
     local speedIdx, activeRound = GetEffectiveSpeedIndex(pgInit)
-    -- Saat survival tebakan darurat, pakai kecepatan FST tanpa typo agar sempat mencoba beberapa kemungkinan
-    if isSurvivalGuess then
+    local isPanic = TurnTimerState.IsPanic or (isRetry and AutoRetryCount >= 2)
+    if isPanic then
+        speedIdx = 4 -- Panic Boost: ketik kilat tanpa typo agar anti-timeout!
+    elseif isSurvivalGuess then
+        -- Saat survival tebakan darurat, pakai kecepatan FST tanpa typo agar sempat mencoba beberapa kemungkinan
         speedIdx = 3
     end
     local speed = CONFIG.TYPE_SPEEDS[speedIdx] or CONFIG.TYPE_SPEEDS[2]
     local speedBadge = isSurvivalGuess
         and "TBK"
-        or ((AutoTypeMode == 4) and (speed.name .. "•R" .. tostring(activeRound)) or speed.name)
+        or (isPanic and "PNC" or ((AutoTypeMode == 4) and (speed.name .. "•R" .. tostring(activeRound)) or speed.name))
 
-    -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (tidak pernah di retry / survival / huruf pertama/terakhir)
+    -- Tentukan apakah kata ini memakai 1 mikro-typo realistis (MATI di retry / survival / panic / ronde 25+ / lawan Lv 30+)
     local typoIndex = -1
-    if not isRetry and not isSurvivalGuess and #continuation >= 4 and speed.typoChance and math.random() < speed.typoChance then
+    local disableTypo = isRetry or isSurvivalGuess or isPanic
+        or TableThreat.IsProMatch
+        or (activeRound >= (CONFIG.SHORT_WORD_ROUND or 25))
+    if not disableTypo and #continuation >= 4 and speed.typoChance and math.random() < speed.typoChance then
         typoIndex = math.random(2, #continuation - 1)
     end
 
@@ -3354,10 +3598,12 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
             local playerGui = localPlayer:FindFirstChild("PlayerGui")
 
             if withReactionDelay then
-                -- Jeda reaksi manusiawi menyesuaikan mode kecepatan (SLW lebih santai, NRM sedang, FST sigap)
+                -- Jeda reaksi manusiawi menyesuaikan mode kecepatan (PNC kilat, FST sigap, NRM sedang, SLW santai)
                 local lengthFactor = math.min(#word, 10) * 0.025
                 local reactTime
-                if speedIdx == 1 then
+                if isPanic or speedIdx == 4 then
+                    reactTime = 0.04
+                elseif speedIdx == 1 then
                     reactTime = 0.70 + math.random() * 0.48 + lengthFactor
                 elseif speedIdx == 2 then
                     reactTime = 0.50 + math.random() * 0.42 + lengthFactor
@@ -3557,7 +3803,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 end
 
                 -- Jeda natural singkat sebelum kirim (multi-method submit agar 100% terkirim di HP & PC)
-                task.wait(0.14 + math.random() * 0.1)
+                task.wait(isPanic and 0.04 or (0.14 + math.random() * 0.1))
 
                 -- Pastikan TextBox masih fokus lalu kirim lewat Return + ReleaseFocus(true) + firesignal
                 pcall(function()
@@ -3583,6 +3829,9 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 end
 
                 SleepStats.Words += 1
+                if not isSurvivalGuess then
+                    UpdateAttritionAfterSend(word)
+                end
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
                 -- Detak aktivitas nyata setelah submit (fokus sudah dilepas) agar tidak terdeteksi AFK
                 task.wait(0.06)
@@ -3663,13 +3912,16 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                     return
                 end
 
-                task.wait(0.14 + math.random() * 0.1)
+                task.wait(isPanic and 0.04 or (0.14 + math.random() * 0.1))
                 if onScreenKb.submit then
                     ClickGuiButton(onScreenKb.submit)
                 else
                     SendSingleKey(Enum.KeyCode.Return)
                 end
                 SleepStats.Words += 1
+                if not isSurvivalGuess then
+                    UpdateAttritionAfterSend(word)
+                end
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
                 task.wait(0.06)
                 if TriggerAntiAfkPulse then
@@ -3751,7 +4003,16 @@ local function StartAutoDetectLoop()
                         if Survival.LastWasGuess then
                             maxRetries = math.max(maxRetries, CONFIG.SURVIVAL_MAX_GUESSES or 10)
                         end
-                        local retryWait = Survival.LastWasGuess and 0.70 or 0.90
+                        -- Pindai ancaman lawan Lv 30+ di meja & sisa timer giliran sebelum memilih kata
+                        if ScanTableOpponentMaxLevel then
+                            ScanTableOpponentMaxLevel()
+                        end
+                        if DetectTurnTimerFromPlayerGui then
+                            DetectTurnTimerFromPlayerGui(playerGui)
+                        end
+                        local retryWait = (TurnTimerState.IsPanic and 0.55)
+                            or (Survival.LastWasGuess and 0.70)
+                            or 0.90
                         local shouldFirstType = (LastAutoTypedPrompt ~= detected)
                         local shouldAutoRetry = (LastAutoTypedPrompt == detected)
                             and (AutoRetryCount < maxRetries)
@@ -3759,8 +4020,11 @@ local function StartAutoDetectLoop()
 
                         if shouldFirstType or shouldAutoRetry then
                             if shouldFirstType and SleepModeEnabled then
-                                -- Mode Tidur: otomatis ganti antara Santai (65%) dan Brutal (35%) setiap giliran kita!
+                                -- Mode Tidur: otomatis 65:35 SNT/BRT (atau 85-100% BRT saat lawan Lv 30+!)
                                 RollSleepDictMode(false)
+                                UpdateSuggestions(detected)
+                            elseif shouldFirstType and (TurnTimerState.IsPanic or TableThreat.IsProMatch) then
+                                -- Segarkan ranking dengan prioritas kata pendek / Panic / Anti-Bumerang terbaru!
                                 UpdateSuggestions(detected)
                             elseif shouldAutoRetry then
                                 AutoRetryCount += 1
@@ -3848,6 +4112,77 @@ local function IsPlayerAtMyTable(otherPlr, maxRadius)
     end
 
     return (otherRoot.Position - myRoot.Position).Magnitude <= (maxRadius or 30)
+end
+
+-- Deteksi level tertinggi lawan yang duduk satu meja (baca BillboardGui "Lv.35" & leaderstats)
+ScanTableOpponentMaxLevel = function(forceScan)
+    local now = os.clock()
+    if not forceScan and (now - (TableThreat.LastScanAt or 0)) < 1.2 then
+        return TableThreat.MaxLevel, TableThreat.IsProMatch
+    end
+    TableThreat.LastScanAt = now
+
+    if not IsLocalPlayerSeatedInMatch() then
+        TableThreat.MaxLevel = 0
+        TableThreat.ProName = ""
+        TableThreat.IsProMatch = false
+        return 0, false
+    end
+
+    local lp = Players.LocalPlayer
+    local maxLv = 0
+    local proName = ""
+    for _, otherPlr in ipairs(Players:GetPlayers()) do
+        if otherPlr ~= lp and IsPlayerAtMyTable(otherPlr, 34) then
+            local foundLv = 0
+            -- 1. Cek leaderstats jika ada
+            local ls = otherPlr:FindFirstChild("leaderstats")
+            if ls then
+                for _, stat in ipairs(ls:GetChildren()) do
+                    local sn = string.lower(stat.Name or "")
+                    if sn == "lv" or sn == "lvl" or sn == "level" then
+                        local v = tonumber(stat.Value)
+                        if v and v > foundLv then foundLv = v end
+                    end
+                end
+            end
+            -- 2. Cek BillboardGui di atas kepala pemain (mis: "Lv.35", "Lvl 42", "Level 31")
+            local char = otherPlr.Character
+            if char then
+                for _, obj in ipairs(char:GetDescendants()) do
+                    if obj:IsA("BillboardGui") and obj.Enabled then
+                        for _, child in ipairs(obj:GetDescendants()) do
+                            if child:IsA("TextLabel") and child.Visible and typeof(child.Text) == "string" then
+                                local raw = string.gsub(child.Text, "<[^>]+>", "")
+                                local lt = string.lower(raw)
+                                local lvStr = string.match(lt, "lvl?%.?%s*(%d+)")
+                                    or string.match(lt, "level%s*[:%.]?%s*(%d+)")
+                                if lvStr then
+                                    local v = tonumber(lvStr)
+                                    if v and v >= 1 and v <= 9999 and v > foundLv then
+                                        foundLv = v
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            if foundLv > maxLv then
+                maxLv = foundLv
+                proName = otherPlr.Name
+            end
+        end
+    end
+
+    local wasPro = TableThreat.IsProMatch
+    TableThreat.MaxLevel = maxLv
+    TableThreat.ProName = proName
+    TableThreat.IsProMatch = (maxLv >= (CONFIG.PRO_OPPONENT_LEVEL or 30))
+    if TableThreat.IsProMatch and not wasPro then
+        SetStatus("Lawan PRO Lv." .. tostring(maxLv) .. " terdeteksi! Auto-Tryhard aktif", COLORS.BRUTAL_TEXT)
+    end
+    return maxLv, TableThreat.IsProMatch
 end
 
 local function ExtractSingleValidWord(rawText)
@@ -4045,19 +4380,40 @@ local function StartUsedWordTrackers()
                                                 else
                                                     local prev = state.text
                                                     if curr ~= prev then
-                                                        if #prev >= 3 and WordSet[prev] then
+                                                        if #prev >= 3 then
                                                             local isStillTypingSame = (#curr > #prev and string.sub(curr, 1, #prev) == prev)
                                                             if not isStillTypingSame then
-                                                                MarkExternalWordUsed(prev, plr.Name)
+                                                                if WordSet[prev] then
+                                                                    MarkExternalWordUsed(prev, plr.Name)
+                                                                elseif plr ~= Players.LocalPlayer and #prev >= 4
+                                                                    and string.match(prev, "^%a+$")
+                                                                    and #LastDetectedPrompt >= 1
+                                                                    and EndsWith(prev, LastDetectedPrompt)
+                                                                    and Learned.AbsorbOpponentWord then
+                                                                    -- Kata lawan belum ada di kamus tapi terbukti lolos (ujungnya jadi soal baru!)
+                                                                    if Learned.AbsorbOpponentWord(prev) then
+                                                                        MarkExternalWordUsed(prev, plr.Name)
+                                                                    end
+                                                                end
                                                             end
                                                         end
                                                         state.text = curr
                                                         state.ticks = 0
                                                     else
-                                                        if #curr >= 3 and WordSet[curr] and not UsedWords[curr] then
+                                                        if #curr >= 3 and not UsedWords[curr] then
                                                             state.ticks += 1
                                                             if state.ticks >= 2 then
-                                                                MarkExternalWordUsed(curr, plr.Name)
+                                                                if WordSet[curr] then
+                                                                    MarkExternalWordUsed(curr, plr.Name)
+                                                                elseif plr ~= Players.LocalPlayer and #curr >= 4
+                                                                    and string.match(curr, "^%a+$")
+                                                                    and #LastDetectedPrompt >= 1
+                                                                    and EndsWith(curr, LastDetectedPrompt)
+                                                                    and Learned.AbsorbOpponentWord then
+                                                                    if Learned.AbsorbOpponentWord(curr) then
+                                                                        MarkExternalWordUsed(curr, plr.Name)
+                                                                    end
+                                                                end
                                                             end
                                                         end
                                                     end
@@ -4073,6 +4429,34 @@ local function StartUsedWordTrackers()
             else
                 -- Saat belum duduk di meja, bersihkan cache label agar kata lama tidak langsung terdeteksi begitu duduk
                 table.clear(labelState)
+            end
+            -- Pantau juga UI riwayat / kata terakhir di PlayerGui agar kata lawan tak pernah terlewat
+            if IsDictionaryLoaded and IsLocalPlayerSeatedInMatch() then
+                local lp = Players.LocalPlayer
+                local pg = lp and lp:FindFirstChild("PlayerGui")
+                if pg then
+                    for _, obj in ipairs(pg:GetDescendants()) do
+                        if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, pg) then
+                            local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+                            local lt = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+                            local histWord = string.match(lt, "^last%s+word%s*:?%s*(%a+)$")
+                                or string.match(lt, "^previous%s*:?%s*(%a+)$")
+                                or string.match(lt, "^kata%s+sebelumnya%s*:?%s*(%a+)$")
+                                or string.match(lt, "^kata%s*:?%s*(%a+)$")
+                            if histWord and #histWord >= 3 and histWord ~= LastDetectedPrompt then
+                                if WordSet[histWord] and not UsedWords[histWord] then
+                                    MarkExternalWordUsed(histWord, "UI")
+                                elseif #histWord >= 4 and #LastDetectedPrompt >= 1
+                                    and EndsWith(histWord, LastDetectedPrompt)
+                                    and Learned.AbsorbOpponentWord then
+                                    if Learned.AbsorbOpponentWord(histWord) then
+                                        MarkExternalWordUsed(histWord, "UI")
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
             end
             task.wait(0.35)
         end
@@ -4300,18 +4684,147 @@ local function StartAutoSeatLoop()
         table.insert(AvoidTables, { pos = pos, untilTime = os.clock() + (duration or 50) })
     end
 
-    local function IsValidMatchSeat(seat, ignoreAvoid)
+    local function ContainsDecorativeSeatKeyword(rawStr)
+        if typeof(rawStr) ~= "string" or #rawStr == 0 then return false end
+        local s = string.lower(rawStr)
+        return string.find(s, "swing", 1, true) ~= nil
+            or string.find(s, "ayun", 1, true) ~= nil
+            or string.find(s, "hammock", 1, true) ~= nil
+            or string.find(s, "rope", 1, true) ~= nil
+            or string.find(s, "tali", 1, true) ~= nil
+            or string.find(s, "gantung", 1, true) ~= nil
+            or string.find(s, "water", 1, true) ~= nil
+            or string.find(s, "kolam", 1, true) ~= nil
+            or string.find(s, "pond", 1, true) ~= nil
+            or string.find(s, "pool", 1, true) ~= nil
+            or string.find(s, "lake", 1, true) ~= nil
+            or string.find(s, "danau", 1, true) ~= nil
+            or string.find(s, "river", 1, true) ~= nil
+            or string.find(s, "sungai", 1, true) ~= nil
+            or string.find(s, "fountain", 1, true) ~= nil
+            or string.find(s, "lotus", 1, true) ~= nil
+            or string.find(s, "teratai", 1, true) ~= nil
+            or string.find(s, "frog", 1, true) ~= nil
+            or string.find(s, "kodok", 1, true) ~= nil
+            or string.find(s, "katak", 1, true) ~= nil
+            or string.find(s, "bench", 1, true) ~= nil
+            or string.find(s, "bangku", 1, true) ~= nil
+            or string.find(s, "decor", 1, true) ~= nil
+            or string.find(s, "dekor", 1, true) ~= nil
+            or string.find(s, "lounge", 1, true) ~= nil
+            or string.find(s, "relax", 1, true) ~= nil
+            or string.find(s, "park", 1, true) ~= nil
+            or string.find(s, "taman", 1, true) ~= nil
+            or string.find(s, "garden", 1, true) ~= nil
+            or string.find(s, "rock", 1, true) ~= nil
+            or string.find(s, "batu", 1, true) ~= nil
+            or string.find(s, "stone", 1, true) ~= nil
+            or string.find(s, "dock", 1, true) ~= nil
+            or string.find(s, "pier", 1, true) ~= nil
+            or string.find(s, "bridge", 1, true) ~= nil
+            or string.find(s, "jembatan", 1, true) ~= nil
+            or string.find(s, "sofa", 1, true) ~= nil
+            or string.find(s, "couch", 1, true) ~= nil
+            or string.find(s, "gazebo", 1, true) ~= nil
+            or string.find(s, "picnic", 1, true) ~= nil
+            or string.find(s, "shop", 1, true) ~= nil
+            or string.find(s, "store", 1, true) ~= nil
+            or string.find(s, "afk", 1, true) ~= nil
+    end
+
+    -- Deteksi ayunan berbasis fisika (kursi tidak di-anchor atau punya Rope/Rod/Spring/Hinge/BallSocketConstraint)
+    local function IsSwingOrPhysicsSeat(seat)
+        if not seat then return true end
+        local okAnch, anchored = pcall(function() return seat.Anchored end)
+        if okAnch and anchored == false then
+            return true
+        end
+        local function HasSwingConstraint(container)
+            if not container or container == workspace then return false end
+            for _, d in ipairs(container:GetDescendants()) do
+                if d:IsA("RopeConstraint") or d:IsA("RodConstraint")
+                    or d:IsA("SpringConstraint") or d:IsA("HingeConstraint")
+                    or d:IsA("BallSocketConstraint") then
+                    return true
+                end
+            end
+            return false
+        end
+        if HasSwingConstraint(seat) then
+            return true
+        end
+        local p = seat.Parent
+        if p and p ~= workspace and p:IsA("Model") and HasSwingConstraint(p) then
+            return true
+        end
+        return false
+    end
+
+    -- Kumpulkan posisi objek air/kolam sekali per pemindaian agar kursi di tepi air/kolam langsung ditolak
+    local function CollectWaterParts()
+        local waters = {}
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                local isWaterMat = false
+                pcall(function()
+                    isWaterMat = (obj.Material == Enum.Material.Water)
+                end)
+                local n = string.lower(obj.Name or "")
+                if isWaterMat
+                    or string.find(n, "water", 1, true)
+                    or string.find(n, "kolam", 1, true)
+                    or string.find(n, "pond", 1, true)
+                    or string.find(n, "pool", 1, true)
+                    or string.find(n, "river", 1, true)
+                    or string.find(n, "sungai", 1, true)
+                    or string.find(n, "lotus", 1, true)
+                    or string.find(n, "teratai", 1, true)
+                    or string.find(n, "frog", 1, true)
+                    or string.find(n, "kodok", 1, true) then
+                    table.insert(waters, obj)
+                end
+            end
+        end
+        return waters
+    end
+
+    local function IsSeatNearWater(seat, waterParts)
+        if not seat or not waterParts or #waterParts == 0 then return false end
+        local pos = seat.Position
+        for _, wp in ipairs(waterParts) do
+            if wp and wp.Parent then
+                local okDist, near = pcall(function()
+                    local half = wp.Size * 0.5
+                    local dx = math.max(0, math.abs(pos.X - wp.Position.X) - half.X)
+                    local dy = math.max(0, math.abs(pos.Y - wp.Position.Y) - half.Y)
+                    local dz = math.max(0, math.abs(pos.Z - wp.Position.Z) - half.Z)
+                    local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+                    return dist <= 11
+                end)
+                if okDist and near then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local function IsValidMatchSeat(seat, ignoreAvoid, waterParts)
         if not seat or not seat.Parent then return false end
         if not (seat:IsA("Seat") or seat:IsA("VehicleSeat")) then return false end
         if seat.Disabled or seat.Occupant ~= nil then return false end
         local pos = seat.Position
         if pos.Y < -50 then return false end
         if not ignoreAvoid and IsTableAvoided(pos) then return false end
+        -- KETAT: Tolak ayunan (unanchored / RopeConstraint / nama ayunan) & kursi dekorasi/kolam/air/spectate!
+        if IsSwingOrPhysicsSeat(seat) then
+            return false
+        end
         local fullLower = string.lower(seat:GetFullName())
-        if ContainsSpectateText(fullLower)
-            or string.find(fullLower, "shop", 1, true)
-            or string.find(fullLower, "store", 1, true)
-            or string.find(fullLower, "afk", 1, true) then
+        if ContainsSpectateText(fullLower) or ContainsDecorativeSeatKeyword(fullLower) then
+            return false
+        end
+        if waterParts and IsSeatNearWater(seat, waterParts) then
             return false
         end
         return true
@@ -4343,13 +4856,15 @@ local function StartAutoSeatLoop()
         return occupied, totalNearby
     end
 
-    -- Deteksi apakah meja dari kursi ini SUDAH MULAI (ada timer M:SS seperti 2:29, label In Progress, penuh X/X, atau prompt Lihat Pertandingan/Spectate)
+    -- Deteksi apakah meja dari kursi ini SUDAH MULAI atau TERKONFIRMASI sebagai meja pertandingan (2, 4, 2v2, atau lingkaran 8 orang)
     local function InspectTableStatus(seat)
         local inProgress = false
         local waitingCount = 0
         local isOpenLobby = false
+        local isConfirmedMatch = false
+        local tableCapacity = 0
         if not seat or not seat.Parent then
-            return true, 0, false
+            return true, 0, false, false, 0
         end
 
         local seatPos = seat.Position
@@ -4360,6 +4875,21 @@ local function StartAutoSeatLoop()
                 or string.find(pName, "kursi", 1, true) then
                 tableRoot = tableRoot.Parent
             end
+        end
+
+        local fullLower = string.lower(seat:GetFullName())
+        if string.find(fullLower, "match", 1, true)
+            or string.find(fullLower, "arena", 1, true)
+            or string.find(fullLower, "game", 1, true)
+            or string.find(fullLower, "table", 1, true)
+            or string.find(fullLower, "meja", 1, true)
+            or string.find(fullLower, "stage", 1, true)
+            or string.find(fullLower, "2v2", 1, true)
+            or string.find(fullLower, "duo", 1, true)
+            or string.find(fullLower, "classic", 1, true)
+            or string.find(fullLower, "circle", 1, true)
+            or string.find(fullLower, "lingkaran", 1, true) then
+            isConfirmedMatch = true
         end
 
         local function CheckTextStatus(rawText)
@@ -4373,12 +4903,22 @@ local function StartAutoSeatLoop()
                 return
             end
 
+            if string.find(lt, "2v2", 1, true) or string.find(lt, "2 vs 2", 1, true)
+                or string.find(lt, "1v1", 1, true) or string.find(lt, "join", 1, true)
+                or string.find(lt, "gabung", 1, true) or string.find(lt, "match", 1, true)
+                or string.find(lt, "arena", 1, true) or string.find(lt, "pemain", 1, true)
+                or string.find(lt, "player", 1, true) then
+                isConfirmedMatch = true
+            end
+
             -- Cek rasio pemain X/Y (contoh: 0/2, 1/4, 2/2, 0/8)
             local curStr, maxStr = string.match(lt, "(%d+)%s*/%s*(%d+)")
             if curStr and maxStr then
                 local curN = tonumber(curStr) or 0
                 local maxN = tonumber(maxStr) or 0
-                if maxN > 0 then
+                if maxN >= 2 and maxN <= 12 then
+                    isConfirmedMatch = true
+                    tableCapacity = math.max(tableCapacity, maxN)
                     if curN >= maxN then
                         inProgress = true
                     elseif curN > 0 then
@@ -4469,57 +5009,58 @@ local function StartAutoSeatLoop()
             end
         end
 
-        return inProgress, waitingCount, isOpenLobby
+        return inProgress, waitingCount, isOpenLobby, isConfirmedMatch, tableCapacity
     end
 
     local function FindBestAvailableSeat(rootPart, avoidSeat, ignoreAvoid)
         local allSeats = CollectAllSeats()
+        local waterParts = CollectWaterParts()
         local maxDist = SleepModeEnabled and 5000 or 650
         local bestSeat = nil
         local bestScore = -1e9
         local bestOccupied = 0
 
         for _, seat in ipairs(allSeats) do
-            if seat ~= avoidSeat and IsValidMatchSeat(seat, ignoreAvoid) then
+            if seat ~= avoidSeat and IsValidMatchSeat(seat, ignoreAvoid, waterParts) then
                 local dist = (seat.Position - rootPart.Position).Magnitude
                 if dist <= maxDist then
                     -- WAJIB lewati meja yang SUDAH MULAI (ada timer 2:29 / Spectate / Lihat Pertandingan / penuh)!
-                    local inProgress, waitingCount, isOpenLobby = InspectTableStatus(seat)
+                    local inProgress, waitingCount, isOpenLobby, isConfirmedMatch, tableCapacity = InspectTableStatus(seat)
                     if not inProgress then
                         local occupiedNeighbors, totalNeighbors = CountNearbyOccupiedSeats(seat, allSeats, 32)
-                        local score = 0
+                        -- Klaster kursi 4 / 8 orang (lingkaran tengah) yang bukan ayunan & bukan area air dianggap meja match valid
+                        local isArenaCluster = (totalNeighbors >= 3)
+                        if isConfirmedMatch or isOpenLobby or isArenaCluster then
+                            local score = 0
 
-                        -- Prioritas utama: meja TERBUKA (belum mulai) yang sudah ada pemain menunggu (misal 1/4)!
-                        if waitingCount > 0 then
-                            score += 620 + (waitingCount * 90)
-                        elseif isOpenLobby then
-                            score += 240
-                        elseif occupiedNeighbors > 0 then
-                            score += 360 + (occupiedNeighbors * 60)
-                        end
-                        -- Meja pertandingan biasanya punya minimal 1 kursi lain di dekatnya
-                        if totalNeighbors >= 1 then
-                            score += 120
-                        end
+                            -- Prioritas utama: meja TERBUKA (2, 4, 2v2, atau lingkaran 8 orang) yang sudah ada pemain menunggu!
+                            if waitingCount > 0 then
+                                score += 700 + (waitingCount * 100)
+                            elseif isOpenLobby then
+                                score += 320
+                            elseif occupiedNeighbors > 0 then
+                                score += 420 + (occupiedNeighbors * 70)
+                            end
 
-                        local fullLower = string.lower(seat:GetFullName())
-                        if string.find(fullLower, "match", 1, true)
-                            or string.find(fullLower, "arena", 1, true)
-                            or string.find(fullLower, "game", 1, true)
-                            or string.find(fullLower, "table", 1, true)
-                            or string.find(fullLower, "meja", 1, true)
-                            or string.find(fullLower, "stage", 1, true)
-                            or string.find(fullLower, "play", 1, true) then
-                            score += 60
-                        end
+                            -- Bonus khusus untuk meja 2, 4, 2v2, dan lingkaran tengah hingga 8 orang
+                            if tableCapacity == 2 or tableCapacity == 4 or tableCapacity == 8 then
+                                score += 140
+                            elseif totalNeighbors >= 5 then
+                                score += 130 -- Lingkaran tengah (hingga 8 kursi)
+                            elseif totalNeighbors >= 3 then
+                                score += 100 -- Meja 4 / 2v2
+                            elseif totalNeighbors >= 1 then
+                                score += 70  -- Meja 2 kursi
+                            end
 
-                        -- Penalti jarak ringan agar memilih yang terdekat di kelas prioritas yang sama
-                        score -= dist * 0.35
+                            -- Penalti jarak ringan agar memilih yang terdekat di kelas prioritas yang sama
+                            score -= dist * 0.35
 
-                        if score > bestScore then
-                            bestScore = score
-                            bestSeat = seat
-                            bestOccupied = math.max(waitingCount, occupiedNeighbors)
+                            if score > bestScore then
+                                bestScore = score
+                                bestSeat = seat
+                                bestOccupied = math.max(waitingCount, occupiedNeighbors)
+                            end
                         end
                     end
                 end
@@ -5056,6 +5597,11 @@ local function StartAutoSeatLoop()
                         matchStartedInSeat = false
                         CurrentMatchRound = 1
                         PromptTurnCount = 0
+                        Attrition.LockedSuffix = ""
+                        Attrition.HitCount = 0
+                        TableThreat.MaxLevel = 0
+                        TableThreat.ProName = ""
+                        TableThreat.IsProMatch = false
                     end
 
                     -- Deteksi apakah pertandingan sudah benar-benar mulai di kursi ini
@@ -5069,6 +5615,26 @@ local function StartAutoSeatLoop()
 
                     if matchStartedInSeat or IsAutoTyping then
                         SleepStats.LastMatchAt = os.clock()
+                    end
+
+                    -- Jika tanpa sengaja terduduk di ayunan / kursi air / kursi dekorasi saat jalan -> LANGSUNG berdiri!
+                    if AutoSeatEnabled and not matchStartedInSeat and not IsAutoTyping and not HasActiveGameInput(playerGui) then
+                        local curSeat = humanoid.SeatPart
+                        if curSeat then
+                            local badSeat = IsSwingOrPhysicsSeat(curSeat)
+                                or ContainsSpectateText(curSeat:GetFullName())
+                                or ContainsDecorativeSeatKeyword(curSeat:GetFullName())
+                                or IsSeatNearWater(curSeat, CollectWaterParts())
+                            if badSeat then
+                                MarkTableAvoided(curSeat.Position, 180)
+                                SetStatus("Bukan kursi match • Berdiri...", COLORS.CUSTOM_TEXT)
+                                humanoid.Jump = true
+                                humanoid.Sit = false
+                                wasSeated = false
+                                unseatedSince = os.clock()
+                                task.wait(0.5)
+                            end
+                        end
                     end
 
                     -- Jika Auto-Seat aktif & duduk >= 1 menit (60 detik) belum mulai -> klik tombol LEAVE & cari kursi lain!

@@ -69,6 +69,8 @@ local CONFIG = {
     AUTO_SEAT_WAIT_TIMEOUT = 60,   -- Jika duduk 1 menit (60 detik) belum mulai -> tekan Leave & cari kursi lain
     BLACKLIST_FILE = "SambungKataKiller_Blacklist.txt", -- File permanen untuk kata yang ditolak server game
     LEARNED_FILE = "SambungKataKiller_Learned.txt",     -- File permanen untuk kata yang diserap dari layar ELIMINATED
+    USED_WORDS_FILE = "SambungKataKiller_Used.txt",     -- File permanen riwayat kata lintas sesi (buka Achievement/Index)
+    AUTO_QUEST_MAX_ROUND = 12,     -- Selesaikan quest kata panjang (15+ huruf) hanya di ronde awal (timer longgar)
     -- Counter awalan: tampilkan sisa kata KBBI yang BERAWALAN IF / KS / RF / DS / NT (= jalan keluar lawan)
     COUNTER_PREFIXES = { "if", "ks", "rf", "ds", "nt" },
     SURVIVAL_MAX_GUESSES = 10,     -- Maksimal tebakan fonetis saat kamus benar-benar 0 kata (mode Auto-Type / Tidur)
@@ -204,7 +206,6 @@ local Survival = {
 local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
-local CurrentTopResults = {}
 local SleepModeEnabled = false -- Mode Tidur (tombol ZZZ): auto seat + auto type + hemat baterai + auto rejoin
 local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0, SntTurns = 0, BrtTurns = 0 }
 local SleepRestore -- Forward declaration agar Cleanup bisa mengembalikan grafis/suara
@@ -220,6 +221,16 @@ local IsInstanceVisible        -- Forward declaration agar bisa dipakai di Learn
 local TableThreat = { MaxLevel = 0, ProName = "", IsProMatch = false, LastScanAt = 0 }
 local TurnTimerState = { Seconds = nil, IsPanic = false, LastScanAt = 0 }
 local Attrition = { LockedSuffix = "", HitCount = 0 }
+-- State Auto-Quest Hunter, Smart Counter Hoarding & Pre-Turn Anticipation
+local QuestState = { NeedLongWords = false, MinLen = 15, Progress = 0, Target = 0, LastScanAt = 0 }
+local OpponentProfile = { FavoriteEndings = {}, HoardedPrefixes = {} }
+local PrecomputeCache = { Prefix1 = "", Word1 = "", Prefix2 = "", Word2 = "", Mode = "", BuiltAt = 0 }
+local ScanActiveQuestsFromPlayerGui -- Forward declaration
+local PrecomputeForPrefix           -- Forward declaration
+local HOARD_CANDIDATE_2 = {
+    ["if"] = true, ["ks"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true,
+    ["ue"] = true, ["uo"] = true, ["ea"] = true, ["iu"] = true, ["oa"] = true, ["oe"] = true,
+}
 local ATTRITION_ELIGIBLE = {
     -- Fokus pada jebakan NYATA (tidak fallback ke huruf mudah S/T/M/N/D):
     ["if"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true, ["ks"] = true,
@@ -314,6 +325,49 @@ local function AddWordToBlacklist(word)
     return true
 end
 
+-- // 2C. RIWAYAT KATA LINTAS SESI PERMANEN (BUKA ACHIEVEMENT & INDEX ANTAR REJOIN / HARI BERIKUTNYA) //
+local function LoadUsedHistory()
+    table.clear(UsedWords)
+    UsedCount = 0
+    if typeof(isfile) == "function" and typeof(readfile) == "function" then
+        local okExists, exists = pcall(isfile, CONFIG.USED_WORDS_FILE)
+        if okExists and exists then
+            local okRead, content = pcall(readfile, CONFIG.USED_WORDS_FILE)
+            if okRead and typeof(content) == "string" then
+                for line in string.gmatch(content, "[^\r\n]+") do
+                    local w = string.lower((string.gsub(line, "%s+", "")))
+                    if #w >= 3 and not UsedWords[w] then
+                        UsedWords[w] = true
+                        UsedCount += 1
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function SaveUsedHistoryToDisk()
+    if typeof(writefile) ~= "function" then return end
+    local lines = {}
+    for w in pairs(UsedWords) do
+        table.insert(lines, w)
+    end
+    table.sort(lines)
+    pcall(writefile, CONFIG.USED_WORDS_FILE, table.concat(lines, "\n"))
+end
+
+local function AppendUsedWordToDisk(word)
+    if typeof(word) ~= "string" or #word < 3 then return end
+    if typeof(appendfile) == "function" and typeof(isfile) == "function" then
+        local okExists, exists = pcall(isfile, CONFIG.USED_WORDS_FILE)
+        if okExists and exists then
+            pcall(appendfile, CONFIG.USED_WORDS_FILE, "\n" .. word)
+            return
+        end
+    end
+    SaveUsedHistoryToDisk()
+end
+
 -- // 3. SISTEM SKORING DUAL MODE: SANTAI (HARIAN & LUCU) vs BRUTAL (ANTI-FALLBACK) //
 -- v5: Dirombak agar TIDAK memberi musuh huruf mudah (S/T/M/N/D) saat server fallback dari akhiran 0-kata!
 -- Prioritas tertinggi = JEBAKAN 2-HURUF NYATA (sisa 1-6 kata, server TIDAK fallback) + UJUNG 1-HURUF LANGKA (X/Q/Z/F/Y/V/W).
@@ -350,8 +404,6 @@ local PRIORITY_1_SUFFIXES = {
     { suffix = "w",  score = 114 },
     { suffix = "c",  score = 110 },
 }
-
-local BONUS_KILLER_SUFFIXES = {}
 
 -- Prioritas 2: akhiran 2-huruf 0-kata yang huruf akhirnya umum (S/T/M/N/D/K) -> diturunkan ke P2
 -- karena server sering fallback ke 1 huruf terakhir; tetap bisa dicari langsung lewat kolom UJG:
@@ -719,11 +771,6 @@ local function GetKillerScore(word)
     for _, rule in ipairs(PRIORITY_1_SUFFIXES) do
         if EndsWith(word, rule.suffix) then
             return rule.score + kbbi5Bonus, 1, rule.suffix
-        end
-    end
-    for _, suffix in ipairs(BONUS_KILLER_SUFFIXES) do
-        if EndsWith(word, suffix) then
-            return 75, 1, suffix
         end
     end
     for _, rule in ipairs(PRIORITY_2_SUFFIXES) do
@@ -1400,18 +1447,17 @@ local function CountStartingWith(prefix, totalMode)
     return c
 end
 
-local function CounterHex(n)
-    if n == 0 then return "F87171" end
-    if n <= 3 then return "FACC15" end
-    return "6EE7B7"
-end
-
 -- Bar SISA AWALAN: "IF:9  RF:0  DS:0  NT:0 | XX:n" (merah = buntu, kuning = nyaris habis)
 local function UpdateCounterBar(rawQuery)
     if IsDestroyed then return end
     if not IsDictionaryLoaded then
         CounterLabel.Text = "SISA AWALAN: memuat KBBI..."
         return
+    end
+    local function CounterHex(n)
+        if n == 0 then return "F87171" end
+        if n <= 3 then return "FACC15" end
+        return "6EE7B7"
     end
     local cleaned = string.lower((string.gsub(rawQuery or "", "[^%a]", "")))
     local parts = {}
@@ -1561,6 +1607,7 @@ local function MarkWordAsUsed(word)
     if not UsedWords[word] then
         UsedWords[word] = true
         UsedCount += 1
+        AppendUsedWordToDisk(word)
         UpdateUsedCounter()
         changed = true
     end
@@ -1814,13 +1861,255 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2, 
 end
 
 local function HideQuickSlots(message)
-    CurrentTopResults = {}
     for _, slot in ipairs(QuickSlots) do
         slot.Entry = nil
         slot.Button.Visible = false
     end
     QuickEmptyLabel.Visible = true
     QuickEmptyLabel.Text = message
+end
+
+-- // 6B. ENGINE LANJUTAN: AUTO-AFFIX, 2-PLY MINIMAX, PRE-TURN ANTICIPATION & AUTO-QUEST HUNTER //
+-- On-The-Fly Auto-Affix: merakit turunan imbuhan Indonesia sah dari kata dasar di WordSet
+-- dipakai saat butuh kata panjang 15+ huruf (Quest) atau saat stok awalan langka habis!
+local function GenerateAffixCandidates(prefix, minLen, maxCount)
+    local AFFIX_SUFFIXES = { "nya", "kan", "lah", "kah", "an", "i" }
+    local AFFIX_PREFIXES = { "ke", "ber", "ter", "di", "pe", "me", "se", "memper", "diper" }
+    local out = {}
+    local seen = {}
+    if not IsDictionaryLoaded or #prefix == 0 then return out end
+    local needLen = math.max(minLen or 4, #prefix + 1)
+    local limit = maxCount or 6
+
+    local function TryAdd(cand)
+        if #cand < needLen or #cand > 24 then return false end
+        if string.sub(cand, 1, #prefix) ~= prefix then return false end
+        if seen[cand] or MatchUsedWords[cand] or RejectedWords[cand] then return false end
+        if not string.match(cand, "^%a+$") then return false end
+        seen[cand] = true
+        local sc, tr, suf = GetKillerScore(cand)
+        local csc, ctag = GetCasualScore(cand, tr)
+        table.insert(out, {
+            word = cand,
+            score = sc,
+            tier = tr,
+            suffix = suf,
+            casualScore = csc,
+            casualTag = ctag,
+            variety = WordVarietyHash(cand),
+            isAffix = true,
+        })
+        return #out >= limit
+    end
+
+    -- 1. Tambahkan akhiran (-nya, -kan, -an, -i, -lah, -kah) pada kata dasar di bucket awalan ini
+    local firstChar = string.sub(prefix, 1, 1)
+    local bucket = BrutalBuckets[firstChar]
+    if bucket then
+        for i = 1, #bucket do
+            local root = bucket[i].word
+            if #root >= 4 and string.sub(root, 1, #prefix) == prefix then
+                local rLast2 = string.sub(root, #root - 1, #root)
+                local rLast3 = string.sub(root, #root - 2, #root)
+                for _, sfx in ipairs(AFFIX_SUFFIXES) do
+                    -- Cegah imbuhan ganda aneh (nya+nya, kan+kan, an+an)
+                    if not (sfx == "nya" and rLast3 == "nya")
+                        and not (sfx == "kan" and rLast3 == "kan")
+                        and not (sfx == "an" and rLast2 == "an")
+                        and not (sfx == "lah" and rLast3 == "lah")
+                        and not (sfx == "kah" and rLast3 == "kah") then
+                        if TryAdd(root .. sfx) then
+                            return out
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Jika awalan dimulai dengan prefiks imbuhan (ke-, ber-, ter-, di-, me-, pe-, se-, memper-, diper-)
+    for _, pre in ipairs(AFFIX_PREFIXES) do
+        if #prefix >= #pre and string.sub(prefix, 1, #pre) == pre then
+            local remPref = string.sub(prefix, #pre + 1)
+            local searchChar = (#remPref > 0) and string.sub(remPref, 1, 1) or nil
+            local targetBuckets = searchChar and { BrutalBuckets[searchChar] } or { BrutalBuckets["k"], BrutalBuckets["p"], BrutalBuckets["t"], BrutalBuckets["s"], BrutalBuckets["a"] }
+            for _, tb in ipairs(targetBuckets) do
+                if tb then
+                    for i = 1, math.min(#tb, 400) do
+                        local root = tb[i].word
+                        if #root >= 4 and (#remPref == 0 or string.sub(root, 1, #remPref) == remPref) then
+                            if pre == "ke" then
+                                if TryAdd("ke" .. root .. "an") then return out end
+                                if TryAdd("ke" .. root .. "annya") then return out end
+                            elseif pre == "memper" or pre == "diper" then
+                                if TryAdd(pre .. root .. "kan") then return out end
+                            else
+                                if TryAdd(pre .. root) then return out end
+                                if TryAdd(pre .. root .. "kan") then return out end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return out
+end
+
+-- 2-Ply Minimax Trap Engine: simulasi balasan terbaik lawan (L) -> cek sisa counter aman kita
+-- Menghindari kata yang membuka skakmat balik untuk lawan sekaligus memaksimalkan jepitan!
+local function Evaluate2PlyMinimax(word, rem2)
+    local wLen = #word
+    if wLen < 2 then return 0 end
+    local last2 = string.sub(word, wLen - 1, wLen)
+    local last1 = string.sub(word, wLen, wLen)
+    -- Prediksi awalan yang akan diterima lawan: jika rem2 1..10 -> 2 huruf, selain itu -> 1 huruf
+    local oppPrefix = (rem2 >= 1 and rem2 <= 10) and last2 or last1
+    local oppLen = #oppPrefix
+    local oppBucket = BrutalBuckets[string.sub(oppPrefix, 1, 1)]
+    if not oppBucket then return 0 end
+
+    local checked = 0
+    local worstMyReplies = 9999
+    local oppMaxScore = 0
+    for i = 1, #oppBucket do
+        local oe = oppBucket[i]
+        local ow = oe.word
+        if ow ~= word and not MatchUsedWords[ow] and not RejectedWords[ow]
+            and #ow > oppLen and (oppLen == 1 or string.sub(ow, 1, oppLen) == oppPrefix) then
+            checked += 1
+            if oe.score > oppMaxScore then
+                oppMaxScore = oe.score
+            end
+            local oRem2 = GetRemainingReplies2(ow)
+            local myReplies
+            if oRem2 >= 1 and oRem2 <= 10 then
+                myReplies = oRem2
+            else
+                myReplies = GetRemainingReplies1(ow)
+            end
+            if myReplies < worstMyReplies then
+                worstMyReplies = myReplies
+            end
+            if checked >= 6 then
+                break
+            end
+        end
+    end
+
+    if checked == 0 then
+        return 35
+    end
+    if worstMyReplies == 0 then
+        return -180 -- Lawan punya balasan 1-langkah yang membuat kita buntu!
+    elseif worstMyReplies <= 2 then
+        return -65  -- Berisiko tinggi kena counter-trap balik
+    elseif worstMyReplies >= 8 and oppMaxScore < 135 then
+        return 45   -- Jebakan aman 2 langkah ke depan!
+    end
+    return 0
+end
+
+-- Pre-Turn Anticipation: hitung cepat kandidat terbaik untuk ujung 2-huruf & 1-huruf kata yang sedang diketik lawan
+PrecomputeForPrefix = function(oppLiveWord)
+    if IsDestroyed or not IsDictionaryLoaded or typeof(oppLiveWord) ~= "string" or #oppLiveWord < 3 then
+        return
+    end
+    local clean = string.lower((string.gsub(oppLiveWord, "[^%a]", "")))
+    if #clean < 3 then return end
+    local p2 = string.sub(clean, #clean - 1, #clean)
+    local p1 = string.sub(clean, #clean, #clean)
+    if PrecomputeCache.Prefix2 == p2 and PrecomputeCache.Prefix1 == p1
+        and PrecomputeCache.Mode == DictMode and (os.clock() - PrecomputeCache.BuiltAt) < 1.5 then
+        return
+    end
+
+    local function QuickPick(pref)
+        local b = (DictMode == "SNT") and CasualBuckets[string.sub(pref, 1, 1)] or BrutalBuckets[string.sub(pref, 1, 1)]
+        if not b then return "" end
+        local pLen = #pref
+        local maxScan = (pLen == 1) and math.min(#b, 60) or #b
+        for i = 1, maxScan do
+            local w = b[i].word
+            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w]
+                and (pLen == 1 or (#w > pLen and string.sub(w, 1, pLen) == pref)) then
+                return w
+            end
+        end
+        return ""
+    end
+
+    PrecomputeCache.Prefix2 = p2
+    PrecomputeCache.Word2 = QuickPick(p2)
+    PrecomputeCache.Prefix1 = p1
+    PrecomputeCache.Word1 = QuickPick(p1)
+    PrecomputeCache.Mode = DictMode
+    PrecomputeCache.BuiltAt = os.clock()
+end
+
+-- Auto-Quest Hunter: deteksi misi aktif di panel Quests (mis: "Answer 4 long words (15+ letters)" -> "2/4")
+ScanActiveQuestsFromPlayerGui = function(playerGui, forceScan)
+    if not playerGui then return false end
+    local now = os.clock()
+    if not forceScan and (now - (QuestState.LastScanAt or 0)) < 2.0 then
+        return QuestState.NeedLongWords
+    end
+    QuestState.LastScanAt = now
+
+    local foundNeed = false
+    local foundMinLen = 15
+    local foundCur, foundTot = 0, 0
+
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
+            local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
+            local lt = string.lower(raw)
+            if string.find(lt, "long word", 1, true)
+                or string.find(lt, "kata panjang", 1, true)
+                or string.find(lt, "+ letters", 1, true)
+                or string.find(lt, "+ huruf", 1, true) then
+                local lenMatch = string.match(lt, "(%d+)%+%s*letter") or string.match(lt, "(%d+)%+%s*huruf")
+                local minL = tonumber(lenMatch) or 15
+                if minL < 8 or minL > 22 then minL = 15 end
+
+                -- Cari progres X/Y di container yang sama (mis: "2/4")
+                local curN, totN = nil, nil
+                local c1, t1 = string.match(lt, "(%d+)%s*/%s*(%d+)")
+                if c1 and t1 then
+                    curN, totN = tonumber(c1), tonumber(t1)
+                else
+                    local parent = obj.Parent
+                    if parent and parent ~= playerGui and not parent:IsA("ScreenGui") then
+                        for _, sib in ipairs(parent:GetDescendants()) do
+                            if sib:IsA("TextLabel") and sib.Visible and typeof(sib.Text) == "string" then
+                                local sRaw = string.gsub(sib.Text, "<[^>]+>", "")
+                                local sc, st = string.match(sRaw, "^%s*(%d+)%s*/%s*(%d+)%s*$")
+                                if sc and st then
+                                    curN, totN = tonumber(sc), tonumber(st)
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+
+                if not totN or (curN and curN < totN) then
+                    foundNeed = true
+                    foundMinLen = minL
+                    foundCur = curN or 0
+                    foundTot = totN or 4
+                    break
+                end
+            end
+        end
+    end
+
+    QuestState.NeedLongWords = foundNeed
+    QuestState.MinLen = foundMinLen
+    QuestState.Progress = foundCur
+    QuestState.Target = foundTot
+    return foundNeed
 end
 
 local function UpdateSuggestionsCore(rawQuery)
@@ -1905,9 +2194,16 @@ local function UpdateSuggestionsCore(rawQuery)
         local candidates = {}
         local scanLimit = CONFIG.DEAD_END_SCAN_LIMIT
         local isPanicNow = TurnTimerState.IsPanic or (AutoRetryCount >= 2)
+        local questLongActive = QuestState.NeedLongWords
+            and not isPanicNow
+            and not TableThreat.IsProMatch
+            and (CurrentMatchRound <= (CONFIG.AUTO_QUEST_MAX_ROUND or 12))
+            and (#cleanedSuffix == 0)
         local preferShort = isPanicNow or TableThreat.IsProMatch or (CurrentMatchRound >= CONFIG.SHORT_WORD_ROUND)
         local activeLock = (DictMode == "BRT" and #Attrition.LockedSuffix > 0
             and (TableThreat.IsProMatch or CurrentMatchRound >= 8)) and Attrition.LockedSuffix or ""
+        local questMinLen = QuestState.MinLen or 15
+        local foundLongInScan = false
 
         for i = 1, #bucket do
             local entry = bucket[i]
@@ -2011,8 +2307,24 @@ local function UpdateSuggestionsCore(rawQuery)
                         dynScore += 24
                     end
 
-                    -- 5. Prioritas Kata Pendek di Ronde 25+ / Lawan Lv 30+ / Panic Timer Boost (Anti-Timeout!)
-                    if isPanicNow then
+                    -- 5. Smart Counter Hoarding: pada giliran 1-huruf biasa, HEMAT kata counter jebakan 2-huruf
+                    --    (mis. jangan buang "ifrit"/"ksatria"/"izmir" saat soal cuma "I"/"K"!)
+                    if prefixLen == 1 and wLen >= 2 then
+                        local start2 = string.sub(w, 1, 2)
+                        local isHoarded = OpponentProfile.HoardedPrefixes[start2]
+                            or (TARGET_COUNTER_RANK[w] ~= nil)
+                            or (TableThreat.IsProMatch and HOARD_CANDIDATE_2[start2] and (Prefix2Remaining[start2] or 99) <= 12)
+                        if isHoarded then
+                            dynScore -= 160
+                        end
+                    end
+
+                    -- 6. Auto-Quest Hunter: jika ada quest kata panjang 15+ huruf & ronde masih awal, utamakan!
+                    if questLongActive and wLen >= questMinLen then
+                        dynScore += 900
+                        foundLongInScan = true
+                    elseif isPanicNow then
+                        -- Prioritas Kata Pendek saat Panic / Ronde 25+ / Lawan Lv 25+
                         if wLen >= 4 and wLen <= 6 then
                             dynScore += 75
                         elseif wLen <= 8 then
@@ -2044,6 +2356,35 @@ local function UpdateSuggestionsCore(rawQuery)
             end
         end
 
+        -- Jika Auto-Quest kata panjang aktif tapi 140 kandidat teratas belum memuat kata >= questMinLen, pindai khusus!
+        if questLongActive and not foundLongInScan then
+            local longAdded = 0
+            for i = 1, #bucket do
+                local entry = bucket[i]
+                local w = entry.word
+                if #w >= questMinLen and not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w]
+                    and not alreadyAdded[w] and (prefixLen == 1 or string.sub(w, 1, prefixLen) == cleanedPrefix) then
+                    table.insert(candidates, {
+                        entry = entry,
+                        rem2 = GetRemainingReplies2(w),
+                        dynScore = 950 + entry.score,
+                    })
+                    longAdded += 1
+                    if longAdded >= 5 then break end
+                end
+            end
+            -- Jika masih 0 di kamus statis, rakit on-the-fly lewat Auto-Affix!
+            if longAdded == 0 then
+                for _, afx in ipairs(GenerateAffixCandidates(cleanedPrefix, questMinLen, 4)) do
+                    table.insert(candidates, {
+                        entry = afx,
+                        rem2 = GetRemainingReplies2(afx.word),
+                        dynScore = 920 + afx.score,
+                    })
+                end
+            end
+        end
+
         table.sort(candidates, function(a, b)
             if a.dynScore ~= b.dynScore then
                 return a.dynScore > b.dynScore
@@ -2063,6 +2404,27 @@ local function UpdateSuggestionsCore(rawQuery)
             return a.entry.word < b.entry.word
         end)
 
+        -- 2-Ply Minimax Trap Engine: evaluasi ulang Top 15 kandidat Mode Brutal (2 langkah ke depan!)
+        if DictMode == "BRT" and not isPanicNow and not questLongActive and #candidates > 1 then
+            local topN = math.min(#candidates, 15)
+            for idx = 1, topN do
+                local c = candidates[idx]
+                c.dynScore += Evaluate2PlyMinimax(c.entry.word, c.rem2)
+            end
+            table.sort(candidates, function(a, b)
+                if a.dynScore ~= b.dynScore then
+                    return a.dynScore > b.dynScore
+                end
+                if a.rem2 ~= b.rem2 then
+                    return a.rem2 < b.rem2
+                end
+                if #a.entry.word ~= #b.entry.word then
+                    return #a.entry.word < #b.entry.word
+                end
+                return a.entry.word < b.entry.word
+            end)
+        end
+
         for _, cand in ipairs(candidates) do
             table.insert(results, cand.entry)
             isCustomFlag[#results] = false
@@ -2071,6 +2433,18 @@ local function UpdateSuggestionsCore(rawQuery)
             if #results >= CONFIG.MAX_RESULTS then
                 break
             end
+        end
+    end
+
+    -- PASS 2.5 (ON-THE-FLY AUTO-AFFIX): jika stok kata baru di kamus habis, coba rakit bentuk berimbuhan KBBI sah!
+    local usedAffixFallback = false
+    if #results == 0 then
+        for _, afx in ipairs(GenerateAffixCandidates(cleanedPrefix, 4, 8)) do
+            table.insert(results, afx)
+            isCustomFlag[#results] = false
+            isReuseFlag[#results] = false
+            resultsRem2[#results] = GetRemainingReplies2(afx.word)
+            usedAffixFallback = true
         end
     end
 
@@ -2106,10 +2480,12 @@ local function UpdateSuggestionsCore(rawQuery)
         return {}
     end
 
-    CurrentTopResults = results
-
     if usedReuseFallback then
         HintLabel.Text = "Mentok kata baru! Memakai ulang kata lama (aman di match ini)"
+    elseif usedAffixFallback then
+        HintLabel.Text = "AUTO-AFFIX! Merakit bentuk berimbuhan Indonesia otomatis"
+    elseif QuestState.NeedLongWords and results[1] and #results[1].word >= (QuestState.MinLen or 15) then
+        HintLabel.Text = "AUTO-QUEST! Kata " .. tostring(QuestState.MinLen or 15) .. "+ huruf (" .. tostring(QuestState.Progress) .. "/" .. tostring(QuestState.Target) .. ")"
     elseif #cleanedSuffix > 0 then
         if customMatchCount > 0 then
             HintLabel.Text = "Target UJUNG -" .. string.upper(cleanedSuffix) .. " (" .. tostring(customMatchCount) .. " cocok)"
@@ -2733,6 +3109,8 @@ local function ApplySeatState(enabled)
 end
 
 -- // 8B. MODE TIDUR (ZZZ): TINGGAL TIDUR, AKUN TETAP MAIN, CARI MEJA OTOMATIS, HEMAT BATERAI, AUTO REJOIN //
+local StartSleepWatchdog
+do
 local SleepSaved = nil
 local SleepRejoining = false
 
@@ -2906,7 +3284,7 @@ local function SleepHopServer()
     SleepRejoining = false
 end
 
-local function StartSleepWatchdog()
+StartSleepWatchdog = function()
     -- 1. Auto-rejoin jika koneksi putus / kena kick saat mode tidur aktif
     if GuiService then
         pcall(function()
@@ -2986,6 +3364,7 @@ end
 TrackConnection(SleepBtn.MouseButton1Click:Connect(function()
     SetSleepMode(not SleepModeEnabled)
 end))
+end -- // END MODE TIDUR SCOPE (hemat register lokal Luau) //
 
 -- Toggle Auto-Seat (otomatis cari kursi, duduk, dan main sendiri sehingga HP bisa ditinggal)
 TrackConnection(SeatBtn.MouseButton1Click:Connect(function()
@@ -3003,9 +3382,9 @@ TrackConnection(AutoBtn.MouseButton1Click:Connect(function()
 end))
 
 -- Toggle Auto-Type & 4 Mode Kecepatan: OFF -> RND (Adaptif Ronde) -> SLW (Pelan) -> NRM (Normal) -> FST (Cepat) -> OFF
-local TYPE_MODE_NEXT = { [0] = 4, [4] = 1, [1] = 2, [2] = 3, [3] = 0 }
 TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
-    ApplyAutoTypeMode(TYPE_MODE_NEXT[AutoTypeMode] or 0)
+    local nextMap = { [0] = 4, [4] = 1, [1] = 2, [2] = 3, [3] = 0 }
+    ApplyAutoTypeMode(nextMap[AutoTypeMode] or 0)
 end))
 
 -- Reset otomatis antar match: HANYA hapus MatchUsedWords (kata yang dipakai di match itu),
@@ -3016,6 +3395,10 @@ ResetMatchWords = function(reasonText)
     PromptTurnCount = 0
     Attrition.LockedSuffix = ""
     Attrition.HitCount = 0
+    table.clear(OpponentProfile.FavoriteEndings)
+    table.clear(OpponentProfile.HoardedPrefixes)
+    PrecomputeCache.Prefix1 = ""
+    PrecomputeCache.Prefix2 = ""
     TableThreat.MaxLevel = 0
     TableThreat.ProName = ""
     TableThreat.IsProMatch = false
@@ -3037,10 +3420,15 @@ ResetUsedWords = function(reasonText)
     table.clear(UsedWords)
     table.clear(MatchUsedWords)
     UsedCount = 0
+    SaveUsedHistoryToDisk()
     CurrentMatchRound = 1
     PromptTurnCount = 0
     Attrition.LockedSuffix = ""
     Attrition.HitCount = 0
+    table.clear(OpponentProfile.FavoriteEndings)
+    table.clear(OpponentProfile.HoardedPrefixes)
+    PrecomputeCache.Prefix1 = ""
+    PrecomputeCache.Prefix2 = ""
     TableThreat.MaxLevel = 0
     TableThreat.ProName = ""
     TableThreat.IsProMatch = false
@@ -3587,7 +3975,9 @@ local function HasActiveGameInput(playerGui)
     return false
 end
 
--- Peta tombol QWERTY bertetangga & konfigurasi ritme jari manusia (digabung 1 tabel agar hemat register lokal Luau)
+local GenerateSurvivalGuess
+-- Peta tombol QWERTY bertetangga & konfigurasi ritme jari manusia (di dalam scope AutoTypeWord agar hemat register)
+do
 local TYPING_CFG = {
     Neighbors = {
         a = "sqw", b = "vgn", c = "xdf", d = "sfe", e = "wr",  f = "dgr",
@@ -3629,7 +4019,7 @@ local function GetHumanCharDelay(ch, prevCh, speed)
 end
 
 -- Generator tebakan darurat HANYA saat kamus KBBI benar-benar 0 hasil tersisa untuk awalan tersebut
-local function GenerateSurvivalGuess(prefix)
+GenerateSurvivalGuess = function(prefix)
     local clean = string.lower((string.gsub(prefix or "", "[^%a]", "")))
     if #clean == 0 then return nil end
 
@@ -4053,6 +4443,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
         end
     end)
 end
+end -- // END AUTOTYPE SCOPE //
 
 local function StartAutoDetectLoop()
     task.spawn(function()
@@ -4115,12 +4506,15 @@ local function StartAutoDetectLoop()
                         if Survival.LastWasGuess then
                             maxRetries = math.max(maxRetries, CONFIG.SURVIVAL_MAX_GUESSES or 10)
                         end
-                        -- Pindai ancaman lawan Lv 30+ di meja & sisa timer giliran sebelum memilih kata
+                        -- Pindai ancaman lawan Lv 25+, sisa timer giliran & quest aktif sebelum memilih kata
                         if ScanTableOpponentMaxLevel then
                             ScanTableOpponentMaxLevel()
                         end
                         if DetectTurnTimerFromPlayerGui then
                             DetectTurnTimerFromPlayerGui(playerGui)
+                        end
+                        if ScanActiveQuestsFromPlayerGui then
+                            ScanActiveQuestsFromPlayerGui(playerGui)
                         end
                         local retryWait = (TurnTimerState.IsPanic and 0.55)
                             or (Survival.LastWasGuess and 0.70)
@@ -4131,12 +4525,23 @@ local function StartAutoDetectLoop()
                             and ((os.clock() - LastAutoTypeFinishTime) >= retryWait)
 
                         if shouldFirstType or shouldAutoRetry then
+                            -- Pre-Turn Anticipation: jika kandidat sudah di-precompute sebelum giliran masuk, langsung siap!
+                            local preWord = nil
+                            if shouldFirstType and not SleepModeEnabled and not QuestState.NeedLongWords
+                                and PrecomputeCache.Mode == DictMode and (os.clock() - PrecomputeCache.BuiltAt) <= 4.0 then
+                                if PrecomputeCache.Prefix2 == detected and #PrecomputeCache.Word2 > 0 then
+                                    preWord = PrecomputeCache.Word2
+                                elseif PrecomputeCache.Prefix1 == detected and #PrecomputeCache.Word1 > 0 then
+                                    preWord = PrecomputeCache.Word1
+                                end
+                            end
+
                             if shouldFirstType and SleepModeEnabled then
-                                -- Mode Tidur: otomatis 65:35 SNT/BRT (atau 85-100% BRT saat lawan Lv 30+!)
+                                -- Mode Tidur: otomatis 65:35 SNT/BRT (atau 85-100% BRT saat lawan Lv 25+!)
                                 RollSleepDictMode(false)
                                 UpdateSuggestions(detected)
-                            elseif shouldFirstType and (TurnTimerState.IsPanic or TableThreat.IsProMatch) then
-                                -- Segarkan ranking dengan prioritas kata pendek / Panic / Anti-Bumerang terbaru!
+                            elseif shouldFirstType and (TurnTimerState.IsPanic or TableThreat.IsProMatch or QuestState.NeedLongWords) then
+                                -- Segarkan ranking dengan prioritas Quest / kata pendek / Panic / 2-Ply Minimax terbaru!
                                 UpdateSuggestions(detected)
                             elseif shouldAutoRetry then
                                 AutoRetryCount += 1
@@ -4151,7 +4556,7 @@ local function StartAutoDetectLoop()
                             end
 
                             local topSlot = QuickSlots[1]
-                            local topWord = topSlot and topSlot.Entry and topSlot.Entry.word
+                            local topWord = (topSlot and topSlot.Entry and topSlot.Entry.word) or preWord
                             if topWord and not MatchUsedWords[topWord] and not RejectedWords[topWord]
                                 and string.sub(topWord, 1, #detected) == detected then
                                 LastAutoTypedPrompt = detected
@@ -4176,7 +4581,10 @@ local function StartAutoDetectLoop()
             if IsDictionaryLoaded and not IsAutoTyping and Learned.AbsorbFromEliminatedGui then
                 pcall(Learned.AbsorbFromEliminatedGui, playerGui)
             end
-            task.wait(CONFIG.AUTO_DETECT_INTERVAL)
+            -- Poll lebih cepat (0.12 dtk) saat sedang duduk menghadapi lawan Lv 25+ / ronde 20+ (Pre-Turn Anticipation!)
+            local pollWait = (TableThreat.IsProMatch or CurrentMatchRound >= 20 or TurnTimerState.IsPanic)
+                and 0.12 or CONFIG.AUTO_DETECT_INTERVAL
+            task.wait(pollWait)
         end
     end)
 end
@@ -4328,7 +4736,21 @@ local function MarkExternalWordUsed(word, sourceName)
     if sourceName == "Kamu" and not UsedWords[word] then
         UsedWords[word] = true
         UsedCount += 1
+        AppendUsedWordToDisk(word)
         UpdateUsedCounter()
+    end
+    -- Smart Counter Hoarding: catat akhiran jebakan yang dipakai lawan di meja!
+    if sourceName and sourceName ~= "Kamu" and sourceName ~= "UI" and #word >= 3 then
+        local wLen = #word
+        local last2 = string.sub(word, wLen - 1, wLen)
+        local last1 = string.sub(word, wLen, wLen)
+        if HOARD_CANDIDATE_2[last2] then
+            OpponentProfile.FavoriteEndings[last2] = (OpponentProfile.FavoriteEndings[last2] or 0) + 1
+            OpponentProfile.HoardedPrefixes[last2] = true
+        end
+        if RARE_LAST_CHAR_BONUS[last1] then
+            OpponentProfile.FavoriteEndings[last1] = (OpponentProfile.FavoriteEndings[last1] or 0) + 1
+        end
     end
     UpdateCounterBar(SearchBox.Text)
 
@@ -4491,6 +4913,10 @@ local function StartUsedWordTrackers()
                                             local curr = string.lower(string.match(stripped, "^%s*(.-)%s*$") or "")
 
                                             if curr ~= plrNameLower and curr ~= displayLower then
+                                                -- Pre-Turn Anticipation: saat lawan sedang mengetik kata di kepalanya, precompute balasan 0ms!
+                                                if plr ~= Players.LocalPlayer and #curr >= 3 and string.match(curr, "^%a+$") and PrecomputeForPrefix then
+                                                    PrecomputeForPrefix(curr)
+                                                end
                                                 local state = labelState[child]
                                                 if not state then
                                                     labelState[child] = { text = curr, ticks = 0 }
@@ -5865,6 +6291,8 @@ local function StartAutoSeatLoop()
 end
 
 LoadBlacklist()
+LoadUsedHistory()
+UpdateUsedCounter()
 LoadDictionary()
 StartAutoDetectLoop()
 StartUsedWordTrackers()

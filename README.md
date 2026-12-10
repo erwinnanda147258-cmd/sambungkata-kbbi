@@ -61,6 +61,12 @@
   - **Attrition Lock (Kunci/Kuras Hafalan)**: Menggempur akhiran killer yang sama hingga 5× beruntun di ronde 8+ / vs Lv 25+ untuk menguras hafalan lawan, lalu otomatis berotasi.
   - **Pelacakan Kata Ketat + Prioritas Kata Pendek (Ronde 25+)**: Memantau chat, billboard kepala, dan UI riwayat kata di layar + memprioritaskan kata killer pendek di ronde lanjut.
   - **Sinkronisasi Auto-Learn**: Menyerap kata rekomendasi dari layar `ELIMINATED` maupun kata valid yang dimainkan lawan di meja (jika terbukti lolos oleh server) dengan prioritas `+24` permanen.
+  - **Auto-Quest Hunter**: Membaca panel Quests (mis. `"Answer 4 long words (15+ letters)"`) dan otomatis menyisipkan kata KBBI 15+ huruf di Ronde 1–12 hingga quest selesai.
+  - **2-Ply Minimax Trap Engine**: Mengevaluasi ulang Top 15 kandidat Mode Brutal 2 langkah ke depan (simulasi balasan lawan → sisa counter kita) agar tidak pernah kena skakmat balik.
+  - **Pre-Turn Anticipation**: Membaca ketikan live lawan di billboard kepala untuk menyiapkan kandidat 2-huruf & 1-huruf sebelum giliran pindah + polling `0,12 dtk` saat melawan Lv 25+ / Ronde 20+.
+  - **On-The-Fly Auto-Affix**: Merakit bentuk berimbuhan Indonesia sah (`-nya`, `-kan`, `-an`, `-i`, `ke-...-an`, `ber-`, `ter-`, `memper-`, dll.) otomatis saat butuh kata panjang 15+ huruf atau saat stok kata baru habis.
+  - **Smart Counter Hoarding**: Menghemat kata counter jebakan 2-huruf (`if-`, `ks-`, `iz-`, `uz-`, `uf-`, dll.) agar tidak terbuang di giliran 1-huruf biasa.
+  - **Riwayat Achievement Permanen (`SambungKataKiller_Used.txt`)**: Menyimpan kata yang sudah pernah dipakai ke file lokal lintas sesi/rejoin (tidak ikut tereset saat ganti match; reset manual lewat `RST`, sedangkan Blacklist tetap permanen).
 - **`SEAT` (Auto-Seat Hands-Free)**: Otomatis mencari kursi, duduk, menyalakan **Auto-Detect + Auto-Type Adaptif Ronde (`RND`)** agar akun langsung bermain sendiri saat HP ditinggal (tanpa menggelapkan layar).
 - **`SNT` / `BRT`**: Ganti Mode Santai (kata harian & lucu KBBI) ↔ Mode Brutal (akhiran mematikan `-if`/`-rf`/`-ds`/`-nt` + Dead-End Radar).
 - **`AUTO`**: Toggle Auto-Detect awalan soal (1–4 huruf).

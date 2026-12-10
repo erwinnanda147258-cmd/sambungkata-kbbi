@@ -155,7 +155,8 @@ local Prefix1Remaining = {}
 local Prefix2Remaining = {}
 local Prefix1KillerCount = {} -- Anti-Bumerang: jumlah kata Tier-1 berawalan 1 huruf tertentu
 local Prefix2KillerCount = {} -- Anti-Bumerang: jumlah kata Tier-1 berawalan 2 huruf tertentu
-local UsedWords = {}
+local UsedWords = {}      -- Riwayat lintas match (TIDAK reset otomatis agar terus buka Achievement/Index; reset manual via RST)
+local MatchUsedWords = {} -- Riwayat khusus match saat ini (direset otomatis tiap match selesai)
 local UsedCount = 0
 local RejectedWords = {}
 local RejectedCount = 0
@@ -220,19 +221,23 @@ local TableThreat = { MaxLevel = 0, ProName = "", IsProMatch = false, LastScanAt
 local TurnTimerState = { Seconds = nil, IsPanic = false, LastScanAt = 0 }
 local Attrition = { LockedSuffix = "", HitCount = 0 }
 local ATTRITION_ELIGIBLE = {
-    ["if"] = true, ["ks"] = true, ["ns"] = true, ["rm"] = true,
-    ["rf"] = true, ["rs"] = true, ["rn"] = true, ["rt"] = true,
-    ["lt"] = true, ["nt"] = true, ["f"] = true, ["z"] = true,
+    -- Fokus pada jebakan NYATA (tidak fallback ke huruf mudah S/T/M/N/D):
+    ["if"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true, ["ks"] = true,
+    ["rf"] = true, ["lf"] = true, ["tz"] = true, ["sy"] = true,
+    ["ue"] = true, ["uo"] = true, ["ea"] = true, ["iu"] = true,
+    ["oa"] = true, ["oe"] = true, ["x"] = true, ["z"] = true, ["f"] = true,
 }
 local RARE_LAST_CHAR_BONUS = {
-    x = 60, q = 60, z = 48, v = 42, y = 34, w = 32, f = 36,
+    -- Bonus besar untuk 1 huruf terakhir langka (aman & mematikan meski game fallback ke 1 huruf!)
+    x = 380, q = 380, z = 350, f = 260, y = 240, v = 220, w = 210, c = 120,
 }
 
 pcall(function()
     math.randomseed(os.time() + math.floor(os.clock() * 1000))
 end)
 local TriggerAntiAfkPulse -- Forward declaration agar bisa dipanggil saat Auto-Type
-local ResetUsedWords      -- Forward declaration agar Auto-Seat bisa auto-reset tiap match baru
+local ResetUsedWords      -- Reset MANUAL penuh (hapus UsedWords lintas match + MatchUsedWords)
+local ResetMatchWords     -- Reset otomatis antar match (hanya MatchUsedWords, UsedWords tetap utuh!)
 local Learned = { Words = {}, Count = 0, LastScanAt = 0 } -- Auto-Learn kata rekomendasi saat kalah (ELIMINATED)
 
 local function TrackConnection(conn)
@@ -309,75 +314,87 @@ local function AddWordToBlacklist(word)
     return true
 end
 
--- // 3. SISTEM SKORING DUAL MODE: SANTAI (HARIAN & LUCU) vs BRUTAL (MEMATIKAN) //
--- v4: SEMUA akhiran di bawah sudah DIVERIFIKASI punya kata asli di kbbi.txt (KBBI V + perluasan KBBI VI).
--- Akhiran buatan / kata Inggris yang tidak lolos di game (yd, ax, q, v, w, y, j, ...) sudah DIHAPUS.
--- Akhiran target utama: IF (602 kata), RF (30 kata), DS (1 kata: aids), NT (8 kata).
+-- // 3. SISTEM SKORING DUAL MODE: SANTAI (HARIAN & LUCU) vs BRUTAL (ANTI-FALLBACK) //
+-- v5: Dirombak agar TIDAK memberi musuh huruf mudah (S/T/M/N/D) saat server fallback dari akhiran 0-kata!
+-- Prioritas tertinggi = JEBAKAN 2-HURUF NYATA (sisa 1-6 kata, server TIDAK fallback) + UJUNG 1-HURUF LANGKA (X/Q/Z/F/Y/V/W).
 local PRIORITY_1_SUFFIXES = {
-    -- Target utama: IF (lawan cuma punya 9 counter KBBI), RF / DS / NT / PS (0 kata awalan sama = buntu total)
-    { suffix = "if", score = 140 },
-    { suffix = "rf", score = 138 },
-    { suffix = "ds", score = 136 },
-    { suffix = "nt", score = 134 },
-    { suffix = "ps", score = 132 },
-    -- Gugus konsonan asli KBBI V yang sangat sulit / buntu untuk lawan
-    { suffix = "ks", score = 126 },
-    { suffix = "ns", score = 124 },
-    { suffix = "rm", score = 122 },
-    { suffix = "rs", score = 120 },
-    { suffix = "rn", score = 118 },
-    { suffix = "rt", score = 116 },
-    { suffix = "kh", score = 115 },
-    { suffix = "rd", score = 114 },
-    { suffix = "rk", score = 112 },
-    { suffix = "rp", score = 110 },
-    { suffix = "lt", score = 108 },
-    { suffix = "lm", score = 107 },
-    { suffix = "nk", score = 106 },
-    { suffix = "ts", score = 105 },
-    { suffix = "lk", score = 104 },
-    { suffix = "lf", score = 103 },
-    { suffix = "rg", score = 102 },
-    { suffix = "tt", score = 101 },
-    { suffix = "rb", score = 100 },
-    { suffix = "ls", score = 99 },
-    { suffix = "nd", score = 98 },
-    { suffix = "tz", score = 97 },
-    { suffix = "lp", score = 96 },
-    { suffix = "lb", score = 95 },
-    { suffix = "ie", score = 94 },
+    -- 1. DOUBLE TRAP: jebakan 2-huruf sempit (1-9 kata, tak fallback) + huruf akhir langka!
+    { suffix = "if", score = 152 },
+    { suffix = "uf", score = 150 },
+    { suffix = "iz", score = 149 },
+    { suffix = "uz", score = 148 },
+    { suffix = "ks", score = 146 },
+    -- 2. UJUNG 1-HURUF SUPER LANGKA: tetap mematikan walau mode 1-huruf atau server fallback!
+    { suffix = "x",  score = 144 },
+    { suffix = "q",  score = 144 },
+    { suffix = "tz", score = 143 },
+    { suffix = "z",  score = 142 },
+    { suffix = "rf", score = 140 },
+    { suffix = "lf", score = 139 },
+    { suffix = "f",  score = 136 },
+    { suffix = "sy", score = 134 },
+    -- 3. JEBAKAN 2-HURUF NYATA (sisa 1-6 kata di KBBI -> server mengunci musuh di 2 huruf ini!)
+    { suffix = "ue", score = 132 },
+    { suffix = "uo", score = 131 },
+    { suffix = "ii", score = 130 },
+    { suffix = "ea", score = 129 },
+    { suffix = "uu", score = 128 },
+    { suffix = "ee", score = 127 },
+    { suffix = "iu", score = 126 },
+    { suffix = "oa", score = 125 },
+    { suffix = "oe", score = 124 },
+    { suffix = "aa", score = 122 },
+    -- 4. Ujung 1-huruf agak langka
+    { suffix = "y",  score = 118 },
+    { suffix = "v",  score = 116 },
+    { suffix = "w",  score = 114 },
+    { suffix = "c",  score = 110 },
 }
 
-local BONUS_KILLER_SUFFIXES = {} -- v4: dikosongkan (isi lama berupa akhiran yang tidak ada di KBBI)
+local BONUS_KILLER_SUFFIXES = {}
 
+-- Prioritas 2: akhiran 2-huruf 0-kata yang huruf akhirnya umum (S/T/M/N/D/K) -> diturunkan ke P2
+-- karena server sering fallback ke 1 huruf terakhir; tetap bisa dicari langsung lewat kolom UJG:
 local PRIORITY_2_SUFFIXES = {
-    { suffix = "ue", score = 70 },
-    { suffix = "uo", score = 69 },
-    { suffix = "ii", score = 68 },
-    { suffix = "ea", score = 67 },
-    { suffix = "uu", score = 66 },
-    { suffix = "ee", score = 65 },
-    { suffix = "iu", score = 64 },
-    { suffix = "oa", score = 63 },
-    { suffix = "oe", score = 62 },
-    { suffix = "uz", score = 61 },
-    { suffix = "iz", score = 60 },
-    { suffix = "uf", score = 59 },
-    { suffix = "aa", score = 58 },
-    { suffix = "oo", score = 57 },
-    { suffix = "eo", score = 56 },
-    { suffix = "ia", score = 55 },
-    { suffix = "io", score = 54 },
-    { suffix = "ua", score = 53 },
-    { suffix = "ui", score = 52 },
-    { suffix = "oi", score = 51 },
-    { suffix = "eu", score = 50 },
-    { suffix = "ing", score = 49 },
-    { suffix = "ung", score = 48 },
-    { suffix = "ong", score = 47 },
-    { suffix = "eng", score = 46 },
-    { suffix = "ang", score = 45 },
-    { suffix = "ng", score = 44 },
+    { suffix = "ps", score = 74 },
+    { suffix = "kh", score = 73 },
+    { suffix = "ns", score = 70 },
+    { suffix = "nt", score = 69 },
+    { suffix = "ds", score = 68 },
+    { suffix = "rm", score = 66 },
+    { suffix = "rs", score = 65 },
+    { suffix = "rn", score = 64 },
+    { suffix = "rt", score = 63 },
+    { suffix = "rd", score = 62 },
+    { suffix = "rk", score = 61 },
+    { suffix = "rp", score = 60 },
+    { suffix = "lt", score = 59 },
+    { suffix = "lm", score = 58 },
+    { suffix = "nk", score = 57 },
+    { suffix = "ts", score = 56 },
+    { suffix = "lk", score = 55 },
+    { suffix = "rg", score = 54 },
+    { suffix = "tt", score = 53 },
+    { suffix = "rb", score = 52 },
+    { suffix = "ls", score = 51 },
+    { suffix = "nd", score = 50 },
+    { suffix = "lp", score = 49 },
+    { suffix = "lb", score = 48 },
+    { suffix = "ie", score = 47 },
+    { suffix = "oo", score = 46 },
+    { suffix = "eo", score = 45 },
+    { suffix = "ia", score = 44 },
+    { suffix = "io", score = 43 },
+    { suffix = "ua", score = 42 },
+    { suffix = "ui", score = 41 },
+    { suffix = "oi", score = 40 },
+    { suffix = "eu", score = 39 },
+    { suffix = "ing", score = 38 },
+    { suffix = "ung", score = 37 },
+    { suffix = "ong", score = 36 },
+    { suffix = "eng", score = 35 },
+    { suffix = "ang", score = 34 },
+    { suffix = "ng", score = 33 },
 }
 
 local PRIORITY_3_SUFFIXES = {
@@ -1337,25 +1354,25 @@ local function RestorePrefixCounts()
     end
 end
 
--- Hitung sisa kata balasan yang belum terpakai untuk akhiran 2 huruf dari suatu kata
+-- Hitung sisa kata balasan yang belum terpakai di match ini untuk akhiran 2 huruf dari suatu kata
 local function GetRemainingReplies2(word)
     local len = #word
     if len < 2 then return 999 end
     local last2 = string.sub(word, len - 1, len)
     local rem = Prefix2Remaining[last2] or 0
-    if string.sub(word, 1, 2) == last2 and not UsedWords[word] then
+    if string.sub(word, 1, 2) == last2 and not MatchUsedWords[word] then
         rem -= 1
     end
     return math.max(0, rem)
 end
 
--- Hitung sisa kata balasan yang belum terpakai untuk akhiran 1 huruf (Dual-Layer Radar)
+-- Hitung sisa kata balasan yang belum terpakai di match ini untuk akhiran 1 huruf (Dual-Layer Radar)
 local function GetRemainingReplies1(word)
     local len = #word
     if len < 1 then return 999 end
     local last1 = string.sub(word, len, len)
     local rem = Prefix1Remaining[last1] or 0
-    if string.sub(word, 1, 1) == last1 and not UsedWords[word] then
+    if string.sub(word, 1, 1) == last1 and not MatchUsedWords[word] then
         rem -= 1
     end
     return math.max(0, rem)
@@ -1376,7 +1393,7 @@ local function CountStartingWith(prefix, totalMode)
     local c = 0
     for i = 1, #bucket do
         local w = bucket[i].word
-        if string.sub(w, 1, n) == prefix and (totalMode or (not UsedWords[w] and not RejectedWords[w])) then
+        if string.sub(w, 1, n) == prefix and (totalMode or (not MatchUsedWords[w] and not RejectedWords[w])) then
             c += 1
         end
     end
@@ -1416,7 +1433,7 @@ local function UpdateCounterBar(rawQuery)
     CounterLabel.Text = text
 end
 
-local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, rem2)
+local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, rem2, isReuse)
     if isUsed then
         slot.Button.BackgroundColor3 = COLORS.USED_BG
         slot.Stroke.Color = COLORS.USED_STROKE
@@ -1425,6 +1442,14 @@ local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, 
         slot.Badge.BackgroundColor3 = Color3.fromRGB(127, 29, 29)
         slot.Badge.TextColor3 = COLORS.USED_TEXT
         slot.Badge.Text = "USED"
+    elseif isReuse then
+        slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
+        slot.WordLabel.TextColor3 = COLORS.CUSTOM_TEXT
+        slot.Stroke.Color = COLORS.CUSTOM_STROKE
+        slot.Stroke.Transparency = 0.2
+        slot.Badge.BackgroundColor3 = COLORS.CUSTOM_BG
+        slot.Badge.TextColor3 = COLORS.CUSTOM_TEXT
+        slot.Badge.Text = "REUSE"
     elseif isCustomMatch then
         slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
         slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
@@ -1475,18 +1500,20 @@ local function StyleQuickSlot(slot, entry, isUsed, isCustomMatch, customSuffix, 
     else
         slot.Button.BackgroundColor3 = COLORS.BG_SURFACE
         slot.WordLabel.TextColor3 = COLORS.TEXT_PRIMARY
-        if rem2 ~= nil and rem2 == 0 then
+        local lastCh = string.sub(entry.word, #entry.word, #entry.word)
+        local isRareEnd = RARE_LAST_CHAR_BONUS[lastCh] ~= nil
+        if rem2 ~= nil and rem2 >= 1 and rem2 <= 3 then
             slot.Stroke.Color = COLORS.KO_STROKE
             slot.Stroke.Transparency = 0.1
             slot.Badge.BackgroundColor3 = COLORS.KO_BG
             slot.Badge.TextColor3 = COLORS.KO_TEXT
-            slot.Badge.Text = "KO 0"
-        elseif rem2 ~= nil and rem2 <= 3 then
+            slot.Badge.Text = "LK " .. tostring(rem2)
+        elseif rem2 ~= nil and rem2 == 0 and isRareEnd then
             slot.Stroke.Color = COLORS.KO_STROKE
-            slot.Stroke.Transparency = 0.2
+            slot.Stroke.Transparency = 0.15
             slot.Badge.BackgroundColor3 = COLORS.KO_BG
             slot.Badge.TextColor3 = COLORS.KO_TEXT
-            slot.Badge.Text = "KO " .. tostring(rem2)
+            slot.Badge.Text = "KO-" .. string.upper(lastCh)
         elseif entry.tier == 1 then
             slot.Stroke.Color = COLORS.BRUTAL_STROKE
             slot.Stroke.Transparency = 0.25
@@ -1525,11 +1552,19 @@ local AutoTypeWord -- Forward declaration
 
 local function MarkWordAsUsed(word)
     local copied = CopyToClipboard(word)
+    local changed = false
+    if not MatchUsedWords[word] then
+        MatchUsedWords[word] = true
+        DecrementPrefixCounts(word)
+        changed = true
+    end
     if not UsedWords[word] then
         UsedWords[word] = true
         UsedCount += 1
-        DecrementPrefixCounts(word)
         UpdateUsedCounter()
+        changed = true
+    end
+    if changed then
         UpdateCounterBar(SearchBox.Text)
     end
 
@@ -1569,9 +1604,9 @@ local function ClearResultButtons()
     end
 end
 
-local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
+local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2, isReuse)
     local word = entry.word
-    local isUsed = UsedWords[word] == true
+    local isUsed = MatchUsedWords[word] == true
 
     local itemBtn = Instance.new("TextButton")
     itemBtn.Name = "Word_" .. word
@@ -1634,6 +1669,15 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
             badge.BackgroundColor3 = Color3.fromRGB(127, 29, 29)
             badge.TextColor3 = COLORS.USED_TEXT
             badge.Text = "TERPAKAI"
+        elseif isReuse then
+            itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
+            itemStroke.Color = COLORS.CUSTOM_STROKE
+            itemStroke.Transparency = 0.25
+            rankLbl.TextColor3 = COLORS.CUSTOM_TEXT
+            wordLbl.TextColor3 = COLORS.CUSTOM_TEXT
+            badge.BackgroundColor3 = COLORS.CUSTOM_BG
+            badge.TextColor3 = COLORS.CUSTOM_TEXT
+            badge.Text = "REUSE"
         elseif isCustomMatch then
             itemBtn.BackgroundColor3 = COLORS.BG_SURFACE
             itemStroke.Color = COLORS.CUSTOM_STROKE
@@ -1739,13 +1783,13 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2)
     ApplyVisualState(isUsed)
 
     itemBtn.MouseEnter:Connect(function()
-        if not UsedWords[word] then
+        if not MatchUsedWords[word] then
             TweenService:Create(itemBtn, TweenInfo.new(0.1), { BackgroundColor3 = COLORS.BG_HOVER }):Play()
         end
     end)
 
     itemBtn.MouseLeave:Connect(function()
-        if not UsedWords[word] then
+        if not MatchUsedWords[word] then
             TweenService:Create(itemBtn, TweenInfo.new(0.1), { BackgroundColor3 = COLORS.BG_SURFACE }):Play()
         end
     end)
@@ -1818,20 +1862,22 @@ local function UpdateSuggestionsCore(rawQuery)
     local prefixLen = #cleanedPrefix
     local results = {}
     local isCustomFlag = {}
+    local isReuseFlag = {}
     local customMatchCount = 0
 
     -- PASS 1: Jika user mengisi kolom UJUNG (misal "if", "x", "ks"),
-    -- ambil SEMUA rekomendasi yang awalannya cocok DAN ujungnya persis sesuai target!
+    -- ambil SEMUA rekomendasi kata BARU (belum di MatchUsedWords maupun UsedWords lintas match)!
     if #cleanedSuffix > 0 then
         for i = 1, #bucket do
             local entry = bucket[i]
-            if not UsedWords[entry.word] and not RejectedWords[entry.word] then
+            if not MatchUsedWords[entry.word] and not UsedWords[entry.word] and not RejectedWords[entry.word] then
                 local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength
                     and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix)
                     and EndsWith(entry.word, cleanedSuffix) then
                     table.insert(results, entry)
                     isCustomFlag[#results] = true
+                    isReuseFlag[#results] = false
                     customMatchCount += 1
                     if #results >= CONFIG.MAX_RESULTS then
                         break
@@ -1865,7 +1911,7 @@ local function UpdateSuggestionsCore(rawQuery)
 
         for i = 1, #bucket do
             local entry = bucket[i]
-            if not UsedWords[entry.word] and not RejectedWords[entry.word] and not alreadyAdded[entry.word] then
+            if not MatchUsedWords[entry.word] and not UsedWords[entry.word] and not RejectedWords[entry.word] and not alreadyAdded[entry.word] then
                 local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix) then
                     local w = entry.word
@@ -1881,14 +1927,29 @@ local function UpdateSuggestionsCore(rawQuery)
                         -- Counter awalan IF: selalu dahulukan kata KBBI V resmi (ifrit, iftar, iftitah, ifah, ifumi)
                         dynScore = 1000 - (ctrRank * 10)
                     elseif DictMode == "BRT" then
-                        -- 1. Dual-Layer Dead-End Radar (2-huruf + 1-huruf langka)
+                        -- 1. TRUE-TRAP BRUTAL RADAR (Anti-Fallback):
+                        --    - rem2 = 1..6 -> JEBAKAN NYATA! Server TIDAK fallback ke 1 huruf, lawan benar-benar terkunci!
+                        --    - rem2 = 0 + huruf akhir langka (X/Q/Z/F/Y/V/W) -> TETAP mematikan walau fallback ke 1 huruf!
+                        --    - rem2 = 0 + huruf akhir umum (S/T/M/N/D/K) -> DIHINDARI karena server fallback jadi huruf gampang!
                         dynScore = entry.score
-                        if rem2 == 0 then
-                            dynScore += 500
-                        elseif rem2 <= 3 then
-                            dynScore += 300 - (rem2 * 30)
-                        elseif rem2 <= 8 then
-                            dynScore += 140 - (rem2 * 10)
+                        local rareBonus = RARE_LAST_CHAR_BONUS[last1]
+                        if rem2 >= 1 and rem2 <= 3 then
+                            dynScore += 560 - ((rem2 - 1) * 55) -- LOCK 1 (+560), LOCK 2 (+505), LOCK 3 (+450)
+                        elseif rem2 >= 4 and rem2 <= 6 then
+                            dynScore += 360 - ((rem2 - 4) * 30) -- LOCK 4..6 (+360..+300)
+                        elseif rem2 >= 7 and rem2 <= 10 then
+                            dynScore += 220 - ((rem2 - 7) * 20) -- Sempit (mis: IF=9)
+                        elseif rem2 == 0 then
+                            if rareBonus then
+                                -- Contoh: -rf (F), -lf (F), -tz (Z) -> fallback ke F / Z tetap mematikan!
+                                dynScore += 320
+                            else
+                                -- Contoh: -ns (S), -nt (T), -ds (S), -rm (M) -> fallback ke huruf gampang!
+                                dynScore += 30
+                                if rem1 >= 3000 then
+                                    dynScore -= 55
+                                end
+                            end
                         elseif entry.tier == 0 then
                             -- Kolaborasi BRT -> SNT: jika tidak ada akhiran sulit, ambil kata lucu/harian dari Mode Santai!
                             if entry.casualTag == "FUN" then
@@ -1898,15 +1959,14 @@ local function UpdateSuggestionsCore(rawQuery)
                             end
                         end
 
-                        -- Layer 1-huruf: sangat mematikan pada mode 1-huruf & ronde tinggi (kuras stok X/Q/Z/V/F/Y/W)
+                        -- Layer 1-huruf: sangat mematikan baik di mode 1-huruf maupun saat fallback 1-huruf
                         if rem1 == 0 then
                             dynScore += 450
-                        elseif rem1 <= 15 then
-                            dynScore += 180 - (rem1 * 6)
-                        elseif rem1 <= 60 then
-                            dynScore += 75 - rem1
+                        elseif rem1 <= 30 then
+                            dynScore += 240 - (rem1 * 4)
+                        elseif rem1 <= 120 then
+                            dynScore += 120 - math.floor(rem1 * 0.6)
                         end
-                        local rareBonus = RARE_LAST_CHAR_BONUS[last1]
                         if rareBonus then
                             dynScore += rareBonus
                         end
@@ -1914,24 +1974,24 @@ local function UpdateSuggestionsCore(rawQuery)
                         -- 2. Anti-Bumerang (Lookahead 1 langkah): hindari menyodorkan awalan yang punya banyak killer balik
                         local oppKill1 = Prefix1KillerCount[last1] or 0
                         local oppKill2 = Prefix2KillerCount[last2] or 0
-                        if rem2 > 8 then
+                        if rem2 > 8 or (rem2 == 0 and not rareBonus) then
                             if oppKill1 >= 45 then
-                                dynScore -= 22
+                                dynScore -= 24
                             elseif oppKill1 <= 8 then
-                                dynScore += 24
+                                dynScore += 26
                             end
                         end
-                        if oppKill2 == 0 and rem2 <= 12 then
-                            dynScore += 18 -- Lawan tidak punya balasan killer 2-huruf dari akhiran ini!
+                        if oppKill2 == 0 and rem2 >= 1 and rem2 <= 10 then
+                            dynScore += 24 -- Lawan terkunci di 2 huruf DAN tidak punya serangan balik killer!
                         end
-                        -- Bonus Counter-Safe: jika akhiran masih punya stok counter aman atau 0 balasan
-                        if rem2 == 0 or (last2 == "if" and (Prefix2Remaining["if"] or 0) >= 2) then
+                        -- Bonus Counter-Safe: jika akhiran masih punya stok counter aman atau berujung huruf langka
+                        if (rem2 >= 1 and rem2 <= 9 and (Prefix2Remaining[last2] or 0) >= 2) or (rem2 == 0 and rareBonus) then
                             dynScore += 14
                         end
 
                         -- 3. Strategi Kunci / Kuras Hafalan (Attrition Lock): gempur akhiran killer sama berturut-turut!
                         if #activeLock > 0 and EndsWith(w, activeLock) then
-                            dynScore += 75
+                            dynScore += 80
                         end
                     else
                         -- Mode Santai: hindari memberi jalan buntu ke lawan pemula, dan utamakan kata natural 4-6 huruf
@@ -2006,9 +2066,33 @@ local function UpdateSuggestionsCore(rawQuery)
         for _, cand in ipairs(candidates) do
             table.insert(results, cand.entry)
             isCustomFlag[#results] = false
+            isReuseFlag[#results] = false
             resultsRem2[#results] = cand.rem2
             if #results >= CONFIG.MAX_RESULTS then
                 break
+            end
+        end
+    end
+
+    -- PASS 3 (FALLBACK MENTOK — BOLEH PAKAI ULANG KATA LAMA!):
+    -- Jika semua kata BARU untuk awalan ini sudah habis pernah dipakai di match sebelumnya,
+    -- izinkan memakai ulang kata dari UsedWords selama BELUM terpakai di match ini (MatchUsedWords)!
+    local usedReuseFallback = false
+    if #results == 0 then
+        for i = 1, #bucket do
+            local entry = bucket[i]
+            if UsedWords[entry.word] and not MatchUsedWords[entry.word] and not RejectedWords[entry.word] then
+                local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
+                if validLength and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix) then
+                    table.insert(results, entry)
+                    isCustomFlag[#results] = false
+                    isReuseFlag[#results] = true
+                    resultsRem2[#results] = GetRemainingReplies2(entry.word)
+                    usedReuseFallback = true
+                    if #results >= CONFIG.MAX_RESULTS then
+                        break
+                    end
+                end
             end
         end
     end
@@ -2024,7 +2108,9 @@ local function UpdateSuggestionsCore(rawQuery)
 
     CurrentTopResults = results
 
-    if #cleanedSuffix > 0 then
+    if usedReuseFallback then
+        HintLabel.Text = "Mentok kata baru! Memakai ulang kata lama (aman di match ini)"
+    elseif #cleanedSuffix > 0 then
         if customMatchCount > 0 then
             HintLabel.Text = "Target UJUNG -" .. string.upper(cleanedSuffix) .. " (" .. tostring(customMatchCount) .. " cocok)"
         else
@@ -2058,7 +2144,7 @@ local function UpdateSuggestionsCore(rawQuery)
             slot.Entry = entry
             slot.WordLabel.Text = entry.word
             slot.Button.Size = (#results == 1) and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -2, 1, 0)
-            StyleQuickSlot(slot, entry, UsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix, resultsRem2[idx])
+            StyleQuickSlot(slot, entry, MatchUsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix, resultsRem2[idx], isReuseFlag[idx] == true)
             slot.Button.Visible = true
         else
             slot.Entry = nil
@@ -2068,7 +2154,7 @@ local function UpdateSuggestionsCore(rawQuery)
 
     -- Render daftar lengkap (maksimal 15 kata) untuk mode Expand (+)
     for rank, entry in ipairs(results) do
-        CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank])
+        CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
     end
 
     return results
@@ -2135,7 +2221,7 @@ local function LoadDictionary()
                 local firstTwo = string.sub(word, 1, 2)
                 Prefix1Total[firstChar] = (Prefix1Total[firstChar] or 0) + 1
                 Prefix2Total[firstTwo] = (Prefix2Total[firstTwo] or 0) + 1
-                if not UsedWords[word] and not RejectedWords[word] then
+                if not MatchUsedWords[word] and not RejectedWords[word] then
                     Prefix1Remaining[firstChar] = (Prefix1Remaining[firstChar] or 0) + 1
                     Prefix2Remaining[firstTwo] = (Prefix2Remaining[firstTwo] or 0) + 1
                 end
@@ -2313,7 +2399,7 @@ do
             local firstTwo = string.sub(word, 1, 2)
             Prefix1Total[firstChar] = (Prefix1Total[firstChar] or 0) + 1
             Prefix2Total[firstTwo] = (Prefix2Total[firstTwo] or 0) + 1
-            if not UsedWords[word] then
+            if not MatchUsedWords[word] then
                 Prefix1Remaining[firstChar] = (Prefix1Remaining[firstChar] or 0) + 1
                 Prefix2Remaining[firstTwo] = (Prefix2Remaining[firstTwo] or 0) + 1
             end
@@ -2922,9 +3008,34 @@ TrackConnection(TypeBtn.MouseButton1Click:Connect(function()
     ApplyAutoTypeMode(TYPE_MODE_NEXT[AutoTypeMode] or 0)
 end))
 
--- Reset Riwayat Kata Terpakai (bisa dipanggil manual lewat RST atau otomatis saat ganti match)
+-- Reset otomatis antar match: HANYA hapus MatchUsedWords (kata yang dipakai di match itu),
+-- sedangkan UsedWords (riwayat lintas match untuk Achievement/Index) TETAP UTUH!
+ResetMatchWords = function(reasonText)
+    table.clear(MatchUsedWords)
+    CurrentMatchRound = 1
+    PromptTurnCount = 0
+    Attrition.LockedSuffix = ""
+    Attrition.HitCount = 0
+    TableThreat.MaxLevel = 0
+    TableThreat.ProName = ""
+    TableThreat.IsProMatch = false
+    TurnTimerState.Seconds = nil
+    TurnTimerState.IsPanic = false
+    RestorePrefixCounts()
+    LastDetectedPrompt = ""
+    LastAutoTypedPrompt = ""
+    LastTypedLength = 0
+    TargetBoxHasPrefix = nil
+    AutoRetryCount = 0
+    UpdateCounterBar(SearchBox.Text)
+    SetStatus(reasonText or "Match selesai • Riwayat kata tetap disimpan (RST untuk reset)", COLORS.ACCENT)
+    UpdateSuggestions(SearchBox.Text)
+end
+
+-- Reset MANUAL penuh lewat tombol RST: hapus riwayat lintas match (UsedWords) + match saat ini (MatchUsedWords)
 ResetUsedWords = function(reasonText)
     table.clear(UsedWords)
+    table.clear(MatchUsedWords)
     UsedCount = 0
     CurrentMatchRound = 1
     PromptTurnCount = 0
@@ -2942,12 +3053,13 @@ ResetUsedWords = function(reasonText)
     TargetBoxHasPrefix = nil
     AutoRetryCount = 0
     UpdateUsedCounter()
-    SetStatus(reasonText or "Riwayat kata terpakai direset!", COLORS.ACCENT)
+    UpdateCounterBar(SearchBox.Text)
+    SetStatus(reasonText or "Riwayat kata terpakai direset manual!", COLORS.ACCENT)
     UpdateSuggestions(SearchBox.Text)
 end
 
 TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
-    ResetUsedWords("Riwayat kata terpakai direset!")
+    ResetUsedWords("Riwayat kata terpakai direset manual!")
 end))
 
 -- Toggle Compact (2 kata mengambang) <-> Expanded (full 15 kata)
@@ -3524,7 +3636,7 @@ local function GenerateSurvivalGuess(prefix)
     local special = Survival.SpecialHints[clean]
     if special then
         for _, cand in ipairs(special) do
-            if #cand > #clean and not Survival.Tried[cand] and not UsedWords[cand] and not RejectedWords[cand] then
+            if #cand > #clean and not Survival.Tried[cand] and not MatchUsedWords[cand] and not RejectedWords[cand] then
                 Survival.Tried[cand] = true
                 return cand
             end
@@ -3537,7 +3649,7 @@ local function GenerateSurvivalGuess(prefix)
 
     for _, ext in ipairs(pool) do
         local cand = clean .. ext
-        if #cand >= 3 and #cand > #clean and not Survival.Tried[cand] and not UsedWords[cand] and not RejectedWords[cand] then
+        if #cand >= 3 and #cand > #clean and not Survival.Tried[cand] and not MatchUsedWords[cand] and not RejectedWords[cand] then
             Survival.Tried[cand] = true
             return cand
         end
@@ -4040,7 +4152,7 @@ local function StartAutoDetectLoop()
 
                             local topSlot = QuickSlots[1]
                             local topWord = topSlot and topSlot.Entry and topSlot.Entry.word
-                            if topWord and not UsedWords[topWord] and not RejectedWords[topWord]
+                            if topWord and not MatchUsedWords[topWord] and not RejectedWords[topWord]
                                 and string.sub(topWord, 1, #detected) == detected then
                                 LastAutoTypedPrompt = detected
                                 LastAutoTypedWord = topWord
@@ -4206,14 +4318,19 @@ local function MarkExternalWordUsed(word, sourceName)
     if not IsLocalPlayerSeatedInMatch() then
         return
     end
-    if UsedWords[word] or not WordSet[word] then
+    if MatchUsedWords[word] or not WordSet[word] then
         return
     end
 
-    UsedWords[word] = true
-    UsedCount += 1
+    MatchUsedWords[word] = true
     DecrementPrefixCounts(word)
-    UpdateUsedCounter()
+    -- Hanya kata yang kita ketik sendiri ("Kamu") yang disimpan ke riwayat lintas match (Achievement/Index)
+    if sourceName == "Kamu" and not UsedWords[word] then
+        UsedWords[word] = true
+        UsedCount += 1
+        UpdateUsedCounter()
+    end
+    UpdateCounterBar(SearchBox.Text)
 
     local tag = sourceName and (" (" .. sourceName .. ")") or ""
     SetStatus("Terpakai" .. tag .. ": " .. word, COLORS.USED_TEXT)
@@ -4400,7 +4517,7 @@ local function StartUsedWordTrackers()
                                                         state.text = curr
                                                         state.ticks = 0
                                                     else
-                                                        if #curr >= 3 and not UsedWords[curr] then
+                                                        if #curr >= 3 and not MatchUsedWords[curr] then
                                                             state.ticks += 1
                                                             if state.ticks >= 2 then
                                                                 if WordSet[curr] then
@@ -4444,7 +4561,7 @@ local function StartUsedWordTrackers()
                                 or string.match(lt, "^kata%s+sebelumnya%s*:?%s*(%a+)$")
                                 or string.match(lt, "^kata%s*:?%s*(%a+)$")
                             if histWord and #histWord >= 3 and histWord ~= LastDetectedPrompt then
-                                if WordSet[histWord] and not UsedWords[histWord] then
+                                if WordSet[histWord] and not MatchUsedWords[histWord] then
                                     MarkExternalWordUsed(histWord, "UI")
                                 elseif #histWord >= 4 and #LastDetectedPrompt >= 1
                                     and EndsWith(histWord, LastDetectedPrompt)
@@ -4727,6 +4844,18 @@ local function StartAutoSeatLoop()
             or string.find(s, "couch", 1, true) ~= nil
             or string.find(s, "gazebo", 1, true) ~= nil
             or string.find(s, "picnic", 1, true) ~= nil
+            or string.find(s, "arena", 1, true) ~= nil
+            or string.find(s, "bamboo", 1, true) ~= nil
+            or string.find(s, "bambu", 1, true) ~= nil
+            or string.find(s, "clash", 1, true) ~= nil
+            or string.find(s, "bleacher", 1, true) ~= nil
+            or string.find(s, "tribun", 1, true) ~= nil
+            or string.find(s, "audience", 1, true) ~= nil
+            or string.find(s, "crowd", 1, true) ~= nil
+            or string.find(s, "cushion", 1, true) ~= nil
+            or string.find(s, "bantal", 1, true) ~= nil
+            or string.find(s, "grandstand", 1, true) ~= nil
+            or string.find(s, "stands", 1, true) ~= nil
             or string.find(s, "shop", 1, true) ~= nil
             or string.find(s, "store", 1, true) ~= nil
             or string.find(s, "afk", 1, true) ~= nil
@@ -4879,11 +5008,9 @@ local function StartAutoSeatLoop()
 
         local fullLower = string.lower(seat:GetFullName())
         if string.find(fullLower, "match", 1, true)
-            or string.find(fullLower, "arena", 1, true)
             or string.find(fullLower, "game", 1, true)
             or string.find(fullLower, "table", 1, true)
             or string.find(fullLower, "meja", 1, true)
-            or string.find(fullLower, "stage", 1, true)
             or string.find(fullLower, "2v2", 1, true)
             or string.find(fullLower, "duo", 1, true)
             or string.find(fullLower, "classic", 1, true)
@@ -4898,7 +5025,12 @@ local function StartAutoSeatLoop()
             local lt = string.lower((string.match(stripped, "^%s*(.-)%s*$") or ""))
             if #lt == 0 then return end
 
-            if ContainsSpectateText(lt) then
+            -- Tolak area Arena Bamboo Clash & papan Spectate penonton!
+            if ContainsSpectateText(lt)
+                or string.find(lt, "bamboo", 1, true)
+                or string.find(lt, "clash", 1, true)
+                or string.find(lt, "in the arena", 1, true)
+                or string.find(lt, "di arena", 1, true) then
                 inProgress = true
                 return
             end
@@ -4906,7 +5038,7 @@ local function StartAutoSeatLoop()
             if string.find(lt, "2v2", 1, true) or string.find(lt, "2 vs 2", 1, true)
                 or string.find(lt, "1v1", 1, true) or string.find(lt, "join", 1, true)
                 or string.find(lt, "gabung", 1, true) or string.find(lt, "match", 1, true)
-                or string.find(lt, "arena", 1, true) or string.find(lt, "pemain", 1, true)
+                or string.find(lt, "pemain", 1, true)
                 or string.find(lt, "player", 1, true) then
                 isConfirmedMatch = true
             end
@@ -4996,7 +5128,7 @@ local function StartAutoSeatLoop()
                     elseif adornee and adornee:IsA("Model") and adornee.PrimaryPart then
                         gPos = adornee.PrimaryPart.Position
                     end
-                    if gPos and (gPos - seatPos).Magnitude <= 24 then
+                    if gPos and (gPos - seatPos).Magnitude <= 44 then
                         for _, child in ipairs(obj:GetDescendants()) do
                             if child:IsA("TextLabel") and child.Visible then
                                 CheckTextStatus(child.Text)
@@ -5625,6 +5757,12 @@ local function StartAutoSeatLoop()
                                 or ContainsSpectateText(curSeat:GetFullName())
                                 or ContainsDecorativeSeatKeyword(curSeat:GetFullName())
                                 or IsSeatNearWater(curSeat, CollectWaterParts())
+                            if not badSeat then
+                                local nearSpectateOrArena, _, isOpenTbl = InspectTableStatus(curSeat)
+                                if nearSpectateOrArena and not isOpenTbl then
+                                    badSeat = true
+                                end
+                            end
                             if badSeat then
                                 MarkTableAvoided(curSeat.Position, 180)
                                 SetStatus("Bukan kursi match • Berdiri...", COLORS.CUSTOM_TEXT)
@@ -5679,9 +5817,10 @@ local function StartAutoSeatLoop()
                         unseatedSince = os.clock()
                         CurrentMatchRound = 1
                         PromptTurnCount = 0
-                        -- Match baru selesai / berdiri dari kursi: auto-reset riwayat kata agar siap match berikutnya!
-                        if UsedCount > 0 and ResetUsedWords then
-                            ResetUsedWords("Match selesai • Riwayat kata direset!")
+                        -- Match baru selesai / berdiri dari kursi: JANGAN reset UsedWords (lintas match/Achievement),
+                        -- hanya reset MatchUsedWords agar match baru tetap pakai kata-kata baru!
+                        if ResetMatchWords then
+                            ResetMatchWords("Match selesai • Riwayat kata tetap disimpan")
                         end
                     end
 

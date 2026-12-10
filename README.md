@@ -7,9 +7,9 @@
 ## Struktur Proyek
 
 - `script.lua` — Script utama Roblox Luau v4 (Floating HUD di `CoreGui`, Dual Mode Santai/Brutal, Counter Awalan `IF/RF/DS/NT`, Auto-Detect, Auto-Type manusiawi + Auto-Blacklist, Auto-Seat hands-free, Anti-AFK, dan Mode Tidur `ZZZ`).
-- `kbbi.txt` — Database **69.418 kata KBBI resmi** hasil audit (1 kata per baris, huruf kecil semua, tanpa spasi/tanda baca):
-  - Inti **69.206 kata KBBI V** (dikonfirmasi silang dengan KBBI VI) — bersih dari kata bahasa Inggris mentah, kata karangan, singkatan/kode non-kata, dan kata vulgar.
-  - Perluasan **212 lema resmi KBBI VI** khusus untuk memperkaya akhiran target (`-if`, `-rf`, `-nt`) dan counter awalan (`if-`), dengan prioritas otomatis pada kata KBBI V terlebih dahulu agar tingkat lolos maksimal di semua server Sambung Kata Roblox.
+- `kbbi.txt` — Database **109.935 kata resmi** hasil perluasan menyesuaikan kamus 300.000+ kata milik game (1 kata per baris, huruf kecil semua, tanpa spasi/tanda baca):
+  - **KBBI VI Penuh + KBBI V** (termasuk bahasa daerah, slang, istilah medis, kimia, biologi, teknologi), bersih dari kata vulgar/profan dan singkatan non-kata.
+  - **Paket Kurasi Nyata**: nama **dinosaurus** (`baryonyx`, `archaeopteryx`, `triceratops`, `velociraptor`, dst.), **nama tempat** (`iraq`, `bordeaux`, `phoenix`, `dusseldorf`, `vaduz`, `cadiz`, `izmir`, `ufa`, `uzbekistan`, dst.), **tokoh terkenal** (`leibniz`, `ortiz`, `lorentz`, `berlioz`, `chavez`, `pavlov`, `xavi`, `xerxes`, dst.), serta serapan ilmiah berujung langka (`-x`, `-q`, `-z`, `-iz`, `-uz`, `-uf`, `-if`, `-rf`, `-ks`, `-tz`).
 - `README.md` — Panduan setup & penggunaan.
 
 ---
@@ -69,5 +69,5 @@
   - **`SLW` (Pelan Santai)**: Sedikit lebih pelan di bawah Normal (`0.20–0.32 dtk/huruf`).
   - **`NRM` (Normal Santai)**: Kecepatan manusiawi normal (`0.14–0.24 dtk/huruf`).
   - **`FST` (Lebih Cepat)**: Lebih sigap untuk ronde lanjut (`0.08–0.14 dtk/huruf`).
-- **`RST`**: Reset riwayat kata terpakai & penghitung ronde (otomatis reset juga setiap selesai match).
+- **`RST`**: Reset **manual** riwayat kata terpakai lintas match (`UsedWords`) & penghitung ronde. Saat ganti match, riwayat kata yang sudah pernah kamu gunakan **tidak direset otomatis** agar tiap game selalu memakai kata baru (membuka Achievement/Index); kata lama hanya dipakai ulang otomatis dengan badge **`REUSE`** jika kata baru untuk awalan tersebut benar-benar habis/mentok.
 - **`+` / `-` & `X`**: Perluas daftar ke Top 15 atau tutup permanen tanpa memory leak.

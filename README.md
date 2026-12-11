@@ -6,7 +6,9 @@
 
 ## Struktur Proyek
 
-- `script.lua` — Script utama Roblox Luau v4 (Floating HUD di `CoreGui`, Dual Mode Santai/Brutal, Counter Awalan `IF/RF/DS/NT`, Auto-Detect, Auto-Type manusiawi + Auto-Blacklist, Auto-Seat hands-free, Anti-AFK, dan Mode Tidur `ZZZ`).
+- `script.lua` — Script utama Roblox Luau (hasil build otomatis 1 file siap pakai di Delta Executor).
+- `src/` — Source code modular (`01_config_state.lua` s.d. `08_autoseat.lua`) agar pengembangan rapi dan hemat register lokal Luau.
+- `build.ps1` / `build.bat` — Bundler **1-klik** untuk menggabungkan semua modul di `src/` menjadi `script.lua`.
 - `kbbi.txt` — Database **109.935 kata resmi** hasil perluasan menyesuaikan kamus 300.000+ kata milik game (1 kata per baris, huruf kecil semua, tanpa spasi/tanda baca):
   - **KBBI VI Penuh + KBBI V** (termasuk bahasa daerah, slang, istilah medis, kimia, biologi, teknologi), bersih dari kata vulgar/profan dan singkatan non-kata.
   - **Paket Kurasi Nyata**: nama **dinosaurus** (`baryonyx`, `archaeopteryx`, `triceratops`, `velociraptor`, dst.), **nama tempat** (`iraq`, `bordeaux`, `phoenix`, `dusseldorf`, `vaduz`, `cadiz`, `izmir`, `ufa`, `uzbekistan`, dst.), **tokoh terkenal** (`leibniz`, `ortiz`, `lorentz`, `berlioz`, `chavez`, `pavlov`, `xavi`, `xerxes`, dst.), serta serapan ilmiah berujung langka (`-x`, `-q`, `-z`, `-iz`, `-uz`, `-uf`, `-if`, `-rf`, `-ks`, `-tz`).
@@ -61,7 +63,11 @@
   - **Attrition Lock (Kunci/Kuras Hafalan)**: Menggempur akhiran killer yang sama hingga 5× beruntun di ronde 8+ / vs Lv 25+ untuk menguras hafalan lawan, lalu otomatis berotasi.
   - **Pelacakan Kata Ketat + Prioritas Kata Pendek (Ronde 25+)**: Memantau chat, billboard kepala, dan UI riwayat kata di layar + memprioritaskan kata killer pendek di ronde lanjut.
   - **Sinkronisasi Auto-Learn**: Menyerap kata rekomendasi dari layar `ELIMINATED` maupun kata valid yang dimainkan lawan di meja (jika terbukti lolos oleh server) dengan prioritas `+24` permanen.
-  - **Auto-Quest Hunter**: Membaca panel Quests (mis. `"Answer 4 long words (15+ letters)"`) dan otomatis menyisipkan kata KBBI 15+ huruf di Ronde 1–12 hingga quest selesai.
+  - **Auto-Quest Hunter v2 + Auto-Claim**: Mendeteksi misi kata panjang (`15+ huruf`), kata berakhiran huruf tertentu, maupun kata pendek (`<= 4/5 huruf`), serta otomatis mengklaim hadiah quest selesai saat di lobi (aman dari tombol Robux/Shop/Restore).
+  - **Pelacak Win/Lose, Streak & Prefix Maut (`SambungKataKiller_Stats.json`)**: Mencatat rekor menang/kalah, winrate, streak terbaik, dan awalan yang paling sering menyebabkan kekalahan secara permanen (tampil di overlay Mode Tidur & panel `CFG`).
+  - **Smart Crowded Server Hop**: Saat server sepi pemain (`<= 8` orang) atau minim meja terbuka (`<= 1` meja) di luar match, otomatis memindai server publik Roblox yang **ramai tapi tidak penuh** dan berpindah server (bisa juga dipicu manual dari panel `CFG`).
+  - **Humanisasi v2 (Jeda Mikir Proporsional & Stealth Auto-Santai)**: Awalan langka (`IF`/`KS`/`UZ`) otomatis diberi jeda mikir lebih natural (nonaktif saat Panic/Pro/timer mepet); saat ada tuduhan bot/script di chat, Stealth Shield otomatis menurunkan mode ke `SNT` & menghindari kata aneh selama 90 detik.
+  - **Panel Settings In-Game (`CFG`) + Simpan Profil (`SambungKataKiller_Config.json`)**: Ubah rasio Tidur `SNT/BRT`, batas level Pro, batas server sepi, Auto-Claim Quest, Humanisasi v2, Stealth Auto-SNT, timeout meja, dan `SCRIPT_URL` langsung dari HUD tanpa edit kode.
   - **2-Ply Minimax Trap Engine**: Mengevaluasi ulang Top 15 kandidat Mode Brutal 2 langkah ke depan (simulasi balasan lawan → sisa counter kita) agar tidak pernah kena skakmat balik.
   - **Pre-Turn Anticipation**: Membaca ketikan live lawan di billboard kepala untuk menyiapkan kandidat 2-huruf & 1-huruf sebelum giliran pindah + polling `0,12 dtk` saat melawan Lv 25+ / Ronde 20+.
   - **On-The-Fly Auto-Affix**: Merakit bentuk berimbuhan Indonesia sah (`-nya`, `-kan`, `-an`, `-i`, `ke-...-an`, `ber-`, `ter-`, `memper-`, dll.) otomatis saat butuh kata panjang 15+ huruf atau saat stok kata baru habis.

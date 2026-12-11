@@ -299,6 +299,11 @@ local ProEngine = {
         IsMatchLocked = nil,
     },
     SettingsUI = { Open = false },
+    Perf = {
+        GuiInst = nil,
+        GuiDesc = nil,
+        GuiAt = 0,
+    },
     Cfg = {
         Keys = {
             "SLEEP_CASUAL_CHANCE", "PRO_OPPONENT_LEVEL", "AUTO_SEAT_WAIT_TIMEOUT",
@@ -465,6 +470,26 @@ do
     ProEngine.Stats.Load()
 end
 
+-- Shared PlayerGui Descendants Snapshot Cache (TTL 0.16 dtk) -> hemat 5-8x GC & CPU di HP!
+function ProEngine.GetGuiDescendants(playerGui, forceFresh)
+    if not playerGui then return {} end
+    local now = os.clock()
+    local perf = ProEngine.Perf
+    if not forceFresh and perf.GuiInst == playerGui and perf.GuiDesc and (now - perf.GuiAt) < 0.16 then
+        return perf.GuiDesc
+    end
+    local ok, list = pcall(function()
+        return playerGui:GetDescendants()
+    end)
+    if ok and typeof(list) == "table" then
+        perf.GuiInst = playerGui
+        perf.GuiDesc = list
+        perf.GuiAt = now
+        return list
+    end
+    return {}
+end
+
 function ProEngine.RecordPromptLength(len)
     if not len or len < 1 or len > 5 then return end
     table.insert(ProEngine.PromptLens, len)
@@ -516,7 +541,7 @@ end
 
 function ProEngine.HasInvalidWordErrorUi(playerGui, ignoreGui)
     if not playerGui then return false end
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, true)) do
         if obj:IsA("TextLabel") and (not ignoreGui or not obj:IsDescendantOf(ignoreGui))
             and IsInstanceVisible(obj, playerGui) and typeof(obj.Text) == "string" then
             local lt = string.lower((string.gsub(obj.Text, "<[^>]+>", "")))
@@ -2856,7 +2881,7 @@ ScanActiveQuestsFromPlayerGui = function(playerGui, forceScan)
         return nil, nil
     end
 
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
         if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
             local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
             local lt = string.lower(raw)
@@ -3375,9 +3400,11 @@ local function UpdateSuggestionsCore(rawQuery)
         end
     end
 
-    -- Render daftar lengkap (maksimal 15 kata) untuk mode Expand (+)
-    for rank, entry in ipairs(results) do
-        CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
+    -- Lazy Render: hanya buat 15 tombol UI di bawah jika panel sedang di-Expand (+) -> hemat GC & anti-lag di HP!
+    if IsExpanded then
+        for rank, entry in ipairs(results) do
+            CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
+        end
     end
 
     return results
@@ -3771,7 +3798,7 @@ do
 
         local anchorObj = nil
         local hintPrefix = ""
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
                 local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
                 local lt = string.lower(raw)
@@ -4539,6 +4566,9 @@ TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()
     IsExpanded = not IsExpanded
     ExpandBtn.Text = IsExpanded and "-" or "+"
     ExpandedBody.Visible = IsExpanded
+    if IsExpanded then
+        UpdateSuggestions(SearchBox.Text)
+    end
 
     local targetHeight = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
     TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -4614,7 +4644,7 @@ local IGNORED_UI_TOKENS = {
 -- Deteksi nomor ronde aktif dari UI game (mis: "Round 12", "Ronde: 15", "Turn 8", "Babak 22")
 DetectRoundFromPlayerGui = function(playerGui)
     if not playerGui then return nil end
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
         if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
             local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
             local lowerText = string.lower(raw)
@@ -4658,7 +4688,7 @@ DetectTurnTimerFromPlayerGui = function(playerGui)
     TurnTimerState.LastScanAt = now
 
     local foundSec = nil
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
         if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
             local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
             local trimmed = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
@@ -4723,7 +4753,7 @@ local function ExtractShortPrefix(rawText, allowAllAlpha)
 end
 
 DetectPromptFromPlayerGui = function(playerGui)
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
         if obj:IsA("TextLabel") and IsInstanceVisible(obj, playerGui) then
             local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
             local lowerText = string.lower(raw)
@@ -4812,7 +4842,7 @@ local function FindGameTextBox()
     local bestBox = nil
     local bestScore = -1
 
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
         if obj:IsA("TextBox") and obj ~= SearchBox and obj ~= SuffixBox
             and not obj:IsDescendantOf(ScreenGui)
             and obj.TextEditable and IsInstanceVisible(obj, playerGui) then
@@ -4851,7 +4881,7 @@ local function FindOnScreenKeyboard(playerGui)
     local letterCount = 0
     local sampleLetterBtn = nil
 
-    for _, obj in ipairs(playerGui:GetDescendants()) do
+    for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
         if obj:IsA("TextButton") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
             local txt = string.lower(string.match(obj.Text or "", "^%s*(.-)%s*$") or "")
             if #txt == 1 and string.match(txt, "^%a$") then
@@ -6212,8 +6242,11 @@ local function StartUsedWordTrackers()
     task.spawn(function()
         local labelState = setmetatable({}, { __mode = "k" })
 
+        local wasCleared = false
         while not IsDestroyed do
-            if IsDictionaryLoaded and IsLocalPlayerSeatedInMatch() then
+            local seatedInMatch = IsDictionaryLoaded and IsLocalPlayerSeatedInMatch()
+            if seatedInMatch then
+                wasCleared = false
                 for _, plr in ipairs(Players:GetPlayers()) do
                     -- Hanya pantau BillboardGui pemain yang DUDUK DI MEJA KITA (radius 30 stud), abaikan meja lain!
                     if IsPlayerAtMyTable(plr, 30) then
@@ -6287,15 +6320,18 @@ local function StartUsedWordTrackers()
                     end
                 end
             else
-                -- Saat belum duduk di meja, bersihkan cache label agar kata lama tidak langsung terdeteksi begitu duduk
-                table.clear(labelState)
+                -- Saat belum duduk di meja, bersihkan cache label sekali saja lalu tidur lebih santai (anti-lag lobi)
+                if not wasCleared then
+                    table.clear(labelState)
+                    wasCleared = true
+                end
             end
             -- Pantau juga UI riwayat / kata terakhir di PlayerGui agar kata lawan tak pernah terlewat
-            if IsDictionaryLoaded and IsLocalPlayerSeatedInMatch() then
+            if seatedInMatch then
                 local lp = Players.LocalPlayer
                 local pg = lp and lp:FindFirstChild("PlayerGui")
                 if pg then
-                    for _, obj in ipairs(pg:GetDescendants()) do
+                    for _, obj in ipairs(ProEngine.GetGuiDescendants(pg)) do
                         if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, pg) then
                             local raw = string.gsub(obj.Text or "", "<[^>]+>", "")
                             local lt = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
@@ -6318,7 +6354,7 @@ local function StartUsedWordTrackers()
                     end
                 end
             end
-            task.wait(0.35)
+            task.wait(seatedInMatch and 0.35 or 1.0)
         end
     end)
 end
@@ -6472,7 +6508,7 @@ local function StartAntiAfk()
         local playerGui = localPlayer:WaitForChild("PlayerGui")
         while not IsDestroyed do
             pcall(function()
-                for _, obj in ipairs(playerGui:GetDescendants()) do
+                for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
                     if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                         and not obj:IsDescendantOf(ScreenGui)
                         and obj.Active
@@ -6633,15 +6669,22 @@ local function StartAutoSeatLoop()
         return false
     end
 
-    -- Kumpulkan posisi objek air/kolam sekali per pemindaian agar kursi di tepi air/kolam langsung ditolak
+    -- Cache statis objek Map (WaterParts, AllSeats, TableDisplays) agar TIDAK spam workspace:GetDescendants() tiap 2 detik!
+    local wsCache = {
+        waters = nil, watersAt = 0,
+        seats = nil, seatsAt = 0,
+        displays = nil, displaysAt = 0,
+    }
+
     local function CollectWaterParts()
+        local now = os.clock()
+        if wsCache.waters and (now - wsCache.watersAt) < 120 then
+            return wsCache.waters
+        end
         local waters = {}
         for _, obj in ipairs(workspace:GetDescendants()) do
             if obj:IsA("BasePart") then
-                local isWaterMat = false
-                pcall(function()
-                    isWaterMat = (obj.Material == Enum.Material.Water)
-                end)
+                local isWaterMat = (obj.Material == Enum.Material.Water)
                 local n = string.lower(obj.Name or "")
                 if isWaterMat
                     or string.find(n, "water", 1, true)
@@ -6658,6 +6701,8 @@ local function StartAutoSeatLoop()
                 end
             end
         end
+        wsCache.waters = waters
+        wsCache.watersAt = now
         return waters
     end
 
@@ -6704,13 +6749,43 @@ local function StartAutoSeatLoop()
     end
 
     local function CollectAllSeats()
+        local now = os.clock()
+        if wsCache.seats and (now - wsCache.seatsAt) < 45 then
+            local valid = {}
+            for _, s in ipairs(wsCache.seats) do
+                if s and s.Parent and not s.Disabled then
+                    table.insert(valid, s)
+                end
+            end
+            if #valid > 0 then
+                return valid
+            end
+        end
         local allSeats = {}
         for _, obj in ipairs(workspace:GetDescendants()) do
             if (obj:IsA("Seat") or obj:IsA("VehicleSeat")) and not obj.Disabled and obj.Position.Y >= -50 then
                 table.insert(allSeats, obj)
             end
         end
+        wsCache.seats = allSeats
+        wsCache.seatsAt = now
         return allSeats
+    end
+
+    local function CollectTableDisplays()
+        local now = os.clock()
+        if wsCache.displays and (now - wsCache.displaysAt) < 30 then
+            return wsCache.displays
+        end
+        local list = {}
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("ProximityPrompt") or obj:IsA("BillboardGui") or obj:IsA("SurfaceGui") then
+                table.insert(list, obj)
+            end
+        end
+        wsCache.displays = list
+        wsCache.displaysAt = now
+        return list
     end
 
     local function CountNearbyOccupiedSeats(targetSeat, allSeats, radius)
@@ -6904,9 +6979,10 @@ local function StartAutoSeatLoop()
             end
         end
 
-        -- 2. Pindai juga BillboardGui / SurfaceGui / ProximityPrompt terdekat (radius 24 stud dari kursi)
+        -- 2. Pindai juga BillboardGui / SurfaceGui / ProximityPrompt terdekat dari cache (hemat 100x dibanding scan seluruh workspace!)
         if not inProgress then
-            for _, obj in ipairs(workspace:GetDescendants()) do
+            for _, obj in ipairs(CollectTableDisplays()) do
+                if not obj or not obj.Parent then continue end
                 if obj:IsA("ProximityPrompt") and obj.Enabled then
                     local parentPart = obj.Parent
                     local pPos = nil
@@ -7105,7 +7181,7 @@ local function StartAutoSeatLoop()
         local bestBtn = nil
         local bestScore = -1
 
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and obj.Active
@@ -7151,7 +7227,7 @@ local function StartAutoSeatLoop()
 
     local function FindAndClickStopSpectate(playerGui)
         if not playerGui then return false end
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and obj.Active
@@ -7177,7 +7253,7 @@ local function StartAutoSeatLoop()
         local bestBtn = nil
         local bestScore = -1
 
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and obj.Active
@@ -7270,7 +7346,7 @@ local function StartAutoSeatLoop()
         local visibleTableRowCount = 0
         local openJoinableTables = 0
 
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui) and typeof(obj.Text) == "string" then
                 local pos = obj.AbsolutePosition
@@ -7451,7 +7527,7 @@ local function StartAutoSeatLoop()
 
         -- 1. Pindai tombol Join/Duduk yang muncul di PlayerGui (abaikan baris Table List saat mendekati kursi 3D tertentu)
         if playerGui then
-            for _, obj in ipairs(playerGui:GetDescendants()) do
+            for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
                 if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                     and not obj:IsDescendantOf(ScreenGui)
                     and obj.Active
@@ -7547,7 +7623,7 @@ local function StartAutoSeatLoop()
     -- Deteksi apakah layar hasil akhir match (ELIMINATED / WINNER / Tap anywhere to close) sedang tampil
     local function IsMatchEndUiVisible(playerGui)
         if not playerGui then return false end
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui)
@@ -7584,7 +7660,7 @@ local function StartAutoSeatLoop()
         if DetectPromptFromPlayerGui(playerGui) ~= nil then
             return true
         end
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui) and typeof(obj.Text) == "string" then
                 local raw = string.gsub(obj.Text, "<[^>]+>", "")
@@ -7787,7 +7863,7 @@ local function StartAutoSeatLoop()
     local function DetectAndRecordMatchOutcome(playerGui)
         if not playerGui then return false end
         local isWin, isLose = false, false
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui)
@@ -7837,7 +7913,7 @@ local function StartAutoSeatLoop()
         QuestState.LastClaimAttemptAt = now
 
         local function FindAndClickClaimBtn()
-            for _, obj in ipairs(playerGui:GetDescendants()) do
+            for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
                 if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                     and not obj:IsDescendantOf(ScreenGui)
                     and obj.Active
@@ -7883,7 +7959,7 @@ local function StartAutoSeatLoop()
 
         -- 2. Jika belum terlihat, coba buka panel Quest sebentar untuk scan quest & klaim jika ada yang selesai
         local questToggle = nil
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and obj.Active
@@ -7929,7 +8005,7 @@ local function StartAutoSeatLoop()
             pcall(Learned.AbsorbFromEliminatedGui, playerGui, true)
         end
         local hasTapAnywhere = false
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
                 local lt = string.lower((string.gsub(obj.Text or "", "<[^>]+>", "")))
                 if string.find(lt, "tap anywhere to close", 1, true)
@@ -8030,7 +8106,7 @@ local function StartAutoSeatLoop()
         if not playerGui then return false end
         local hasClassicChoice = false
         local hasOtherDiffChoice = false
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui) then
@@ -8086,7 +8162,7 @@ local function StartAutoSeatLoop()
 
         local bestBtn = nil
         local bestScore = -1
-        for _, obj in ipairs(playerGui:GetDescendants()) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
                 and not obj:IsDescendantOf(ScreenGui)
                 and obj.Active

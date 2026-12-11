@@ -208,7 +208,7 @@ local LastTypedLength = 0
 local TargetBoxHasPrefix = nil
 local AutoRetryCount = 0
 local SleepModeEnabled = false -- Mode Tidur (tombol ZZZ): auto seat + auto type + hemat baterai + auto rejoin
-local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0, SntTurns = 0, BrtTurns = 0 }
+local SleepStats = { StartTime = 0, Matches = 0, Words = 0, LastMatchAt = 0, ActiveTurnAt = 0, SntTurns = 0, BrtTurns = 0 }
 local SleepRestore -- Forward declaration agar Cleanup bisa mengembalikan grafis/suara
 local DetectRoundFromPlayerGui -- Forward declaration untuk deteksi ronde dari GUI game
 local DetectTurnTimerFromPlayerGui -- Forward declaration untuk deteksi sisa timer giliran (Panic Boost)
@@ -4538,6 +4538,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 end
 
                 SleepStats.Words += 1
+                SleepStats.ActiveTurnAt = os.clock()
                 if not isSurvivalGuess then
                     UpdateAttritionAfterSend(word)
                 end
@@ -4671,6 +4672,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 end
 
                 SleepStats.Words += 1
+                SleepStats.ActiveTurnAt = os.clock()
                 if not isSurvivalGuess then
                     UpdateAttritionAfterSend(word)
                 end
@@ -4715,6 +4717,7 @@ local function StartAutoDetectLoop()
                 end)
 
                 if ok and detected then
+                    SleepStats.ActiveTurnAt = os.clock()
                     if detected ~= LastDetectedPrompt then
                         LastDetectedPrompt = detected
                         PromptTurnCount += 1
@@ -4743,6 +4746,9 @@ local function StartAutoDetectLoop()
                     -- 3. AUTO-RECOVERY + AUTO-BLACKLIST: Jika kata KBBI ditolak game, masukkan ke Blacklist permanen & coba kata berikutnya!
                     -- 4. SURVIVAL AUTO-GUESS: Jika kamus KBBI benar-benar 0 hasil tersisa (mentok), coba ketik lanjutan fonetis yang mungkin lolos!
                     local inputActive = HasActiveGameInput(playerGui)
+                    if inputActive then
+                        SleepStats.ActiveTurnAt = os.clock()
+                    end
                     if not inputActive then
                         LastAutoTypedPrompt = ""
                         LastAutoTypedWord = ""
@@ -4982,6 +4988,7 @@ local function MarkExternalWordUsed(word, sourceName)
 
     MatchUsedWords[word] = true
     MatchUsedCount += 1
+    SleepStats.ActiveTurnAt = os.clock()
     DecrementPrefixCounts(word)
     -- Hanya kata yang kita ketik sendiri ("Kamu") yang disimpan ke riwayat lintas match (Achievement/Index)
     if sourceName == "Kamu" and not UsedWords[word] then
@@ -6149,8 +6156,100 @@ local function StartAutoSeatLoop()
         return triggered
     end
 
+    -- Deteksi apakah layar hasil akhir match (ELIMINATED / WINNER / Tap anywhere to close) sedang tampil
+    local function IsMatchEndUiVisible(playerGui)
+        if not playerGui then return false end
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and IsInstanceVisible(obj, playerGui)
+                and typeof(obj.Text) == "string" then
+                local raw = string.gsub(obj.Text, "<[^>]+>", "")
+                local lt = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+                if #lt > 0 and #lt <= 80 then
+                    if lt == "eliminated" or lt == "victory" or lt == "defeat" or lt == "game over"
+                        or string.find(lt, "tap anywhere to close", 1, true)
+                        or string.find(lt, "ketuk di mana saja", 1, true)
+                        or string.find(lt, "winning bonus", 1, true)
+                        or string.find(lt, "you could have used", 1, true)
+                        or string.find(lt, "play again", 1, true)
+                        or string.find(lt, "main lagi", 1, true)
+                        or string.find(lt, "back to lobby", 1, true)
+                        or string.find(lt, "kembali ke lobby", 1, true) then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    -- Deteksi apakah UI pertandingan AKTIF sedang berjalan di layar (mencegah pindah kursi saat ronde 5/10!)
+    local function IsActiveMatchUiVisible(playerGui)
+        if not playerGui then return false end
+        if IsMatchEndUiVisible(playerGui) then
+            return false
+        end
+        if IsAutoTyping or HasActiveGameInput(playerGui) then
+            return true
+        end
+        if DetectPromptFromPlayerGui(playerGui) ~= nil then
+            return true
+        end
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui)
+                and IsInstanceVisible(obj, playerGui) and typeof(obj.Text) == "string" then
+                local raw = string.gsub(obj.Text, "<[^>]+>", "")
+                local lt = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+                if #lt > 0 and #lt <= 60 then
+                    if string.find(lt, "starts with", 1, true)
+                        or string.find(lt, "awalan", 1, true)
+                        or string.find(lt, "dimulai", 1, true)
+                        or string.find(lt, "your turn", 1, true)
+                        or string.find(lt, "giliran", 1, true)
+                        or string.match(lt, "^round%s*%d+") ~= nil
+                        or string.match(lt, "^ronde%s*%d+") ~= nil
+                        or string.match(lt, "^babak%s*%d+") ~= nil then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    -- Kunci keras (Match-Lock): return true jika player sedang dalam pertandingan aktif -> DILARANG pindah kursi / teleport!
+    local function IsInActiveMatchLock(playerGui, isSeated, curSeat, matchStartedInSeat)
+        if IsMatchEndUiVisible(playerGui) then
+            return false
+        end
+        if IsActiveMatchUiVisible(playerGui) then
+            return true
+        end
+        local recentActivity = ((os.clock() - (SleepStats.ActiveTurnAt or 0)) <= 28)
+        if recentActivity then
+            return true
+        end
+        if isSeated then
+            if matchStartedInSeat or PromptTurnCount > 0 or CurrentMatchRound > 1 or MatchUsedCount > 0 then
+                return true
+            end
+            if curSeat then
+                local inProg = InspectTableStatus(curSeat)
+                if inProg then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
     local function MoveAndSitOnSeat(character, humanoid, rootPart, seat, playerGui)
         if not seat or not seat.Parent or seat.Occupant ~= nil then
+            return false
+        end
+        -- KUNCI ANTI PINDAH KURSI TENGAH GAME: jangan pernah jalan/teleport saat match sedang berlangsung!
+        if IsInActiveMatchLock(playerGui, humanoid.Sit or (humanoid.SeatPart ~= nil), humanoid.SeatPart, false) then
             return false
         end
 
@@ -6175,7 +6274,8 @@ local function StartAutoSeatLoop()
         local startTime = os.clock()
         if waypoints and #waypoints > 1 then
             for idx = 2, #waypoints do
-                if IsDestroyed or not AutoSeatEnabled or humanoid.Sit or seat.Occupant ~= nil then
+                if IsDestroyed or not AutoSeatEnabled or humanoid.Sit or seat.Occupant ~= nil
+                    or IsActiveMatchUiVisible(playerGui) then
                     break
                 end
                 local wp = waypoints[idx]
@@ -6185,6 +6285,9 @@ local function StartAutoSeatLoop()
                 humanoid:MoveTo(wp.Position)
                 local wpStart = os.clock()
                 while not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and seat.Occupant == nil do
+                    if IsActiveMatchUiVisible(playerGui) then
+                        return false
+                    end
                     if (rootPart.Position - seat.Position).Magnitude <= 14 then
                         -- Jika tombol Join sudah muncul saat mendekat, langsung klik!
                         if FindAndClickJoinButton(playerGui, seat) then
@@ -6206,6 +6309,9 @@ local function StartAutoSeatLoop()
             local lastPos = rootPart.Position
             local stuckTimer = 0
             while not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and seat.Occupant == nil do
+                if IsActiveMatchUiVisible(playerGui) then
+                    return false
+                end
                 local dist = (rootPart.Position - seat.Position).Magnitude
                 if dist <= 14 then
                     if FindAndClickJoinButton(playerGui, seat) then
@@ -6234,13 +6340,14 @@ local function StartAutoSeatLoop()
             end
         end
 
-        if IsDestroyed or not AutoSeatEnabled then
+        if IsDestroyed or not AutoSeatEnabled or IsActiveMatchUiVisible(playerGui) then
             return false
         end
 
         -- Begitu sampai dekat kursi, coba tekan tombol Join / Prompt hingga 3 kali
         for _ = 1, 3 do
-            if IsDestroyed or not AutoSeatEnabled or humanoid.Sit or not seat.Parent or seat.Occupant ~= nil then
+            if IsDestroyed or not AutoSeatEnabled or humanoid.Sit or not seat.Parent or seat.Occupant ~= nil
+                or IsActiveMatchUiVisible(playerGui) then
                 break
             end
             if (rootPart.Position - seat.Position).Magnitude <= 16 then
@@ -6253,7 +6360,10 @@ local function StartAutoSeatLoop()
             end
         end
 
-        -- Cek ulang sebelum teleport/fallback: jika meja keburu mulai saat kita jalan, tandai hindari 65 detik & batal!
+        -- Cek ulang sebelum teleport/fallback: jika meja keburu mulai atau match sudah aktif, BATAL!
+        if IsActiveMatchUiVisible(playerGui) then
+            return false
+        end
         if not humanoid.Sit and seat.Parent then
             local startedNow = InspectTableStatus(seat)
             if startedNow then
@@ -6264,7 +6374,7 @@ local function StartAutoSeatLoop()
         end
 
         -- Fallback aman anti-nyangkut: jika terhalang pagar/tembok atau belum duduk, posisikan tepat di kursi lalu tekan Join
-        if not humanoid.Sit and seat.Parent and seat.Occupant == nil then
+        if not humanoid.Sit and seat.Parent and seat.Occupant == nil and not IsActiveMatchUiVisible(playerGui) then
             pcall(function()
                 character:PivotTo(seat.CFrame * CFrame.new(0, 2.6, 0))
             end)
@@ -6508,45 +6618,52 @@ local function StartAutoSeatLoop()
             if humanoid and rootPart and humanoid.Health > 0 then
                 local isSeated = humanoid.Sit or (humanoid.SeatPart ~= nil)
                 local votingOrStarting = IsVotingOrStartingUiVisible(playerGui)
+                local matchEndShown = IsMatchEndUiVisible(playerGui)
+
+                -- Jika layar akhir match (ELIMINATED / WINNER) tampil -> pastikan kunci aktivitas match dilepas
+                if matchEndShown then
+                    SleepStats.ActiveTurnAt = 0
+                end
+
+                local matchLocked = IsInActiveMatchLock(playerGui, isSeated, humanoid.SeatPart, matchStartedInSeat)
 
                 if isSeated then
                     if not wasSeated then
                         wasSeated = true
                         seatedSince = os.clock()
-                        matchStartedInSeat = false
-                        CurrentMatchRound = 1
-                        PromptTurnCount = 0
-                        Attrition.LockedSuffix = ""
-                        Attrition.HitCount = 0
-                        TableThreat.MaxLevel = 0
-                        TableThreat.ProName = ""
-                        TableThreat.IsProMatch = false
+                        if not matchLocked then
+                            matchStartedInSeat = false
+                            CurrentMatchRound = 1
+                            PromptTurnCount = 0
+                            Attrition.LockedSuffix = ""
+                            Attrition.HitCount = 0
+                            TableThreat.MaxLevel = 0
+                            TableThreat.ProName = ""
+                            TableThreat.IsProMatch = false
+                        end
                     end
 
                     -- Jika sedang Voting kesulitan atau Starting countdown -> JANGAN berdiri, dan otomatis vote Classic!
                     if votingOrStarting then
                         matchStartedInSeat = true
+                        SleepStats.ActiveTurnAt = os.clock()
                         if AutoSeatEnabled or SleepModeEnabled then
                             FindAndClickClassicVote(playerGui, true)
                         end
                     end
 
-                    -- Deteksi apakah pertandingan sudah benar-benar mulai di kursi ini
-                    if not matchStartedInSeat then
-                        local activeInput = HasActiveGameInput(playerGui)
-                        local activePrompt = DetectPromptFromPlayerGui(playerGui)
-                        if activeInput or IsAutoTyping or (activePrompt ~= nil and #activePrompt > 0) then
-                            matchStartedInSeat = true
-                        end
+                    -- Kunci matchStartedInSeat segera bila ada tanda pertandingan aktif (ronde, prompt, timer meja, kata terpakai)
+                    if matchLocked then
+                        matchStartedInSeat = true
                     end
 
-                    if matchStartedInSeat or IsAutoTyping then
+                    if matchStartedInSeat or matchLocked or IsAutoTyping then
                         SleepStats.LastMatchAt = os.clock()
                     end
 
                     -- Jika tanpa sengaja terduduk di ayunan / kursi air / kursi tribun Arena saat jalan -> LANGSUNG berdiri!
-                    -- PENTING: HANYA cek isSpectateOrArena (BUKAN inProgress/meja penuh 2/2!), dan JANGAN berdiri saat Voting/Starting!
-                    if AutoSeatEnabled and not matchStartedInSeat and not votingOrStarting
+                    -- PENTING: DILARANG KERAS berdiri jika matchStartedInSeat / matchLocked / Voting / Starting aktif!
+                    if AutoSeatEnabled and not matchStartedInSeat and not matchLocked and not votingOrStarting
                         and not IsAutoTyping and not HasActiveGameInput(playerGui) then
                         local curSeat = humanoid.SeatPart
                         if curSeat then
@@ -6572,8 +6689,9 @@ local function StartAutoSeatLoop()
                         end
                     end
 
-                    -- Jika Auto-Seat aktif & duduk >= 1 menit (60 detik) belum mulai -> klik tombol LEAVE & cari kursi lain!
-                    if AutoSeatEnabled and not matchStartedInSeat and not votingOrStarting
+                    -- Jika Auto-Seat aktif & duduk >= 1 menit (60 detik) BELUM MULAI -> klik tombol LEAVE & cari kursi lain!
+                    -- DILARANG KERAS jalan saat pertandingan sedang berlangsung (matchStartedInSeat / matchLocked)!
+                    if AutoSeatEnabled and not matchStartedInSeat and not matchLocked and not votingOrStarting
                         and not IsAutoTyping and not HasActiveGameInput(playerGui)
                         and (os.clock() - seatedSince) >= CONFIG.AUTO_SEAT_WAIT_TIMEOUT then
                         local curSeat = humanoid.SeatPart
@@ -6592,7 +6710,7 @@ local function StartAutoSeatLoop()
                             task.wait(0.6)
                         end
 
-                        if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit then
+                        if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and not IsInActiveMatchLock(playerGui, false, nil, false) then
                             wasSeated = false
                             unseatedSince = os.clock()
                             local nextSeat = FindBestAvailableSeat(rootPart, curSeat)
@@ -6604,6 +6722,14 @@ local function StartAutoSeatLoop()
                         else
                             seatedSince = os.clock()
                         end
+                    end
+                elseif matchLocked and not matchEndShown then
+                    -- PERLINDUNGAN TENGAH MATCH (RONDE 5/10+):
+                    -- Jika humanoid.Sit sempat kedip false / kursi memakai weld custom saat game sedang berlangsung,
+                    -- DIAM DI TEMPAT! JANGAN pindah kursi, JANGAN teleport, JANGAN reset ronde!
+                    SleepStats.LastMatchAt = os.clock()
+                    if votingOrStarting and (AutoSeatEnabled or SleepModeEnabled) then
+                        FindAndClickClassicVote(playerGui, true)
                     end
                 else
                     if wasSeated then
@@ -6641,13 +6767,14 @@ local function StartAutoSeatLoop()
                         end
 
                         local sinceStand = (unseatedSince > 0) and (os.clock() - unseatedSince) or 99
-                        if sinceStand >= 2.5 then
+                        if sinceStand >= 2.5 and not IsInActiveMatchLock(playerGui, false, nil, false) then
                             -- Cek dulu apakah tombol Join (bukan Spectate!) sudah tampil di layar
                             if FindAndClickJoinButton(playerGui, nil) then
                                 SetStatus("Menekan tombol Join...", COLORS.SEAT_TEXT)
                                 task.wait(0.5)
                             end
-                            if not humanoid.Sit and AutoSeatEnabled and not IsDestroyed then
+                            if not humanoid.Sit and AutoSeatEnabled and not IsDestroyed
+                                and not IsInActiveMatchLock(playerGui, false, nil, false) then
                                 SetStatus("Cari kursi pertandingan...", COLORS.SEAT_TEXT)
                                 local targetSeat = FindBestAvailableSeat(rootPart, nil)
                                 if targetSeat then

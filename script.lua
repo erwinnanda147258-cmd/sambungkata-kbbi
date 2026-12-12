@@ -6569,7 +6569,7 @@ local function StartAutoSeatLoop()
             local item = AvoidTables[i]
             if now >= item.untilTime then
                 table.remove(AvoidTables, i)
-            elseif (pos - item.pos).Magnitude <= 26 then
+            elseif (pos - item.pos).Magnitude <= 16 then
                 return true
             end
         end
@@ -6788,13 +6788,48 @@ local function StartAutoSeatLoop()
         return list
     end
 
+    local function GetSeatTableRoot(seat)
+        if not seat or not seat.Parent then return nil end
+        local root = seat.Parent
+        if root and root.Parent and root.Parent ~= workspace then
+            local pName = string.lower(root.Name or "")
+            if string.find(pName, "chair", 1, true) or string.find(pName, "seat", 1, true)
+                or string.find(pName, "kursi", 1, true) or string.find(pName, "seats", 1, true) then
+                root = root.Parent
+            end
+        end
+        if root == workspace then return nil end
+        return root
+    end
+
     local function CountNearbyOccupiedSeats(targetSeat, allSeats, radius)
         local occupied = 0
         local totalNearby = 0
         local myChar = localPlayer.Character
         local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+
+        -- 1. Utamakan kursi yang berada di dalam MODEL MEJA yang sama (bebas bocor dari meja sebelah!)
+        local tableRoot = GetSeatTableRoot(targetSeat)
+        if tableRoot then
+            local sameModelSeats = 0
+            local sameModelOccupied = 0
+            for _, other in ipairs(allSeats) do
+                if other ~= targetSeat and other:IsDescendantOf(tableRoot) then
+                    sameModelSeats += 1
+                    if other.Occupant ~= nil and other.Occupant ~= myHum then
+                        sameModelOccupied += 1
+                    end
+                end
+            end
+            if sameModelSeats >= 1 and sameModelSeats <= 11 then
+                return sameModelOccupied, sameModelSeats
+            end
+        end
+
+        -- 2. Fallback jarak ketat (maks 16 stud) agar tidak pernah menghitung pemain di meja tetangga!
+        local tightRadius = math.min(radius or 16, 16)
         for _, other in ipairs(allSeats) do
-            if other ~= targetSeat and (other.Position - targetSeat.Position).Magnitude <= radius then
+            if other ~= targetSeat and (other.Position - targetSeat.Position).Magnitude <= tightRadius then
                 totalNearby += 1
                 if other.Occupant ~= nil and other.Occupant ~= myHum then
                     occupied += 1
@@ -6862,14 +6897,8 @@ local function StartAutoSeatLoop()
         end
 
         local seatPos = seat.Position
-        local tableRoot = seat.Parent
-        if tableRoot and tableRoot.Parent and tableRoot.Parent ~= workspace then
-            local pName = string.lower(tableRoot.Name or "")
-            if string.find(pName, "chair", 1, true) or string.find(pName, "seat", 1, true)
-                or string.find(pName, "kursi", 1, true) then
-                tableRoot = tableRoot.Parent
-            end
-        end
+        local tableRoot = GetSeatTableRoot(seat)
+        local foundOwnRatio = false
 
         local fullLower = string.lower(seat:GetFullName())
         if string.find(fullLower, "2v2", 1, true) or string.find(fullLower, "team", 1, true)
@@ -6930,6 +6959,7 @@ local function StartAutoSeatLoop()
                 local maxN = tonumber(maxStr) or 0
                 if maxN >= 2 and maxN <= 12 then
                     isConfirmedMatch = true
+                    foundOwnRatio = true
                     tableCapacity = math.max(tableCapacity, maxN)
                     if curN >= maxN then
                         inProgress = true
@@ -6979,8 +7009,10 @@ local function StartAutoSeatLoop()
             end
         end
 
-        -- 2. Pindai juga BillboardGui / SurfaceGui / ProximityPrompt terdekat dari cache (hemat 100x dibanding scan seluruh workspace!)
-        if not inProgress then
+        -- 2. Jika model meja sendiri BELUM punya display rasio X/Y, cek HANYA display/prompt TERDEKAT (anti bocor meja sebelah!)
+        if not inProgress and not foundOwnRatio then
+            local closestGui = nil
+            local closestGuiDist = 18.5
             for _, obj in ipairs(CollectTableDisplays()) do
                 if not obj or not obj.Parent then continue end
                 if obj:IsA("ProximityPrompt") and obj.Enabled then
@@ -6993,7 +7025,7 @@ local function StartAutoSeatLoop()
                     elseif parentPart and parentPart:IsA("Model") and parentPart.PrimaryPart then
                         pPos = parentPart.PrimaryPart.Position
                     end
-                    if pPos and (pPos - seatPos).Magnitude <= 22 then
+                    if pPos and (pPos - seatPos).Magnitude <= 11 then
                         local pTxt = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
                         if ContainsSpectateText(pTxt) then
                             inProgress = true
@@ -7011,13 +7043,19 @@ local function StartAutoSeatLoop()
                     elseif adornee and adornee:IsA("Model") and adornee.PrimaryPart then
                         gPos = adornee.PrimaryPart.Position
                     end
-                    if gPos and (gPos - seatPos).Magnitude <= 44 then
-                        for _, child in ipairs(obj:GetDescendants()) do
-                            if child:IsA("TextLabel") and child.Visible then
-                                CheckTextStatus(child.Text)
-                                if inProgress then break end
-                            end
+                    if gPos then
+                        local d = (gPos - seatPos).Magnitude
+                        if d < closestGuiDist then
+                            closestGuiDist = d
+                            closestGui = obj
                         end
+                    end
+                end
+            end
+            if not inProgress and closestGui then
+                for _, child in ipairs(closestGui:GetDescendants()) do
+                    if child:IsA("TextLabel") and child.Visible then
+                        CheckTextStatus(child.Text)
                         if inProgress then break end
                     end
                 end
@@ -7035,9 +7073,11 @@ local function StartAutoSeatLoop()
         local bestMeta = nil
         local bestScore = -1e9
 
+        local avoidRoot = avoidSeat and GetSeatTableRoot(avoidSeat) or nil
         for _, seat in ipairs(allSeats) do
-            local tooCloseToAvoid = (avoidPos ~= nil) and ((seat.Position - avoidPos).Magnitude <= 26)
-            if seat ~= avoidSeat and not tooCloseToAvoid and IsValidMatchSeat(seat, ignoreAvoid, waterParts) then
+            local sameAvoidRoot = (avoidRoot ~= nil) and seat:IsDescendantOf(avoidRoot)
+            local tooCloseToAvoid = (avoidPos ~= nil) and ((seat.Position - avoidPos).Magnitude <= 16)
+            if seat ~= avoidSeat and not sameAvoidRoot and not tooCloseToAvoid and IsValidMatchSeat(seat, ignoreAvoid, waterParts) then
                 local dist = (seat.Position - rootPart.Position).Magnitude
                 if dist <= maxDist then
                     -- WAJIB lewati meja yang SUDAH MULAI (ada timer 2:29 / Spectate / Lihat Pertandingan / penuh)!
@@ -7288,12 +7328,12 @@ local function StartAutoSeatLoop()
     local function FindRowContainerForJoinButton(btn, playerGui)
         local cur = btn.Parent
         local best = cur
-        for _ = 1, 3 do
+        for _ = 1, 5 do
             if not cur or cur == playerGui or cur:IsA("ScreenGui") or cur:IsA("ScrollingFrame") then
                 break
             end
             local sz = cur:IsA("GuiObject") and cur.AbsoluteSize or nil
-            if sz and sz.Y >= 18 and sz.Y <= 185 and sz.X >= 70 then
+            if sz and sz.Y >= 18 and sz.Y <= 220 and sz.X >= 70 then
                 best = cur
                 -- Berhenti begitu menemukan baris yang sudah berisi rasio pemain X/Y
                 local hasRatio = false
@@ -7337,7 +7377,7 @@ local function StartAutoSeatLoop()
         return false
     end
 
-    local function ScanTableListEntries(playerGui)
+    local function ScanTableListEntries(playerGui, forceFresh)
         if not playerGui then return nil, false end
         local cam = workspace and workspace.CurrentCamera
         local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -7346,7 +7386,7 @@ local function StartAutoSeatLoop()
         local visibleTableRowCount = 0
         local openJoinableTables = 0
 
-        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, forceFresh == true)) do
             if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui) and typeof(obj.Text) == "string" then
                 local pos = obj.AbsolutePosition
@@ -7393,7 +7433,8 @@ local function StartAutoSeatLoop()
                             or string.find(rowText, "mejamu", 1, true)
                             or string.find(rowText, "bamboo", 1, true)
                             or string.find(rowText, "clash", 1, true)
-                            or string.find(rowText, "arena", 1, true)
+                            or string.find(rowText, "in the arena", 1, true)
+                            or string.find(rowText, "di arena", 1, true)
 
                         -- Tolak jika baris punya timer pertandingan aktif M:SS
                         if not blocked then
@@ -7477,8 +7518,8 @@ local function StartAutoSeatLoop()
             return false, nil
         end
 
-        local bestEntry, isPanelOpen = ScanTableListEntries(playerGui)
-        if not isPanelOpen and allowOpenPanel and (os.clock() - lastTableListToggleAt) >= 2.5 then
+        local bestEntry, isPanelOpen = ScanTableListEntries(playerGui, true)
+        if not isPanelOpen and allowOpenPanel and (os.clock() - lastTableListToggleAt) >= 2.0 then
             local toggleBtn = FindTableListToggleButton(playerGui)
             if toggleBtn then
                 lastTableListToggleAt = os.clock()
@@ -7488,7 +7529,7 @@ local function StartAutoSeatLoop()
                 if IsDestroyed or not AutoSeatEnabled or humanoid.Sit then
                     return humanoid.Sit == true, nil
                 end
-                bestEntry, isPanelOpen = ScanTableListEntries(playerGui)
+                bestEntry, isPanelOpen = ScanTableListEntries(playerGui, true)
             end
         end
 
@@ -7690,7 +7731,7 @@ local function StartAutoSeatLoop()
         if IsActiveMatchUiVisible(playerGui) then
             return true
         end
-        local recentActivity = ((os.clock() - (SleepStats.ActiveTurnAt or 0)) <= 28)
+        local recentActivity = (SleepStats.ActiveTurnAt or 0) > 0 and ((os.clock() - SleepStats.ActiveTurnAt) <= 28)
         if recentActivity then
             return true
         end
@@ -7699,8 +7740,8 @@ local function StartAutoSeatLoop()
                 return true
             end
             if curSeat then
-                local inProg = InspectTableStatus(curSeat)
-                if inProg then
+                local inProg, _, isOpenLobby = InspectTableStatus(curSeat)
+                if inProg and not isOpenLobby then
                     return true
                 end
             end
@@ -8239,8 +8280,12 @@ local function StartAutoSeatLoop()
                         wasSeated = true
                         seatedSince = os.clock()
                         peekedTableListInSeat = false
-                        if not matchLocked then
+                        local activeUiNow = IsActiveMatchUiVisible(playerGui) or votingOrStarting
+                        if not activeUiNow then
+                            -- Kursi baru untuk menunggu: bersihkan sisa ActiveTurnAt match lama agar tidak salah kunci!
+                            SleepStats.ActiveTurnAt = 0
                             matchStartedInSeat = false
+                            matchLocked = false
                             CurrentMatchRound = 1
                             PromptTurnCount = 0
                             Attrition.LockedSuffix = ""
@@ -8260,8 +8305,8 @@ local function StartAutoSeatLoop()
                         end
                     end
 
-                    -- Kunci matchStartedInSeat segera bila ada tanda pertandingan aktif (ronde, prompt, timer meja, kata terpakai)
-                    if matchLocked then
+                    -- Kunci matchStartedInSeat HANYA dari sinyal pertandingan nyata (UI aktif / prompt / ronde / kata terpakai)
+                    if IsActiveMatchUiVisible(playerGui) or PromptTurnCount > 0 or CurrentMatchRound > 1 or MatchUsedCount > 0 then
                         matchStartedInSeat = true
                     end
 
@@ -8298,15 +8343,16 @@ local function StartAutoSeatLoop()
                     end
 
                     -- INSTANT TABLE UPGRADE (TANPA TUNGGU 1 MENIT!):
-                    -- Jika sedang duduk menunggu (BELUM main, bukan matchLocked/voting) sendirian atau berdua di meja lebih besar,
-                    -- lalu ada meja 1vs1 terbuka (atau meja prioritas lebih tinggi ada pemain), langsung LEAVE & klik JOIN via Table List kiri atas!
+                    -- Jika sedang duduk menunggu (BELUM main, bukan matchLocked/voting) di meja kosong / 4P / Tim / 8P,
+                    -- lalu ada meja lain yang terbuka & SUDAH ada orangnya (prioritas 1v1 > 3P > 4P > Tim > 8P),
+                    -- LANGSUNG klik Leave & klik Join ke meja tersebut via Table List kiri atas!
                     local didInstantUpgrade = false
                     if AutoSeatEnabled and not matchStartedInSeat and not matchLocked and not votingOrStarting
                         and not IsAutoTyping and not HasActiveGameInput(playerGui)
                         and (humanoid.Sit or humanoid.SeatPart ~= nil)
-                        and (os.clock() - seatedSince) >= 2.2
-                        and (os.clock() - lastUpgradeHopAt) >= 4.5
-                        and (os.clock() - lastUpgradeScanAt) >= 1.8 then
+                        and (os.clock() - seatedSince) >= 1.2
+                        and (os.clock() - lastUpgradeHopAt) >= 3.5
+                        and (os.clock() - lastUpgradeScanAt) >= 1.0 then
                         lastUpgradeScanAt = os.clock()
                         local curSeat = humanoid.SeatPart
                         local curPos = (curSeat and curSeat.Position) or rootPart.Position
@@ -8316,20 +8362,24 @@ local function StartAutoSeatLoop()
                         if curSeat then
                             local _c1, _c2
                             curInProg, curWaiting, _c1, _c2, curCap, _, curIsTeam = InspectTableStatus(curSeat)
-                            curOtherSeated, curNeighbors = CountNearbyOccupiedSeats(curSeat, allSeatsNow, 32)
+                            curOtherSeated, curNeighbors = CountNearbyOccupiedSeats(curSeat, allSeatsNow, 16)
                         end
 
                         if not curInProg then
-                            local curOthers = math.max(curOtherSeated, math.max(0, curWaiting - 1))
+                            -- Jika papan meja kita sendiri melaporkan rasio X/Y (mis. 1/4 -> curWaiting=1), gunakan itu agar 100% akurat!
+                            local curOthers = (curCap >= 2 and curWaiting >= 1)
+                                and math.max(0, curWaiting - 1)
+                                or curOtherSeated
                             local curEffCap = (curCap > 0) and curCap or (curNeighbors + 1)
                             local curTier = GetTablePriorityTier(curEffCap, curIsTeam)
                             local waitElapsed = os.clock() - seatedSince
 
-                            -- Jika sudah duduk di 1v1 berdua (2/2), JANGAN pernah pindah — match segera mulai!
-                            if not (curTier == 1 and curOthers >= 1) then
-                                local listCand, isListOpen = ScanTableListEntries(playerGui)
-                                -- Jika sedang menunggu (belum mulai) & panel Table List kiri atas tertutup, buka 1x agar bisa memantau meja 1v1 terbuka secara real-time!
-                                if not isListOpen and not peekedTableListInSeat and waitElapsed >= 3.5 then
+                            -- Jika meja kita SUDAH PENUH (mis. 2/2 di 1v1, 3/3, 4/4), JANGAN keluar — match segera mulai!
+                            local curTableFull = (curEffCap >= 2 and (curOthers + 1) >= curEffCap)
+                            if not curTableFull and not (curTier == 1 and curOthers >= 1) then
+                                local listCand, isListOpen = ScanTableListEntries(playerGui, true)
+                                -- Jika sedang menunggu (belum mulai) & panel Table List kiri atas tertutup, buka 1x agar bisa memantau meja terbuka secara real-time!
+                                if not isListOpen and not peekedTableListInSeat and waitElapsed >= 1.8 then
                                     local toggleBtn = FindTableListToggleButton(playerGui)
                                     if toggleBtn then
                                         peekedTableListInSeat = true
@@ -8337,7 +8387,7 @@ local function StartAutoSeatLoop()
                                         ClickJoinButton(toggleBtn)
                                         task.wait(0.35)
                                         if not IsDestroyed then
-                                            listCand, isListOpen = ScanTableListEntries(playerGui)
+                                            listCand, isListOpen = ScanTableListEntries(playerGui, true)
                                         end
                                     end
                                 end
@@ -8351,20 +8401,17 @@ local function StartAutoSeatLoop()
 
                                 local shouldHop = false
                                 if bestCand then
-                                    -- 1. Ada meja 1vs1 terbuka yang sudah ada lawan (1/2)! Langsung pindah jika kita sendirian ATAU di meja lebih besar!
-                                    if bestCand.tier == 1 and bestCand.waiting >= 1 and (curOthers == 0 or curTier > 1) then
+                                    -- 1. Kita duduk SENDIRIAN -> langsung pindah ke meja terbuka mana pun yang SUDAH ada orangnya (1v1/3P/4P/Tim langsung, 8P tunggu 3 dtk)!
+                                    if curOthers == 0 and bestCand.waiting >= 1 and (bestCand.tier <= 4 or waitElapsed >= 3.0) then
                                         shouldHop = true
-                                    -- 2. Kita duduk SENDIRIAN -> langsung pindah jika ada meja 1v1 / 3P / 4P / Tim yang sudah ada pemain menunggu!
-                                    elseif curOthers == 0 and bestCand.waiting >= 1 and bestCand.tier <= 4 then
+                                    -- 2. Ada meja prioritas LEBIH TINGGI yang sudah ada orangnya (mis. kita di 4P/Tim/8P, muncul 1v1 1/2 atau 3P 1/3-2/3)!
+                                    elseif bestCand.waiting >= 1 and bestCand.tier < curTier then
                                         shouldHop = true
-                                    -- 3. Kita di meja Tim / Besar 8 orang (sendirian atau berdua) -> langsung pindah jika ada 1v1 / 3P ada pemain!
-                                    elseif curTier >= 4 and curOthers <= 1 and bestCand.waiting >= 1 and bestCand.tier <= 2 then
+                                    -- 3. Di kelas ukuran meja yang sama (mis. kita 1/4 atau 2/4 di 4P), ada meja lain yang LEBIH RAMAI (mis. 2/4 atau 3/4) biar cepat mulai!
+                                    elseif bestCand.waiting >= 1 and bestCand.tier == curTier and bestCand.waiting > curOthers then
                                         shouldHop = true
-                                    -- 4. Meja besar 8 orang (opsi terakhir) hanya di-hop jika sudah sendirian >= 12 detik & tak ada 1v1/3P/4P
-                                    elseif curOthers == 0 and bestCand.waiting >= 1 and bestCand.tier == 5 and waitElapsed >= 12 then
-                                        shouldHop = true
-                                    -- 5. Jika kita sendirian di meja besar/tim >= 6 detik & ada meja kosong 1v1 (0/2), pindah ke 1v1
-                                    elseif curOthers == 0 and curTier >= 4 and bestCand.tier == 1 and waitElapsed >= 6 then
+                                    -- 4. Jika kita sendirian di meja besar/4P/Tim >= 5 detik & ada meja kosong 1v1 (0/2), pindah ke 1v1
+                                    elseif curOthers == 0 and curTier >= 3 and bestCand.tier == 1 and waitElapsed >= 5.0 then
                                         shouldHop = true
                                     end
                                 end
@@ -8372,23 +8419,33 @@ local function StartAutoSeatLoop()
                                 if shouldHop and bestCand then
                                     didInstantUpgrade = true
                                     lastUpgradeHopAt = os.clock()
-                                    MarkTableAvoided(curPos, 20)
+                                    SleepStats.ActiveTurnAt = 0
+                                    MarkTableAvoided(curPos, 25)
                                     SetStatus("Upgrade meja -> " .. bestCand.label .. " • Leave...", COLORS.SEAT_TEXT)
 
                                     local clickedLeave = FindAndClickLeaveButton(playerGui)
-                                    task.wait(0.45)
-                                    if not IsDestroyed and (humanoid.Sit or humanoid.SeatPart ~= nil) then
-                                        if not clickedLeave then
-                                            FindAndClickLeaveButton(playerGui)
+                                    for step = 1, 8 do
+                                        task.wait(0.15)
+                                        if IsDestroyed or (not humanoid.Sit and humanoid.SeatPart == nil) then
+                                            break
                                         end
-                                        humanoid.Jump = true
-                                        task.wait(0.35)
+                                        if step == 3 then
+                                            if not clickedLeave then
+                                                FindAndClickLeaveButton(playerGui)
+                                            end
+                                            humanoid.Sit = false
+                                            humanoid.Jump = true
+                                        elseif step == 6 then
+                                            humanoid.Sit = false
+                                            humanoid.Jump = true
+                                        end
                                     end
 
-                                    if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit
+                                    if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and humanoid.SeatPart == nil
                                         and not IsInActiveMatchLock(playerGui, false, nil, false) then
                                         wasSeated = false
                                         unseatedSince = os.clock()
+                                        task.wait(0.15)
                                         -- Prioritas utama: buka Table List kiri atas & langsung klik Join untuk meja target!
                                         local joinedViaList = TryJoinBestFromTableList(playerGui, humanoid, true, false)
                                         if not joinedViaList and not humanoid.Sit and not IsDestroyed
@@ -8453,6 +8510,7 @@ local function StartAutoSeatLoop()
                 else
                     if wasSeated then
                         wasSeated = false
+                        SleepStats.ActiveTurnAt = 0
                         if matchStartedInSeat then
                             SleepStats.Matches += 1
                         end

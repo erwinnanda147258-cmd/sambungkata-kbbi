@@ -207,6 +207,7 @@ local Survival = {
         rf  = { "rfid", "rfa", "rfi", "rfis", "rfik", "rfan", "rfon" },
         ns  = { "nsaid", "nsi", "nsia", "nsan", "nsis", "nsor", "nsur", "nsik" },
         ks  = { "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil", "ksilosa", "ksilografi", "ksenofobia" },
+        ly  = { "lynx", "lyon", "lyra", "lyme", "lychee", "lycopene", "lyre", "lyric", "lymph", "lysis", "lyceum", "lynch", "lysimeter", "lycanthrope" },
     },
     AfterVowel = {
         "s", "n", "r", "t", "k", "l", "m", "p", "h",
@@ -255,14 +256,15 @@ local ScanActiveQuestsFromPlayerGui -- Forward declaration
 local PrecomputeForPrefix           -- Forward declaration
 local HOARD_CANDIDATE_2 = {
     ["if"] = true, ["ks"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true,
+    ["ly"] = true, ["sy"] = true,
     ["ue"] = true, ["uo"] = true, ["ea"] = true, ["iu"] = true, ["oa"] = true, ["oe"] = true,
 }
 local ATTRITION_ELIGIBLE = {
     -- Fokus pada jebakan NYATA (tidak fallback ke huruf mudah S/T/M/N/D):
     ["if"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true, ["ks"] = true,
-    ["rf"] = true, ["lf"] = true, ["tz"] = true, ["sy"] = true,
+    ["ly"] = true, ["rf"] = true, ["lf"] = true, ["tz"] = true, ["sy"] = true,
     ["ue"] = true, ["uo"] = true, ["ea"] = true, ["iu"] = true,
-    ["oa"] = true, ["oe"] = true, ["x"] = true, ["z"] = true, ["f"] = true,
+    ["oa"] = true, ["oe"] = true, ["x"] = true, ["z"] = true, ["f"] = true, ["y"] = true,
 }
 local RARE_LAST_CHAR_BONUS = {
     -- Bonus besar untuk 1 huruf terakhir langka (aman & mematikan meski game fallback ke 1 huruf!)
@@ -689,6 +691,7 @@ local PRIORITY_1_SUFFIXES = {
     { suffix = "uf", score = 150 },
     { suffix = "iz", score = 149 },
     { suffix = "uz", score = 148 },
+    { suffix = "ly", score = 147 },
     { suffix = "ks", score = 146 },
     -- 2. UJUNG 1-HURUF SUPER LANGKA: tetap mematikan walau mode 1-huruf atau server fallback!
     { suffix = "x",  score = 144 },
@@ -772,6 +775,7 @@ TARGET_COUNTER_RANK = {
     ["iftirasy"] = 6, ["ifa"] = 7, ["ifaa"] = 8, ["ifut"] = 9,
     ["ksi"] = 1, ["ksatria"] = 2, ["ksilem"] = 3, ["ksilofon"] = 4,
     ["ksenon"] = 5, ["kserofit"] = 6, ["ksantofil"] = 7,
+    ["lynx"] = 1, ["lyon"] = 2,
 }
 
 -- Lema tambahan KBBI VI (khusus -if/-rf/-nt & counter if-): tetap dipakai, tapi kata KBBI V diprioritaskan +6 dulu.

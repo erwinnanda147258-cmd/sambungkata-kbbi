@@ -6,12 +6,24 @@
     ============================================================================
 ]]
 
--- // 0. ANTI-DUPLICATE & MEMORY LEAK CLEANUP //
+-- // 0. ANTI-DUPLICATE & MEMORY LEAK CLEANUP + AUTOEXEC BOOT GUARD //
 if _G.SambungKataKillerCleanup then
-    pcall(_G.SambungKataKillerCleanup)
+    pcall(_G.SambungKataKillerCleanup, true)
+end
+
+if not game:IsLoaded() then
+    pcall(function()
+        game.Loaded:Wait()
+    end)
 end
 
 local Players = game:GetService("Players")
+do
+    local waitStart = os.clock()
+    while not Players.LocalPlayer and (os.clock() - waitStart) < 30 do
+        task.wait(0.2)
+    end
+end
 local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -62,7 +74,7 @@ local CONFIG = {
     FILTER_HEIGHT = 22,
     QUICKBAR_HEIGHT = 30,
     COMPACT_HEIGHT = 94,       -- Mode default: Compact (sudah termasuk baris counter SISA AWALAN)
-    EXPANDED_HEIGHT = 304,     -- Mode expand (+): Chip filter instan + full 15 rekomendasi + footer
+    EXPANDED_HEIGHT = 284,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
     AUTO_DETECT_INTERVAL = 0.28,
     MAX_AUTO_RETRIES_PER_TURN = 6, -- Otomatis coba hingga 6 kata berikutnya jika ditolak game (lebih cepat & aman di Ranked)
     ANTI_AFK_MIN_INTERVAL = 12,    -- Detak anti-AFK lebih cepat agar tidak terdeteksi AFK in-game
@@ -207,32 +219,6 @@ local Survival = {
         rf  = { "rfid", "rfa", "rfi", "rfis", "rfik", "rfan", "rfon" },
         ns  = { "nsaid", "nsi", "nsia", "nsan", "nsis", "nsor", "nsur", "nsik" },
         ks  = { "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil", "ksilosa", "ksilografi", "ksenofobia" },
-        ly  = { "lynx", "lyon", "lyra", "lyme", "lychee", "lycopene", "lyre", "lyric", "lymph", "lysis", "lyceum", "lynch", "lysimeter", "lycanthrope" },
-        cy  = { "cyber", "cycle", "cyborg", "cylinder", "cymbal", "cyclone", "cyan", "cypress", "cynic", "cyst" },
-        gy  = { "gym", "gypsum", "gyro", "gyrate", "gypsy", "gyrus" },
-        py  = { "python", "pyramid", "pyro", "pyrite", "pylon", "pyre", "pyrenees", "pythagoras" },
-        ry  = { "rye", "ryokan", "ryukyu" },
-        ty  = { "tycoon", "type", "typhoon", "typical", "tyrant", "tyre", "tyrannosaurus" },
-        vy  = { "vying", "vyse" },
-        wy  = { "wyvern", "wyoming", "wych" },
-        xy  = { "xylem", "xylophone", "xylene", "xylograph" },
-        zy  = { "zygote", "zymase", "zydeco", "zygoma" },
-        ax  = { "axis", "axiom", "axle", "axon", "axolotl", "axilla" },
-        ex  = { "exit", "extra", "exam", "exact", "exile", "exotic", "export", "exodus", "expor" },
-        ix  = { "ixora", "ixia", "ixodes" },
-        ox  = { "oxide", "oxygen", "oxymoron", "oxford", "oxalis" },
-        ux  = { "uxorious", "uxor" },
-        yx  = { "yxis", "yxor" },
-        ie  = { "iets", "ieuan", "ieper" },
-        tz  = { "tzar", "tzatziki", "tzarina" },
-        nd  = { "ndoro", "nduk", "ndableg", "ndeso", "ndalu" },
-        tt  = { "ttd", "ttg", "tti", "ttm" },
-        pf  = { "pfennig", "pfeffer", "pfalz" },
-        sq  = { "squad", "square", "squash", "squid", "squire", "squat" },
-        sv  = { "svalbard", "svedberg", "svelte" },
-        wh  = { "whale", "wheat", "wheel", "whisky", "whiskey", "white", "whistle", "wharf" },
-        wr  = { "wrap", "wrath", "wreath", "wreck", "wren", "wrench", "wrist", "write", "wrong" },
-        bm  = { "bmx", "bmkg", "bmn", "bmt" },
     },
     AfterVowel = {
         "s", "n", "r", "t", "k", "l", "m", "p", "h",
@@ -281,15 +267,14 @@ local ScanActiveQuestsFromPlayerGui -- Forward declaration
 local PrecomputeForPrefix           -- Forward declaration
 local HOARD_CANDIDATE_2 = {
     ["if"] = true, ["ks"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true,
-    ["ly"] = true, ["sy"] = true,
     ["ue"] = true, ["uo"] = true, ["ea"] = true, ["iu"] = true, ["oa"] = true, ["oe"] = true,
 }
 local ATTRITION_ELIGIBLE = {
     -- Fokus pada jebakan NYATA (tidak fallback ke huruf mudah S/T/M/N/D):
     ["if"] = true, ["uf"] = true, ["iz"] = true, ["uz"] = true, ["ks"] = true,
-    ["ly"] = true, ["rf"] = true, ["lf"] = true, ["tz"] = true, ["sy"] = true,
+    ["rf"] = true, ["lf"] = true, ["tz"] = true, ["sy"] = true,
     ["ue"] = true, ["uo"] = true, ["ea"] = true, ["iu"] = true,
-    ["oa"] = true, ["oe"] = true, ["x"] = true, ["z"] = true, ["f"] = true, ["y"] = true,
+    ["oa"] = true, ["oe"] = true, ["x"] = true, ["z"] = true, ["f"] = true,
 }
 local RARE_LAST_CHAR_BONUS = {
     -- Bonus besar untuk 1 huruf terakhir langka (aman & mematikan meski game fallback ke 1 huruf!)
@@ -323,18 +308,14 @@ local ProEngine = {
         LastActiveTableCount = 99,
         LastHopAttemptAt = 0,
         LastReason = "",
+        LastTargetServerId = "",
+        FailedServerIds = {},
+        PendingAutoResume = false,
         IsMatchLocked = nil,
+        ClickPlayButton = nil,
+        TryJoinViaServerPanel = nil,
     },
     SettingsUI = { Open = false },
-    FilterChip = "ALL", -- "ALL" | "SHORT" (3-5 hrf) | "LONG" (10+ hrf) | "RARE" (ujung X/Q/Z/F/Y/V/W)
-    Attack = {
-        Enabled = false,
-        Mode = "AUTO", -- "AUTO" (kunci otomatis 1 akhiran maut) atau preset ("if","ks","x","z","f","y","uf","iz","uz","sy")
-        LockedSuffix = "",
-        Presets = { "AUTO", "if", "ks", "x", "z", "f", "y", "uf", "iz", "sy" },
-        AutoPool = { "if", "ks", "uf", "iz", "uz", "x", "z", "f", "sy", "y" },
-    },
-    Actions = {},
     Perf = {
         GuiInst = nil,
         GuiDesc = nil,
@@ -725,7 +706,6 @@ local PRIORITY_1_SUFFIXES = {
     { suffix = "uf", score = 150 },
     { suffix = "iz", score = 149 },
     { suffix = "uz", score = 148 },
-    { suffix = "ly", score = 147 },
     { suffix = "ks", score = 146 },
     -- 2. UJUNG 1-HURUF SUPER LANGKA: tetap mematikan walau mode 1-huruf atau server fallback!
     { suffix = "x",  score = 144 },
@@ -809,11 +789,6 @@ TARGET_COUNTER_RANK = {
     ["iftirasy"] = 6, ["ifa"] = 7, ["ifaa"] = 8, ["ifut"] = 9,
     ["ksi"] = 1, ["ksatria"] = 2, ["ksilem"] = 3, ["ksilofon"] = 4,
     ["ksenon"] = 5, ["kserofit"] = 6, ["ksantofil"] = 7,
-    ["lynx"] = 1, ["lyon"] = 2,
-    ["tsunami"] = 1, ["tsar"] = 2, ["tsetse"] = 3,
-    ["ptialin"] = 1, ["ptosis"] = 2, ["ptomaina"] = 3, ["pteridofita"] = 4,
-    ["pneumonia"] = 1, ["pneumatik"] = 2, ["pneumologi"] = 3, ["pneumonitis"] = 4,
-    ["mbak"] = 1, ["mbah"] = 2, ["mbakyu"] = 3, ["mbok"] = 4, ["mbeling"] = 5,
 }
 
 -- Lema tambahan KBBI VI (khusus -if/-rf/-nt & counter if-): tetap dipakai, tapi kata KBBI V diprioritaskan +6 dulu.
@@ -1109,13 +1084,6 @@ KBBI_VERIFIED_EXTRAS = {
     "festif", "fugitif", "kombatif", "kombinatif", "konfirmatif", "konsolidatif",
     "motivatif", "natif", "obligatif", "prohibitif", "proliferatif", "propagatif",
     "reversif", "rotatif", "simulatif", "subjungtif", "volatif",
-    -- Counter awalan 2-huruf langka KBBI V/VI resmi (ts-, pt-, pn-, mb-, gn-, mn-, sf-, zw-)
-    "tsunami", "tsar", "tsetse",
-    "ptialin", "ptomaina", "ptosis", "pteridofita",
-    "pneumonia", "pneumatik", "pneumatika", "pneumatofor", "pneumatofos",
-    "pneumokoniosis", "pneumologi", "pneumonitis",
-    "mbak", "mbah", "mbakyu", "mbok", "mbeling",
-    "gnosis", "gneis", "mnemonik", "sfingter", "sferoid", "sfera", "zwiterion",
 }
 
 EndsWith = function(str, suffix)
@@ -1335,7 +1303,7 @@ end
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -288, 1, 0)
+TitleLabel.Size = UDim2.new(1, -284, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -1369,13 +1337,13 @@ do
         return btn
     end
 
-    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -268, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -237, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ProEngine.Attack.Btn = CreateHeaderButton("AttackBtn", "SRG", 30, -204, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -171, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
-    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -136, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
-    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -103, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ProEngine.SettingsUI.Btn = CreateHeaderButton("CfgBtn", "CFG", 24, -70, COLORS.BG_SURFACE, COLORS.CUSTOM_TEXT)
+    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -262, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -232, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -199, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
+    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -164, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
+    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -131, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ResetBtn = CreateHeaderButton("ResetBtn", "RST", 26, -98, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
+    ProEngine.SettingsUI.Btn = CreateHeaderButton("CfgBtn", "CFG", 24, -69, COLORS.BG_SURFACE, COLORS.CUSTOM_TEXT)
     ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
     CloseBtn = CreateHeaderButton("CloseBtn", "X", 18, -22, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 end
@@ -1590,120 +1558,6 @@ CounterLabel.TextXAlignment = Enum.TextXAlignment.Left
 CounterLabel.TextTruncate = Enum.TextTruncate.AtEnd
 CounterLabel.Parent = MainFrame
 
--- // 4C2B. BAR MODE SERANG (1-KLIK KUNCI AKHIRAN SAMA: AUTO | IF | KS | X | Z | F | Y | UF | IZ | SY) //
-do
-    local atkBar = Instance.new("Frame")
-    atkBar.Name = "AttackBar"
-    atkBar.Size = UDim2.new(1, -12, 0, 19)
-    atkBar.Position = UDim2.new(0, 6, 0, CONFIG.COMPACT_HEIGHT - 2)
-    atkBar.BackgroundTransparency = 1
-    atkBar.Visible = false
-    atkBar.Parent = MainFrame
-
-    local atkLayout = Instance.new("UIListLayout")
-    atkLayout.FillDirection = Enum.FillDirection.Horizontal
-    atkLayout.Padding = UDim.new(0, 2)
-    atkLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    atkLayout.Parent = atkBar
-
-    local atkBtns = {}
-    local presets = ProEngine.Attack.Presets
-    local countP = #presets
-    for idx, pVal in ipairs(presets) do
-        local isAuto = (pVal == "AUTO")
-        local b = Instance.new("TextButton")
-        b.Name = "Atk_" .. pVal
-        b.Size = UDim2.new(isAuto and 0.14 or ((1 - 0.14) / (countP - 1)), -2, 1, 0)
-        b.LayoutOrder = idx
-        b.BackgroundColor3 = COLORS.BG_SURFACE
-        b.BorderSizePixel = 0
-        b.AutoButtonColor = false
-        b.Font = Enum.Font.GothamBold
-        b.Text = isAuto and "AUTO" or string.upper(pVal)
-        b.TextColor3 = COLORS.TEXT_MUTED
-        b.TextSize = 8
-        b.Parent = atkBar
-
-        local bc = Instance.new("UICorner")
-        bc.CornerRadius = UDim.new(0, 4)
-        bc.Parent = b
-
-        local bs = Instance.new("UIStroke")
-        bs.Color = COLORS.BORDER
-        bs.Thickness = 1
-        bs.Transparency = 0.55
-        bs.Parent = b
-
-        table.insert(atkBtns, { val = pVal, btn = b, stroke = bs })
-        TrackConnection(b.MouseButton1Click:Connect(function()
-            ProEngine.Attack.Enabled = true
-            ProEngine.Attack.Mode = pVal
-            if pVal == "AUTO" then
-                ProEngine.Attack.LockedSuffix = ""
-            else
-                ProEngine.Attack.LockedSuffix = pVal
-            end
-            if ProEngine.Actions.OnAttackChanged then
-                ProEngine.Actions.OnAttackChanged(true)
-            end
-        end))
-    end
-
-    ProEngine.Attack.Bar = atkBar
-    ProEngine.Attack.RefreshUI = function()
-        local on = ProEngine.Attack.Enabled == true
-        local activeSuf = (ProEngine.Attack.Mode == "AUTO")
-            and ProEngine.Attack.LockedSuffix
-            or ProEngine.Attack.Mode
-        local btn = ProEngine.Attack.Btn
-        if btn and btn.Parent then
-            if on then
-                btn.BackgroundColor3 = COLORS.KO_BG
-                btn.TextColor3 = COLORS.KO_TEXT
-                btn.Text = (activeSuf and #activeSuf > 0) and ("S:" .. string.upper(activeSuf)) or "SRG"
-            else
-                btn.BackgroundColor3 = COLORS.BG_SURFACE
-                btn.TextColor3 = COLORS.TEXT_MUTED
-                btn.Text = "SRG"
-            end
-        end
-        for _, item in ipairs(atkBtns) do
-            local isSelected = on and (ProEngine.Attack.Mode == item.val)
-            local isAutoLocked = on and (ProEngine.Attack.Mode == "AUTO")
-                and (ProEngine.Attack.LockedSuffix == item.val)
-                and (item.val ~= "AUTO")
-            if isSelected then
-                item.btn.BackgroundColor3 = COLORS.KO_BG
-                item.btn.TextColor3 = COLORS.KO_TEXT
-                item.stroke.Color = COLORS.KO_STROKE
-                item.stroke.Transparency = 0.15
-            elseif isAutoLocked then
-                item.btn.BackgroundColor3 = COLORS.CUSTOM_BG
-                item.btn.TextColor3 = COLORS.CUSTOM_TEXT
-                item.stroke.Color = COLORS.CUSTOM_STROKE
-                item.stroke.Transparency = 0.2
-            else
-                item.btn.BackgroundColor3 = COLORS.BG_SURFACE
-                item.btn.TextColor3 = COLORS.TEXT_MUTED
-                item.stroke.Color = COLORS.BORDER
-                item.stroke.Transparency = 0.55
-            end
-        end
-    end
-
-    TrackConnection(ProEngine.Attack.Btn.MouseButton1Click:Connect(function()
-        ProEngine.Attack.Enabled = not ProEngine.Attack.Enabled
-        if ProEngine.Attack.Enabled and ProEngine.Attack.Mode ~= "AUTO" then
-            ProEngine.Attack.LockedSuffix = ProEngine.Attack.Mode
-        elseif not ProEngine.Attack.Enabled and ProEngine.Attack.Mode == "AUTO" then
-            ProEngine.Attack.LockedSuffix = ""
-        end
-        if ProEngine.Actions.OnAttackChanged then
-            ProEngine.Actions.OnAttackChanged(true)
-        end
-    end))
-end
-
 -- // 4C3. OVERLAY MODE TIDUR (LAYAR HITAM HEMAT BATERAI, TIDAK MENGHALANGI KLIK OTOMATIS KE GAME) //
 local SleepOverlay = Instance.new("Frame")
 SleepOverlay.Name = "SleepOverlay"
@@ -1730,7 +1584,7 @@ SleepInfoLabel.TextWrapped = true
 SleepInfoLabel.ZIndex = 0
 SleepInfoLabel.Parent = SleepOverlay
 
--- // 4D. EXPANDED BODY (OPSIONAL SAAT TEKAN '+': CHIP FILTER INSTAN + FULL 15 KATA + FOOTER) //
+-- // 4D. EXPANDED BODY (OPSIONAL SAAT TEKAN '+': FULL 15 KATA + FOOTER) //
 local ExpandedBody = Instance.new("Frame")
 ExpandedBody.Name = "ExpandedBody"
 ExpandedBody.Size = UDim2.new(1, 0, 1, -CONFIG.COMPACT_HEIGHT)
@@ -1738,28 +1592,6 @@ ExpandedBody.Position = UDim2.new(0, 0, 0, CONFIG.COMPACT_HEIGHT)
 ExpandedBody.BackgroundTransparency = 1
 ExpandedBody.Visible = false
 ExpandedBody.Parent = MainFrame
-
-ProEngine.Attack.UpdateLayout = function(animate)
-    local extraH = ProEngine.Attack.Enabled and 22 or 0
-    if ProEngine.Attack.Bar then
-        ProEngine.Attack.Bar.Visible = ProEngine.Attack.Enabled == true
-    end
-    ExpandedBody.Position = UDim2.new(0, 0, 0, CONFIG.COMPACT_HEIGHT + extraH)
-    ExpandedBody.Size = UDim2.new(1, 0, 1, -(CONFIG.COMPACT_HEIGHT + extraH))
-    local baseH = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
-    local targetSize = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, baseH + extraH)
-    if animate then
-        TweenService:Create(MainFrame, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-            Size = targetSize,
-        }):Play()
-    else
-        MainFrame.Size = targetSize
-    end
-    if ProEngine.SettingsUI and ProEngine.SettingsUI.Open and ProEngine.SettingsUI.Panel then
-        local mp = MainFrame.AbsolutePosition
-        ProEngine.SettingsUI.Panel.Position = UDim2.new(0, mp.X, 0, mp.Y + baseH + extraH + 6)
-    end
-end
 
 do
     local ExpandDivider = Instance.new("Frame")
@@ -1769,101 +1601,12 @@ do
     ExpandDivider.BackgroundTransparency = 0.55
     ExpandDivider.BorderSizePixel = 0
     ExpandDivider.Parent = ExpandedBody
-
-    -- Bar Chip Filter Instan (ALL | 3-5 HRF | 10+ HRF | X/Z/F/Y)
-    local chipBar = Instance.new("Frame")
-    chipBar.Name = "ChipBar"
-    chipBar.Size = UDim2.new(1, -12, 0, 17)
-    chipBar.Position = UDim2.new(0, 6, 0, 4)
-    chipBar.BackgroundTransparency = 1
-    chipBar.Parent = ExpandedBody
-
-    local chipLayout = Instance.new("UIListLayout")
-    chipLayout.FillDirection = Enum.FillDirection.Horizontal
-    chipLayout.Padding = UDim.new(0, 4)
-    chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    chipLayout.Parent = chipBar
-
-    local chipDefs = {
-        { id = "ALL",   label = "SEMUA",   w = 0.22 },
-        { id = "SHORT", label = "3-5 HRF", w = 0.25 },
-        { id = "LONG",  label = "10+ HRF", w = 0.25 },
-        { id = "RARE",  label = "X/Z/F/Y", w = 0.28 },
-    }
-    local chipButtons = {}
-    local function RefreshChipStyles()
-        for _, item in ipairs(chipButtons) do
-            local active = (ProEngine.FilterChip == item.id)
-            if active then
-                if item.id == "RARE" then
-                    item.btn.BackgroundColor3 = COLORS.BRUTAL_BG
-                    item.btn.TextColor3 = COLORS.BRUTAL_TEXT
-                    item.stroke.Color = COLORS.BRUTAL_STROKE
-                elseif item.id == "LONG" then
-                    item.btn.BackgroundColor3 = COLORS.CUSTOM_BG
-                    item.btn.TextColor3 = COLORS.CUSTOM_TEXT
-                    item.stroke.Color = COLORS.CUSTOM_STROKE
-                elseif item.id == "SHORT" then
-                    item.btn.BackgroundColor3 = COLORS.CASUAL_BG
-                    item.btn.TextColor3 = COLORS.CASUAL_TEXT
-                    item.stroke.Color = COLORS.CASUAL_STROKE
-                else
-                    item.btn.BackgroundColor3 = COLORS.ACCENT_DARK
-                    item.btn.TextColor3 = COLORS.ACCENT_TEXT
-                    item.stroke.Color = COLORS.ACCENT
-                end
-                item.stroke.Transparency = 0.2
-            else
-                item.btn.BackgroundColor3 = COLORS.BG_SURFACE
-                item.btn.TextColor3 = COLORS.TEXT_MUTED
-                item.stroke.Color = COLORS.BORDER
-                item.stroke.Transparency = 0.55
-            end
-        end
-    end
-
-    for idx, def in ipairs(chipDefs) do
-        local cBtn = Instance.new("TextButton")
-        cBtn.Name = "Chip_" .. def.id
-        cBtn.Size = UDim2.new(def.w, -3, 1, 0)
-        cBtn.LayoutOrder = idx
-        cBtn.BackgroundColor3 = COLORS.BG_SURFACE
-        cBtn.BorderSizePixel = 0
-        cBtn.AutoButtonColor = false
-        cBtn.Font = Enum.Font.GothamBold
-        cBtn.Text = def.label
-        cBtn.TextColor3 = COLORS.TEXT_MUTED
-        cBtn.TextSize = 8
-        cBtn.Parent = chipBar
-
-        local cc = Instance.new("UICorner")
-        cc.CornerRadius = UDim.new(0, 4)
-        cc.Parent = cBtn
-
-        local cs = Instance.new("UIStroke")
-        cs.Color = COLORS.BORDER
-        cs.Thickness = 1
-        cs.Transparency = 0.55
-        cs.Parent = cBtn
-
-        table.insert(chipButtons, { id = def.id, btn = cBtn, stroke = cs })
-        TrackConnection(cBtn.MouseButton1Click:Connect(function()
-            local nextChip = (ProEngine.FilterChip == def.id and def.id ~= "ALL") and "ALL" or def.id
-            ProEngine.FilterChip = nextChip
-            RefreshChipStyles()
-            if ProEngine.Actions.OnFilterChipChanged then
-                ProEngine.Actions.OnFilterChipChanged(nextChip)
-            end
-        end))
-    end
-    ProEngine.Actions.RefreshChipStyles = RefreshChipStyles
-    RefreshChipStyles()
 end
 
 local HintLabel = Instance.new("TextLabel")
 HintLabel.Name = "HintLabel"
 HintLabel.Size = UDim2.new(1, -14, 0, 14)
-HintLabel.Position = UDim2.new(0, 7, 0, 23)
+HintLabel.Position = UDim2.new(0, 7, 0, 3)
 HintLabel.BackgroundTransparency = 1
 HintLabel.Font = Enum.Font.Gotham
 HintLabel.Text = "Top 15 • Isi UJG untuk target akhiran"
@@ -1875,8 +1618,8 @@ HintLabel.Parent = ExpandedBody
 
 local ResultScroll = Instance.new("ScrollingFrame")
 ResultScroll.Name = "ResultScroll"
-ResultScroll.Size = UDim2.new(1, -12, 1, -62)
-ResultScroll.Position = UDim2.new(0, 6, 0, 39)
+ResultScroll.Size = UDim2.new(1, -12, 1, -42)
+ResultScroll.Position = UDim2.new(0, 6, 0, 19)
 ResultScroll.BackgroundTransparency = 1
 ResultScroll.BorderSizePixel = 0
 ResultScroll.ScrollBarThickness = 3
@@ -1945,7 +1688,7 @@ end
 do
     local panel = Instance.new("Frame")
     panel.Name = "SettingsPanel"
-    panel.Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, 264)
+    panel.Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, 224)
     panel.Position = UDim2.new(0.5, -math.floor(CONFIG.WINDOW_WIDTH / 2), 0, CONFIG.COMPACT_HEIGHT + 12)
     panel.BackgroundColor3 = COLORS.BG_MAIN
     panel.BorderSizePixel = 0
@@ -2042,65 +1785,10 @@ do
     rsCorner.CornerRadius = UDim.new(0, 5)
     rsCorner.Parent = rstStatsBtn
 
-    -- Kartu Manajer Kamus: Learned (Kata Serapan) + Copy ke Clipboard & Clear Blacklist 1-Klik
-    local dictCard = Instance.new("Frame")
-    dictCard.Size = UDim2.new(1, -12, 0, 34)
-    dictCard.Position = UDim2.new(0, 6, 0, 64)
-    dictCard.BackgroundColor3 = COLORS.BG_SURFACE
-    dictCard.BorderSizePixel = 0
-    dictCard.ZIndex = 13
-    dictCard.Parent = panel
-    local dcCorner = Instance.new("UICorner")
-    dcCorner.CornerRadius = UDim.new(0, 6)
-    dcCorner.Parent = dictCard
-
-    local dictLbl = Instance.new("TextLabel")
-    dictLbl.Size = UDim2.new(1, -138, 1, -4)
-    dictLbl.Position = UDim2.new(0, 7, 0, 2)
-    dictLbl.BackgroundTransparency = 1
-    dictLbl.Font = Enum.Font.GothamSemibold
-    dictLbl.Text = "Serapan (Learned): 0 kata\nBlacklist (Ditolak): 0 kata"
-    dictLbl.TextColor3 = COLORS.TEXT_PRIMARY
-    dictLbl.TextSize = 9
-    dictLbl.TextXAlignment = Enum.TextXAlignment.Left
-    dictLbl.TextYAlignment = Enum.TextYAlignment.Center
-    dictLbl.ZIndex = 14
-    dictLbl.Parent = dictCard
-
-    local copyLrnBtn = Instance.new("TextButton")
-    copyLrnBtn.Size = UDim2.new(0, 62, 0, 20)
-    copyLrnBtn.Position = UDim2.new(1, -128, 0.5, -10)
-    copyLrnBtn.BackgroundColor3 = COLORS.CASUAL_BG
-    copyLrnBtn.BorderSizePixel = 0
-    copyLrnBtn.Font = Enum.Font.GothamBold
-    copyLrnBtn.Text = "Copy Lrn"
-    copyLrnBtn.TextColor3 = COLORS.CASUAL_TEXT
-    copyLrnBtn.TextSize = 8
-    copyLrnBtn.ZIndex = 14
-    copyLrnBtn.Parent = dictCard
-    local clCorner = Instance.new("UICorner")
-    clCorner.CornerRadius = UDim.new(0, 5)
-    clCorner.Parent = copyLrnBtn
-
-    local clearBlBtn = Instance.new("TextButton")
-    clearBlBtn.Size = UDim2.new(0, 60, 0, 20)
-    clearBlBtn.Position = UDim2.new(1, -63, 0.5, -10)
-    clearBlBtn.BackgroundColor3 = COLORS.USED_BG
-    clearBlBtn.BorderSizePixel = 0
-    clearBlBtn.Font = Enum.Font.GothamBold
-    clearBlBtn.Text = "Clear BL"
-    clearBlBtn.TextColor3 = COLORS.USED_TEXT
-    clearBlBtn.TextSize = 8
-    clearBlBtn.ZIndex = 14
-    clearBlBtn.Parent = dictCard
-    local cbCorner = Instance.new("UICorner")
-    cbCorner.CornerRadius = UDim.new(0, 5)
-    cbCorner.Parent = clearBlBtn
-
     -- Scroll daftar pengaturan
     local scroll = Instance.new("ScrollingFrame")
     scroll.Size = UDim2.new(1, -12, 0, 126)
-    scroll.Position = UDim2.new(0, 6, 0, 102)
+    scroll.Position = UDim2.new(0, 6, 0, 64)
     scroll.BackgroundTransparency = 1
     scroll.BorderSizePixel = 0
     scroll.ScrollBarThickness = 3
@@ -2285,47 +1973,6 @@ do
         ProEngine.Cfg.Save()
     end))
 
-    -- Baris aman Reset Riwayat Kata Terpakai (dipindah dari Header agar tidak pernah kepencet + konfirmasi 2x tap!)
-    local rstWordsRow = Instance.new("Frame")
-    rstWordsRow.Size = UDim2.new(1, -4, 0, 22)
-    rstWordsRow.BackgroundColor3 = COLORS.BG_SURFACE
-    rstWordsRow.BorderSizePixel = 0
-    rstWordsRow.LayoutOrder = 10
-    rstWordsRow.ZIndex = 14
-    rstWordsRow.Parent = scroll
-    local rwc = Instance.new("UICorner")
-    rwc.CornerRadius = UDim.new(0, 5)
-    rwc.Parent = rstWordsRow
-
-    local rwLbl = Instance.new("TextLabel")
-    rwLbl.Size = UDim2.new(1, -96, 1, 0)
-    rwLbl.Position = UDim2.new(0, 7, 0, 0)
-    rwLbl.BackgroundTransparency = 1
-    rwLbl.Font = Enum.Font.GothamMedium
-    rwLbl.Text = "Reset Kata Terpakai (2x Tap)"
-    rwLbl.TextColor3 = COLORS.USED_TEXT
-    rwLbl.TextSize = 9
-    rwLbl.TextXAlignment = Enum.TextXAlignment.Left
-    rwLbl.ZIndex = 15
-    rwLbl.Parent = rstWordsRow
-
-    ResetBtn = Instance.new("TextButton")
-    ResetBtn.Name = "ResetBtn"
-    ResetBtn.Size = UDim2.new(0, 84, 0, 16)
-    ResetBtn.Position = UDim2.new(1, -88, 0.5, -8)
-    ResetBtn.BackgroundColor3 = COLORS.USED_BG
-    ResetBtn.BorderSizePixel = 0
-    ResetBtn.AutoButtonColor = false
-    ResetBtn.Font = Enum.Font.GothamBold
-    ResetBtn.Text = "Reset (0)"
-    ResetBtn.TextColor3 = COLORS.USED_TEXT
-    ResetBtn.TextSize = 8
-    ResetBtn.ZIndex = 15
-    ResetBtn.Parent = rstWordsRow
-    local rbc = Instance.new("UICorner")
-    rbc.CornerRadius = UDim.new(0, 4)
-    rbc.Parent = ResetBtn
-
     -- Baris tombol aksi bawah (Hop Server Ramai & Reset Default)
     local hopBtn = Instance.new("TextButton")
     hopBtn.Size = UDim2.new(0.54, -8, 0, 22)
@@ -2365,8 +2012,6 @@ do
         statsLbl.Text = "Rekor: " .. ProEngine.Stats.GetWinrateText()
             .. " | Streak: " .. tostring(SleepStats.Streak) .. " (Best " .. tostring(SleepStats.BestStreak) .. ") | Srv: " .. tostring(curPlrs) .. "p\n"
             .. "Prefix Maut: " .. ProEngine.Stats.GetTopDeadPrefixes(4)
-        dictLbl.Text = "Serapan (Learned): " .. tostring(Learned.Count or 0) .. " kata\n"
-            .. "Blacklist (Ditolak): " .. tostring(RejectedCount or 0) .. " kata"
         urlBox.Text = CONFIG.SCRIPT_URL or ""
         for _, fn in ipairs(refreshers) do
             pcall(fn)
@@ -2404,28 +2049,6 @@ do
         ProEngine.Cfg.ResetDefaults()
         ProEngine.SettingsUI.Refresh()
     end))
-    TrackConnection(copyLrnBtn.MouseButton1Click:Connect(function()
-        if ProEngine.Actions.CopyLearned then
-            local n = ProEngine.Actions.CopyLearned()
-            copyLrnBtn.Text = (n and n > 0) and ("OK (" .. tostring(n) .. ")") or "Kosong"
-            task.delay(1.5, function()
-                if not IsDestroyed and copyLrnBtn and copyLrnBtn.Parent then
-                    copyLrnBtn.Text = "Copy Lrn"
-                end
-            end)
-        end
-    end))
-    TrackConnection(clearBlBtn.MouseButton1Click:Connect(function()
-        if ProEngine.Actions.ClearBlacklist then
-            local n = ProEngine.Actions.ClearBlacklist()
-            clearBlBtn.Text = "Bersih!"
-            task.delay(1.5, function()
-                if not IsDestroyed and clearBlBtn and clearBlBtn.Parent then
-                    clearBlBtn.Text = "Clear BL"
-                end
-            end)
-        end
-    end))
 end
 
 -- // 5. HELPER UI & DRAG SYSTEM (PC + MOBILE TOUCH) //
@@ -2441,10 +2064,6 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 7) == "Stealth"
         or string.sub(text, 1, 8) == "Lag/Skip"
         or string.sub(text, 1, 9) == "Blacklist"
-        or string.sub(text, 1, 7) == "Disalin"
-        or string.sub(text, 1, 6) == "Filter"
-        or string.sub(text, 1, 6) == "Serang"
-        or string.sub(text, 1, 11) == "Mode Serang"
         or string.sub(text, 1, 7) == "Mentok!"
         or string.sub(text, 1, 5) == "Serap"
         or string.sub(text, 1, 10) == "Cari kursi"
@@ -2471,11 +2090,7 @@ end
 local function UpdateUsedCounter()
     if IsDestroyed then return end
     UsedCounterLabel.Text = "Terpakai: " .. tostring(UsedCount)
-    if ResetBtn and ResetBtn.Parent then
-        ResetBtn.Text = UsedCount > 0 and ("Reset (" .. tostring(UsedCount) .. ")") or "Reset (0)"
-        ResetBtn.BackgroundColor3 = COLORS.USED_BG
-        ResetBtn.TextColor3 = COLORS.USED_TEXT
-    end
+    ResetBtn.Text = UsedCount > 0 and ("R:" .. tostring(UsedCount)) or "RST"
 end
 
 do
@@ -3370,6 +2985,12 @@ local function UpdateSuggestionsCore(rawQuery)
     ClearSearchBtn.Visible = #(rawQuery or "") > 0
     ClearSuffixBtn.Visible = #(SuffixBox.Text or "") > 0
 
+    -- Highlight visual kolom UJUNG jika sedang diisi
+    SuffixTagLbl.TextColor3 = (#cleanedSuffix > 0) and COLORS.CUSTOM_TEXT or COLORS.TEXT_MUTED
+    if not SuffixBox:IsFocused() then
+        SuffixStroke.Color = (#cleanedSuffix > 0) and COLORS.CUSTOM_STROKE or COLORS.BORDER
+    end
+
     if not IsDictionaryLoaded then
         HideQuickSlots("Database KBBI belum dimuat...")
         return {}
@@ -3384,8 +3005,7 @@ local function UpdateSuggestionsCore(rawQuery)
     local stealthForceCasual = CONFIG.STEALTH_AUTO_CASUAL
         and ProEngine.IsStealthActive()
         and not TurnTimerState.IsPanic
-        and not ProEngine.Attack.Enabled
-    local effectiveDictMode = ProEngine.Attack.Enabled and "BRT" or (stealthForceCasual and "SNT" or DictMode)
+    local effectiveDictMode = stealthForceCasual and "SNT" or DictMode
     local activeBuckets = (effectiveDictMode == "SNT") and CasualBuckets or BrutalBuckets
     local bucket = activeBuckets[firstChar]
     if not bucket then
@@ -3399,160 +3019,25 @@ local function UpdateSuggestionsCore(rawQuery)
     local isReuseFlag = {}
     local customMatchCount = 0
 
-    -- MODE SERANG (SRG): otomatis mengunci 1 akhiran mematikan yang SAMA di tiap giliran agar lawan kehabisan kata!
-    local attackTarget = ""
-    if #cleanedSuffix == 0 and ProEngine.Attack.Enabled then
-        if ProEngine.Attack.Mode ~= "AUTO" then
-            attackTarget = ProEngine.Attack.Mode
-            ProEngine.Attack.LockedSuffix = attackTarget
-        else
-            local curLock = ProEngine.Attack.LockedSuffix or ""
-            -- Pertahankan kunci yang sama selama masih ada sisa balasan lawan (atau berujung huruf langka X/Z/F/Y)
-            local lockStillValid = (#curLock > 0) and (CountStartingWith(curLock, false) > 0 or RARE_LAST_CHAR_BONUS[curLock] ~= nil)
-            if lockStillValid then
-                attackTarget = curLock
-            else
-                -- Pilih akhiran maut terbaik yang benar-benar punya stok kata untuk awalan sekarang, lalu KUNCI!
-                local chosen = ""
-                for _, candSuf in ipairs(ProEngine.Attack.AutoPool) do
-                    local remOpp = CountStartingWith(candSuf, false)
-                    if remOpp > 0 or RARE_LAST_CHAR_BONUS[candSuf] ~= nil then
-                        local hasAmmo = false
-                        for i = 1, #bucket do
-                            local w = bucket[i].word
-                            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w]
-                                and (prefixLen == 1 or (#w > prefixLen and string.sub(w, 1, prefixLen) == cleanedPrefix))
-                                and EndsWith(w, candSuf) then
-                                hasAmmo = true
-                                break
-                            end
-                        end
-                        if hasAmmo then
-                            chosen = candSuf
-                            break
-                        end
-                    end
-                end
-                if #chosen > 0 then
-                    ProEngine.Attack.LockedSuffix = chosen
-                    attackTarget = chosen
-                end
-            end
-        end
-        if ProEngine.Attack.RefreshUI then
-            ProEngine.Attack.RefreshUI()
-        end
-    end
-
-    local effectiveSuffix = (#cleanedSuffix > 0) and cleanedSuffix or attackTarget
-    local isAttackLockActive = (#cleanedSuffix == 0 and #attackTarget > 0)
-
-    -- Highlight visual kolom UJUNG jika diisi manual atau sedang dikunci Mode Serang
-    SuffixTagLbl.TextColor3 = (#effectiveSuffix > 0) and COLORS.CUSTOM_TEXT or COLORS.TEXT_MUTED
-    if not SuffixBox:IsFocused() then
-        SuffixStroke.Color = isAttackLockActive and COLORS.KO_STROKE
-            or ((#cleanedSuffix > 0) and COLORS.CUSTOM_STROKE or COLORS.BORDER)
-    end
-
-    -- PASS 1: Target UJUNG manual ATAU Mode Serang (SRG) — semua hasil utama berakhiran SAMA!
-    if #effectiveSuffix > 0 then
-        local targetCands = {}
-        local isPanicNowP1 = TurnTimerState.IsPanic or (AutoRetryCount >= 2)
-        local preferShortP1 = isPanicNowP1 or TableThreat.IsProMatch or (CurrentMatchRound >= CONFIG.SHORT_WORD_ROUND)
+    -- PASS 1: Jika user mengisi kolom UJUNG (misal "if", "x", "ks"),
+    -- ambil SEMUA rekomendasi kata BARU (belum di MatchUsedWords maupun UsedWords lintas match)!
+    if #cleanedSuffix > 0 then
         for i = 1, #bucket do
             local entry = bucket[i]
-            local w = entry.word
-            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w] then
-                local validLength = (prefixLen == 1) or (#w > prefixLen)
+            if not MatchUsedWords[entry.word] and not UsedWords[entry.word] and not RejectedWords[entry.word] then
+                local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
                 if validLength
-                    and (prefixLen == 1 or string.sub(w, 1, prefixLen) == cleanedPrefix)
-                    and EndsWith(w, effectiveSuffix) then
-                    local sc = entry.score
-                    -- Hemat kata counter langka (mis. ifrit/ksatria) pada giliran 1-huruf biasa
-                    if prefixLen == 1 and TARGET_COUNTER_RANK[w] ~= nil then
-                        sc -= 120
-                    end
-                    if preferShortP1 then
-                        if #w <= 7 then sc += 35 elseif #w >= 11 then sc -= 35 end
-                    end
-                    if Learned.Words[w] then
-                        sc += 20
-                    end
-                    table.insert(targetCands, { entry = entry, sc = sc })
-                    if #targetCands >= 60 then
+                    and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix)
+                    and EndsWith(entry.word, cleanedSuffix) then
+                    table.insert(results, entry)
+                    isCustomFlag[#results] = true
+                    isReuseFlag[#results] = false
+                    customMatchCount += 1
+                    if #results >= CONFIG.MAX_RESULTS then
                         break
                     end
                 end
             end
-        end
-        table.sort(targetCands, function(a, b)
-            if a.sc ~= b.sc then return a.sc > b.sc end
-            if #a.entry.word ~= #b.entry.word then return #a.entry.word < #b.entry.word end
-            return a.entry.word < b.entry.word
-        end)
-        for _, tc in ipairs(targetCands) do
-            table.insert(results, tc.entry)
-            isCustomFlag[#results] = true
-            isReuseFlag[#results] = false
-            customMatchCount += 1
-            if #results >= CONFIG.MAX_RESULTS then
-                break
-            end
-        end
-    end
-
-    -- PASS 1B: CHIP FILTER INSTAN (3-5 HRF | 10+ HRF | X/Z/F/Y) saat tidak memakai UJUNG/Mode Serang
-    local activeChip = (#effectiveSuffix == 0) and (ProEngine.FilterChip or "ALL") or "ALL"
-    local chipMatchCount = 0
-    if activeChip ~= "ALL" and #results < CONFIG.MAX_RESULTS then
-        local chipCandidates = {}
-        for i = 1, #bucket do
-            local entry = bucket[i]
-            local w = entry.word
-            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w] then
-                local validLength = (prefixLen == 1) or (#w > prefixLen)
-                if validLength and (prefixLen == 1 or string.sub(w, 1, prefixLen) == cleanedPrefix) then
-                    local wLen = #w
-                    local last1 = string.sub(w, wLen, wLen)
-                    local chipOk = false
-                    if activeChip == "SHORT" then
-                        chipOk = (wLen >= 3 and wLen <= 5)
-                    elseif activeChip == "LONG" then
-                        chipOk = (wLen >= 10)
-                    elseif activeChip == "RARE" then
-                        chipOk = (RARE_LAST_CHAR_BONUS[last1] ~= nil and last1 ~= "c")
-                    end
-                    if chipOk then
-                        local rem2 = GetRemainingReplies2(w)
-                        local sc = (effectiveDictMode == "BRT") and entry.score or entry.casualScore
-                        if activeChip == "LONG" then
-                            sc += wLen * 8
-                        elseif activeChip == "SHORT" then
-                            sc += (6 - wLen) * 15
-                        elseif activeChip == "RARE" then
-                            sc += (RARE_LAST_CHAR_BONUS[last1] or 0)
-                        end
-                        table.insert(chipCandidates, { entry = entry, rem2 = rem2, sc = sc })
-                        if #chipCandidates >= 120 then break end
-                    end
-                end
-            end
-        end
-        table.sort(chipCandidates, function(a, b)
-            if a.sc ~= b.sc then return a.sc > b.sc end
-            if activeChip == "LONG" and #a.entry.word ~= #b.entry.word then
-                return #a.entry.word > #b.entry.word
-            elseif #a.entry.word ~= #b.entry.word then
-                return #a.entry.word < #b.entry.word
-            end
-            return a.entry.word < b.entry.word
-        end)
-        for _, cand in ipairs(chipCandidates) do
-            table.insert(results, cand.entry)
-            isCustomFlag[#results] = false
-            isReuseFlag[#results] = false
-            chipMatchCount += 1
-            if #results >= CONFIG.MAX_RESULTS then break end
         end
     end
 
@@ -3600,9 +3085,8 @@ local function UpdateSuggestionsCore(rawQuery)
                     local dynScore = 0
                     local ctrRank = TARGET_COUNTER_RANK[w]
 
-                    if ctrRank ~= nil and (cleanedPrefix == "if" or cleanedPrefix == "ks" or cleanedPrefix == "ly"
-                        or cleanedPrefix == "ts" or cleanedPrefix == "pt" or cleanedPrefix == "pn" or cleanedPrefix == "mb") then
-                        -- Counter awalan langka prioritas (IF/KS/LY/TS/PT/PN/MB): dahulukan kata KBBI V resmi terbaik!
+                    if ctrRank ~= nil and cleanedPrefix == "if" then
+                        -- Counter awalan IF: selalu dahulukan kata KBBI V resmi (ifrit, iftar, iftitah, ifah, ifumi)
                         dynScore = 1000 - (ctrRank * 10)
                     elseif effectiveDictMode == "BRT" then
                         -- 1. TRUE-TRAP BRUTAL RADAR (Anti-Fallback):
@@ -3891,22 +3375,6 @@ local function UpdateSuggestionsCore(rawQuery)
         HintLabel.Text = "AUTO-AFFIX! Merakit bentuk berimbuhan Indonesia otomatis"
     elseif QuestState.NeedLongWords and results[1] and #results[1].word >= (QuestState.MinLen or 15) then
         HintLabel.Text = "AUTO-QUEST! Kata " .. tostring(QuestState.MinLen or 15) .. "+ huruf (" .. tostring(QuestState.Progress) .. "/" .. tostring(QuestState.Target) .. ")"
-    elseif activeChip ~= "ALL" then
-        local chipName = (activeChip == "SHORT" and "Pendek 3-5 HRF")
-            or (activeChip == "LONG" and "Panjang 10+ HRF")
-            or "Ujung Langka X/Q/Z/F/Y/V/W"
-        if chipMatchCount > 0 then
-            HintLabel.Text = "Filter " .. chipName .. " (" .. tostring(chipMatchCount) .. " cocok)"
-        else
-            HintLabel.Text = "Filter " .. chipName .. " kosong untuk " .. string.upper(cleanedPrefix) .. " → Fallback normal"
-        end
-    elseif isAttackLockActive then
-        local remOpp = CountStartingWith(effectiveSuffix, false)
-        if customMatchCount > 0 then
-            HintLabel.Text = "MODE SERANG -" .. string.upper(effectiveSuffix) .. " (" .. tostring(customMatchCount) .. " amunisi • sisa lawan: " .. tostring(remOpp) .. ")"
-        else
-            HintLabel.Text = "Serang -" .. string.upper(effectiveSuffix) .. " kosong utk " .. string.upper(cleanedPrefix) .. " → Fallback (kunci tetap aktif)"
-        end
     elseif #cleanedSuffix > 0 then
         if customMatchCount > 0 then
             HintLabel.Text = "Target UJUNG -" .. string.upper(cleanedSuffix) .. " (" .. tostring(customMatchCount) .. " cocok)"
@@ -3941,7 +3409,7 @@ local function UpdateSuggestionsCore(rawQuery)
             slot.Entry = entry
             slot.WordLabel.Text = entry.word
             slot.Button.Size = (#results == 1) and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -2, 1, 0)
-            StyleQuickSlot(slot, entry, MatchUsedWords[entry.word] == true, isCustomFlag[idx] == true, effectiveSuffix, resultsRem2[idx], isReuseFlag[idx] == true)
+            StyleQuickSlot(slot, entry, MatchUsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix, resultsRem2[idx], isReuseFlag[idx] == true)
             slot.Button.Visible = true
         else
             slot.Entry = nil
@@ -3952,7 +3420,7 @@ local function UpdateSuggestionsCore(rawQuery)
     -- Lazy Render: hanya buat 15 tombol UI di bawah jika panel sedang di-Expand (+) -> hemat GC & anti-lag di HP!
     if IsExpanded then
         for rank, entry in ipairs(results) do
-            CreateWordButton(entry, rank, isCustomFlag[rank] == true, effectiveSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
+            CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
         end
     end
 
@@ -3963,71 +3431,6 @@ local function UpdateSuggestions(rawQuery)
     local results = UpdateSuggestionsCore(rawQuery)
     UpdateCounterBar(rawQuery)
     return results
-end
-
--- Binding aksi Manajer Learned, Blacklist, & Filter Chip (100% aman urutan deklarasi)
-ProEngine.Actions.CopyLearned = function()
-    local list = {}
-    for w in pairs(Learned.Words) do
-        table.insert(list, w)
-    end
-    table.sort(list)
-    if #list == 0 then
-        SetStatus("Belum ada kata Learned untuk disalin", COLORS.TEXT_MUTED)
-        return 0
-    end
-    local ok = CopyToClipboard(table.concat(list, "\n"))
-    if ok then
-        SetStatus("Disalin " .. tostring(#list) .. " kata Learned ke clipboard!", COLORS.ACCENT_TEXT)
-    else
-        SetStatus("Clipboard tidak didukung executor (" .. tostring(#list) .. " kata)", COLORS.USED_TEXT)
-    end
-    return #list
-end
-
-ProEngine.Actions.ClearBlacklist = function()
-    local oldCount = RejectedCount or 0
-    table.clear(RejectedWords)
-    table.clear(ProEngine.Strikes)
-    RejectedCount = 0
-    SaveBlacklistToDisk()
-    RestorePrefixCounts()
-    UpdateCounterBar(SearchBox.Text)
-    UpdateSuggestions(SearchBox.Text)
-    if ProEngine.SettingsUI and ProEngine.SettingsUI.Refresh then
-        ProEngine.SettingsUI.Refresh()
-    end
-    SetStatus("Blacklist dibersihkan (" .. tostring(oldCount) .. " kata dipulihkan)!", COLORS.ACCENT_TEXT)
-    return oldCount
-end
-
-ProEngine.Actions.OnFilterChipChanged = function(chipId)
-    local labelMap = {
-        ALL = "Semua (Normal)",
-        SHORT = "Pendek 3-5 Huruf",
-        LONG = "Panjang 10+ Huruf",
-        RARE = "Ujung Langka X/Z/F/Y",
-    }
-    SetStatus("Filter: " .. (labelMap[chipId] or chipId), COLORS.ACCENT_TEXT)
-    UpdateSuggestions(SearchBox.Text)
-end
-
-ProEngine.Actions.OnAttackChanged = function(animate)
-    if ProEngine.Attack.UpdateLayout then
-        ProEngine.Attack.UpdateLayout(animate == true)
-    end
-    if ProEngine.Attack.RefreshUI then
-        ProEngine.Attack.RefreshUI()
-    end
-    if ProEngine.Attack.Enabled then
-        local modeTag = (ProEngine.Attack.Mode == "AUTO")
-            and "AUTO (kunci 1 ujung maut)"
-            or ("KUNCI -" .. string.upper(ProEngine.Attack.Mode))
-        SetStatus("Mode Serang: " .. modeTag, COLORS.KO_TEXT)
-    else
-        SetStatus("Mode Serang: NONAKTIF", COLORS.TEXT_MUTED)
-    end
-    UpdateSuggestions(SearchBox.Text)
 end
 
 -- // 7. DOWNLOAD, CACHE OFFLINE & PARSING KAMUS KBBI //
@@ -4821,18 +4224,45 @@ local function SetSleepMode(enabled)
     end
 end
 
-SleepRestore = function()
+SleepRestore = function(isReload)
     if SleepModeEnabled then
         SleepModeEnabled = false
         pcall(ApplyPowerSaver, false)
-        SleepFlagWrite("0")
+        if not isReload then
+            SleepFlagWrite("0")
+        end
     end
 end
 
 local function QueueReexecute()
-    if typeof(queue_on_teleport) == "function" and CONFIG.SCRIPT_URL ~= "" then
-        pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. CONFIG.SCRIPT_URL .. '"))()')
+    local qFn = (typeof(queue_on_teleport) == "function" and queue_on_teleport)
+        or (typeof(queueonteleport) == "function" and queueonteleport)
+        or (typeof(syn) == "table" and typeof(syn.queue_on_teleport) == "function" and syn.queue_on_teleport)
+        or nil
+    if not qFn then return false end
+
+    local url = (typeof(CONFIG.SCRIPT_URL) == "string") and (string.match(CONFIG.SCRIPT_URL, "^%s*(.-)%s*$") or "") or ""
+    if #url > 8 then
+        local safeUrl = string.gsub(url, '"', '\\"')
+        local payload = 'if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end; '
+            .. 'task.wait(1.5); loadstring(game:HttpGet("' .. safeUrl .. '"))()'
+        local ok = pcall(qFn, payload)
+        return ok
     end
+
+    -- Cadangan lokal jika user menyimpan script di workspace Delta (atau memakai folder autoexec)
+    if typeof(isfile) == "function" then
+        for _, fname in ipairs({ "script.lua", "SambungKataKiller.lua", "sambungkata.lua" }) do
+            local okEx, exists = pcall(isfile, fname)
+            if okEx and exists then
+                local payload = 'if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end; '
+                    .. 'task.wait(1.5); if isfile("' .. fname .. '") then loadstring(readfile("' .. fname .. '"))() end'
+                local ok = pcall(qFn, payload)
+                return ok
+            end
+        end
+    end
+    return false
 end
 
 local function SleepRejoin(reason)
@@ -4860,8 +4290,9 @@ end
 local function FindCrowdedServerCandidate(curPlayers)
     if not ProEngine.HttpService then return nil end
     local candidates = {}
+    local failedIds = ProEngine.Hop.FailedServerIds or {}
     local cursor = ""
-    for _ = 1, 2 do
+    for _ = 1, 3 do
         local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
             .. "/servers/Public?sortOrder=Desc&limit=100"
         if cursor ~= "" then
@@ -4883,25 +4314,25 @@ local function FindCrowdedServerCandidate(curPlayers)
             local id = srv.id
             local playing = tonumber(srv.playing) or 0
             local maxP = tonumber(srv.maxPlayers) or 0
-            if typeof(id) == "string" and #id > 0 and id ~= game.JobId
-                and maxP >= 4 and playing >= 4 and playing <= (maxP - 2) then
-                -- Skor: prioritaskan server ramai (>= target) tapi masih ada ruang kosong (60-85% penuh)
-                local fillRatio = playing / maxP
-                local score = playing * 10
-                if playing >= (CONFIG.SMART_HOP_TARGET_MIN_PLAYERS or 12) then
-                    score += 200
+            if typeof(id) == "string" and #id > 0 and id ~= game.JobId and not failedIds[id]
+                and maxP >= 4 and playing >= 4 and playing <= (maxP - 1) then
+                -- Skor: prioritaskan SERVER PALING RAMAI yang masih punya ruang aman (>= 2 slot kosong) agar tidak gagal penuh
+                local freeSlots = maxP - playing
+                local score = playing * 25
+                if freeSlots >= 2 then
+                    score += 180
                 end
-                if fillRatio >= 0.55 and fillRatio <= 0.88 then
-                    score += 80
+                if playing >= (CONFIG.SMART_HOP_TARGET_MIN_PLAYERS or 12) then
+                    score += 220
                 end
                 if playing > curPlayers then
-                    score += 60
+                    score += 100
                 end
                 table.insert(candidates, { id = id, playing = playing, maxP = maxP, score = score })
             end
         end
         cursor = (typeof(decoded.nextPageCursor) == "string") and decoded.nextPageCursor or ""
-        if cursor == "" or #candidates >= 8 then
+        if cursor == "" or #candidates >= 10 then
             break
         end
     end
@@ -4913,19 +4344,19 @@ local function FindCrowdedServerCandidate(curPlayers)
         if a.score ~= b.score then return a.score > b.score end
         return a.playing > b.playing
     end)
-    local topN = math.min(#candidates, 3)
+    local topN = math.min(#candidates, 2)
     return candidates[math.random(1, topN)]
 end
 
-local function SleepHopServer(reasonText)
+local function SleepHopServer(reasonText, bypassCooldown)
     if SleepRejoining or not TeleportService then return end
-    if (os.clock() - (ProEngine.Hop.LastHopAttemptAt or 0)) < 25 then return end
+    if not bypassCooldown and (os.clock() - (ProEngine.Hop.LastHopAttemptAt or 0)) < 25 then return end
     SleepRejoining = true
     ProEngine.Hop.LastHopAttemptAt = os.clock()
     local reason = reasonText or "sepi"
     ProEngine.Hop.LastReason = reason
     local curPlayers = #Players:GetPlayers()
-    SetStatus("Server (" .. reason .. ") • cari server ramai...", COLORS.CUSTOM_TEXT)
+    SetStatus("Server (" .. reason .. ") • cari server paling ramai...", COLORS.CUSTOM_TEXT)
     SleepStats.LastMatchAt = os.clock()
     if SleepModeEnabled then
         SleepFlagWrite(tostring(os.time()))
@@ -4934,22 +4365,42 @@ local function SleepHopServer(reasonText)
 
     local best = FindCrowdedServerCandidate(curPlayers)
     if best then
+        ProEngine.Hop.LastTargetServerId = best.id
         SetStatus("Server ramai ketemu (" .. tostring(best.playing) .. "/" .. tostring(best.maxP) .. ") • pindah...", COLORS.ACCENT_TEXT)
         local okTp = pcall(function()
             TeleportService:TeleportToPlaceInstance(game.PlaceId, best.id, Players.LocalPlayer)
         end)
         if not okTp then
+            ProEngine.Hop.FailedServerIds[best.id] = true
+            local lp = Players.LocalPlayer
+            local pg = lp and lp:FindFirstChild("PlayerGui")
+            local okPanel, joinedPanel = false, false
+            if pg and typeof(ProEngine.Hop.TryJoinViaServerPanel) == "function" then
+                okPanel, joinedPanel = pcall(ProEngine.Hop.TryJoinViaServerPanel, pg)
+            end
+            if not (okPanel and joinedPanel) then
+                pcall(function()
+                    TeleportService:Teleport(game.PlaceId, Players.LocalPlayer)
+                end)
+            end
+        end
+    else
+        ProEngine.Hop.LastTargetServerId = ""
+        -- Cadangan Layer 2B: gunakan panel "SERVER BETA" bawaan game jika API Roblox sedang limit/429
+        local lp = Players.LocalPlayer
+        local pg = lp and lp:FindFirstChild("PlayerGui")
+        local okPanel, joinedPanel = false, false
+        if pg and typeof(ProEngine.Hop.TryJoinViaServerPanel) == "function" then
+            okPanel, joinedPanel = pcall(ProEngine.Hop.TryJoinViaServerPanel, pg)
+        end
+        if not (okPanel and joinedPanel) then
+            SetStatus("Server: fallback teleport publik...", COLORS.CUSTOM_TEXT)
             pcall(function()
                 TeleportService:Teleport(game.PlaceId, Players.LocalPlayer)
             end)
         end
-    else
-        SetStatus("Server: fallback teleport publik...", COLORS.CUSTOM_TEXT)
-        pcall(function()
-            TeleportService:Teleport(game.PlaceId, Players.LocalPlayer)
-        end)
     end
-    task.wait(25)
+    task.wait(22)
     SleepRejoining = false
 end
 
@@ -4984,7 +4435,29 @@ StartSleepWatchdog = function()
         end)
     end)
 
-    -- 2. Lanjutkan mode tidur otomatis jika baru saja rejoin (penanda file masih segar)
+    -- 1B. Jika target server tiba-tiba penuh / TeleportInitFailed -> tandai gagal & langsung coba server ramai berikutnya!
+    if TeleportService then
+        pcall(function()
+            TrackConnection(TeleportService.TeleportInitFailed:Connect(function(plr)
+                if plr ~= Players.LocalPlayer then return end
+                if ProEngine.Hop.LastTargetServerId ~= "" then
+                    ProEngine.Hop.FailedServerIds[ProEngine.Hop.LastTargetServerId] = true
+                    ProEngine.Hop.LastTargetServerId = ""
+                end
+                if SleepModeEnabled or AutoSeatEnabled then
+                    SetStatus("Server tujuan penuh • cari server ramai lain...", COLORS.CUSTOM_TEXT)
+                    task.delay(3, function()
+                        if IsDestroyed then return end
+                        SleepRejoining = false
+                        SleepHopServer("retry server penuh", true)
+                    end)
+                end
+            end))
+        end)
+    end
+
+    -- 2. Lanjutkan mode tidur otomatis jika baru saja rejoin / pindah server:
+    --    Urutan wajib: tunggu game & kamus siap -> OTOMATIS KLIK TOMBOL "PLAY" di layar awal -> tunggu masuk lobi -> aktifkan ZZZ!
     task.spawn(function()
         if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" then return end
         local okFlag, content = pcall(function()
@@ -4995,17 +4468,70 @@ StartSleepWatchdog = function()
         end)
         local stamp = okFlag and tonumber(content) or nil
         if stamp and stamp > 0 and (os.time() - stamp) <= CONFIG.SLEEP_RESUME_WINDOW then
+            ProEngine.Hop.PendingAutoResume = true
+            SetStatus("Auto-Resume: masuk server baru • cari tombol PLAY...", COLORS.SLEEP_TEXT)
+
+            -- Tunggu kamus siap (dengan cache lokal < 0.5 dtk)
             for _ = 1, 90 do
                 if IsDestroyed then return end
                 if IsDictionaryLoaded then break end
-                task.wait(1)
+                task.wait(0.5)
             end
-            task.wait(3)
-            SetSleepMode(true)
+
+            -- Fase 1: Pindai & klik tombol PLAY di layar awal SEBELUM mengaktifkan overlay gelap ZZZ
+            local lp = Players.LocalPlayer
+            local pg = lp and lp:WaitForChild("PlayerGui", 15)
+            local clickedPlayAt = 0
+            local playAttempts = 0
+            local scanStart = os.clock()
+            while not IsDestroyed and (os.clock() - scanStart) < 18 do
+                local foundAndClicked = false
+                if pg and typeof(ProEngine.Hop.ClickPlayButton) == "function" then
+                    local okClick, res = pcall(ProEngine.Hop.ClickPlayButton, pg)
+                    if okClick and res then
+                        foundAndClicked = true
+                        playAttempts += 1
+                        clickedPlayAt = os.clock()
+                        SetStatus("Auto-Resume: klik tombol PLAY (" .. tostring(playAttempts) .. ")...", COLORS.ACCENT_TEXT)
+                    end
+                end
+                if foundAndClicked then
+                    task.wait(1.6)
+                    if playAttempts >= 5 then
+                        break
+                    end
+                else
+                    -- Jika tombol PLAY sudah hilang setelah diklik, atau sudah >= 4.5 dtk tidak ada layar PLAY & karakter sudah spawn -> lanjut!
+                    local ch = lp and lp.Character
+                    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+                    if (clickedPlayAt > 0 and (os.clock() - clickedPlayAt) >= 1.5)
+                        or ((os.clock() - scanStart) >= 4.5 and hrp ~= nil) then
+                        break
+                    end
+                    task.wait(0.6)
+                end
+            end
+
+            -- Tunggu sebentar agar karakter & lobi benar-benar siap setelah klik PLAY
+            local charWaitStart = os.clock()
+            while not IsDestroyed and (os.clock() - charWaitStart) < 6 do
+                local ch = lp and lp.Character
+                if ch and ch:FindFirstChild("HumanoidRootPart") then
+                    break
+                end
+                task.wait(0.4)
+            end
+
+            ProEngine.Hop.PendingAutoResume = false
+            if not IsDestroyed and not SleepModeEnabled then
+                task.wait(1.0)
+                SetSleepMode(true)
+            end
         end
     end)
 
-    -- 3. Detak mode tidur & Smart Crowded Server Hop: segarkan overlay, jaga Seat/Type/Detect, pindah ke server ramai jika sepi
+    -- 3. Detak mode tidur & Smart Crowded Server Hop (Layer 2):
+    --    Tetap diam jika server ramai & terus dapat match; langsung pindah ke server paling ramai jika sepi / buntu (misal subuh)!
     task.spawn(function()
         local tick = 0
         while not IsDestroyed do
@@ -5036,21 +4562,23 @@ StartSleepWatchdog = function()
                 end
             end
 
-            -- Smart Crowded Server Hop: cek apakah server sepi pemain atau minim meja terbuka (HANYA saat tidak dalam match!)
+            -- Smart Crowded Server Hop (Layer 2): cek saat TIDAK dalam match aktif & tidak baru saja selesai match
             if CONFIG.SMART_HOP_ENABLED and (SleepModeEnabled or AutoSeatEnabled)
-                and not SleepRejoining and not IsAutoTyping then
+                and not SleepRejoining and not IsAutoTyping and not ProEngine.Hop.PendingAutoResume then
                 local lp = Players.LocalPlayer
                 local pg = lp and lp:FindFirstChild("PlayerGui")
                 local ch = lp and lp.Character
                 local hum = ch and ch:FindFirstChildOfClass("Humanoid")
                 local seatedNow = hum and (hum.Sit or hum.SeatPart ~= nil) or false
                 local activeLock = (ProEngine.Hop.IsMatchLocked and ProEngine.Hop.IsMatchLocked(pg, seatedNow, hum and hum.SeatPart or nil, false)) or false
-                if activeLock or seatedNow then
-                    -- Sedang duduk / bertanding -> reset timer sepi agar tidak pernah memotong match!
+                local now = os.clock()
+                local recentlyHadMatch = ((now - (SleepStats.LastMatchAt or 0)) <= 45)
+                if activeLock or recentlyHadMatch then
+                    -- Sedang bertanding ATAU baru saja dapat match (server lancar) -> JANGAN pindah!
                     ProEngine.Hop.LowPopSince = 0
                     ProEngine.Hop.FewTablesSince = 0
                 else
-                    local now = os.clock()
+                    -- Tidak sedang match & > 45 dtk tanpa match (termasuk jika duduk sendirian menunggu di server sepi!)
                     local curPlrs = #Players:GetPlayers()
                     if curPlrs <= (CONFIG.SMART_HOP_MIN_PLAYERS or 8) then
                         if ProEngine.Hop.LowPopSince == 0 then
@@ -5125,12 +4653,6 @@ ResetMatchWords = function(reasonText)
     TurnTimerState.IsPanic = false
     table.clear(ProEngine.PromptLens)
     ProEngine.Is3LetterMode = false
-    if ProEngine.Attack.Mode == "AUTO" then
-        ProEngine.Attack.LockedSuffix = ""
-        if ProEngine.Attack.RefreshUI then
-            ProEngine.Attack.RefreshUI()
-        end
-    end
     RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
@@ -5165,12 +4687,6 @@ ResetUsedWords = function(reasonText)
     table.clear(ProEngine.PromptLens)
     ProEngine.Is3LetterMode = false
     table.clear(ProEngine.Strikes)
-    if ProEngine.Attack.Mode == "AUTO" then
-        ProEngine.Attack.LockedSuffix = ""
-        if ProEngine.Attack.RefreshUI then
-            ProEngine.Attack.RefreshUI()
-        end
-    end
     RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
@@ -5183,29 +4699,9 @@ ResetUsedWords = function(reasonText)
     UpdateSuggestions(SearchBox.Text)
 end
 
-do
-    local confirmResetUntil = 0
-    TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
-        local now = os.clock()
-        if now <= confirmResetUntil then
-            confirmResetUntil = 0
-            ResetUsedWords("Riwayat kata terpakai direset manual!")
-            if ProEngine.SettingsUI and ProEngine.SettingsUI.Refresh then
-                ProEngine.SettingsUI.Refresh()
-            end
-        else
-            confirmResetUntil = now + 3.0
-            ResetBtn.Text = "Yakin? Tap 1x"
-            ResetBtn.BackgroundColor3 = COLORS.DANGER
-            ResetBtn.TextColor3 = COLORS.TEXT_PRIMARY
-            task.delay(3.1, function()
-                if not IsDestroyed and os.clock() > confirmResetUntil then
-                    UpdateUsedCounter()
-                end
-            end)
-        end
-    end))
-end
+TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
+    ResetUsedWords("Riwayat kata terpakai direset manual!")
+end))
 
 -- Toggle Compact (2 kata mengambang) <-> Expanded (full 15 kata)
 TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()
@@ -5215,25 +4711,22 @@ TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()
     if IsExpanded then
         UpdateSuggestions(SearchBox.Text)
     end
-    if ProEngine.Attack.UpdateLayout then
-        ProEngine.Attack.UpdateLayout(true)
-    else
-        local targetHeight = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
-        TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, targetHeight),
-        }):Play()
-    end
+
+    local targetHeight = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
+    TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, targetHeight),
+    }):Play()
 end))
 
 -- Cleanup Global (bebas memory leak)
-local function Cleanup()
+local function Cleanup(isReload)
     if IsDestroyed then return end
     IsDestroyed = true
     TypingSessionId += 1
     IsAutoTyping = false
 
     if SleepRestore then
-        pcall(SleepRestore)
+        pcall(SleepRestore, isReload == true)
     end
 
     for _, conn in ipairs(Connections) do
@@ -7218,7 +6711,7 @@ local function StartAutoSeatLoop()
             local item = AvoidTables[i]
             if now >= item.untilTime then
                 table.remove(AvoidTables, i)
-            elseif (pos - item.pos).Magnitude <= 16 then
+            elseif (pos - item.pos).Magnitude <= 26 then
                 return true
             end
         end
@@ -7437,48 +6930,13 @@ local function StartAutoSeatLoop()
         return list
     end
 
-    local function GetSeatTableRoot(seat)
-        if not seat or not seat.Parent then return nil end
-        local root = seat.Parent
-        if root and root.Parent and root.Parent ~= workspace then
-            local pName = string.lower(root.Name or "")
-            if string.find(pName, "chair", 1, true) or string.find(pName, "seat", 1, true)
-                or string.find(pName, "kursi", 1, true) or string.find(pName, "seats", 1, true) then
-                root = root.Parent
-            end
-        end
-        if root == workspace then return nil end
-        return root
-    end
-
     local function CountNearbyOccupiedSeats(targetSeat, allSeats, radius)
         local occupied = 0
         local totalNearby = 0
         local myChar = localPlayer.Character
         local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-
-        -- 1. Utamakan kursi yang berada di dalam MODEL MEJA yang sama (bebas bocor dari meja sebelah!)
-        local tableRoot = GetSeatTableRoot(targetSeat)
-        if tableRoot then
-            local sameModelSeats = 0
-            local sameModelOccupied = 0
-            for _, other in ipairs(allSeats) do
-                if other ~= targetSeat and other:IsDescendantOf(tableRoot) then
-                    sameModelSeats += 1
-                    if other.Occupant ~= nil and other.Occupant ~= myHum then
-                        sameModelOccupied += 1
-                    end
-                end
-            end
-            if sameModelSeats >= 1 and sameModelSeats <= 11 then
-                return sameModelOccupied, sameModelSeats
-            end
-        end
-
-        -- 2. Fallback jarak ketat (maks 16 stud) agar tidak pernah menghitung pemain di meja tetangga!
-        local tightRadius = math.min(radius or 16, 16)
         for _, other in ipairs(allSeats) do
-            if other ~= targetSeat and (other.Position - targetSeat.Position).Magnitude <= tightRadius then
+            if other ~= targetSeat and (other.Position - targetSeat.Position).Magnitude <= radius then
                 totalNearby += 1
                 if other.Occupant ~= nil and other.Occupant ~= myHum then
                     occupied += 1
@@ -7546,8 +7004,14 @@ local function StartAutoSeatLoop()
         end
 
         local seatPos = seat.Position
-        local tableRoot = GetSeatTableRoot(seat)
-        local foundOwnRatio = false
+        local tableRoot = seat.Parent
+        if tableRoot and tableRoot.Parent and tableRoot.Parent ~= workspace then
+            local pName = string.lower(tableRoot.Name or "")
+            if string.find(pName, "chair", 1, true) or string.find(pName, "seat", 1, true)
+                or string.find(pName, "kursi", 1, true) then
+                tableRoot = tableRoot.Parent
+            end
+        end
 
         local fullLower = string.lower(seat:GetFullName())
         if string.find(fullLower, "2v2", 1, true) or string.find(fullLower, "team", 1, true)
@@ -7608,7 +7072,6 @@ local function StartAutoSeatLoop()
                 local maxN = tonumber(maxStr) or 0
                 if maxN >= 2 and maxN <= 12 then
                     isConfirmedMatch = true
-                    foundOwnRatio = true
                     tableCapacity = math.max(tableCapacity, maxN)
                     if curN >= maxN then
                         inProgress = true
@@ -7658,10 +7121,8 @@ local function StartAutoSeatLoop()
             end
         end
 
-        -- 2. Jika model meja sendiri BELUM punya display rasio X/Y, cek HANYA display/prompt TERDEKAT (anti bocor meja sebelah!)
-        if not inProgress and not foundOwnRatio then
-            local closestGui = nil
-            local closestGuiDist = 18.5
+        -- 2. Pindai juga BillboardGui / SurfaceGui / ProximityPrompt terdekat dari cache (hemat 100x dibanding scan seluruh workspace!)
+        if not inProgress then
             for _, obj in ipairs(CollectTableDisplays()) do
                 if not obj or not obj.Parent then continue end
                 if obj:IsA("ProximityPrompt") and obj.Enabled then
@@ -7674,7 +7135,7 @@ local function StartAutoSeatLoop()
                     elseif parentPart and parentPart:IsA("Model") and parentPart.PrimaryPart then
                         pPos = parentPart.PrimaryPart.Position
                     end
-                    if pPos and (pPos - seatPos).Magnitude <= 11 then
+                    if pPos and (pPos - seatPos).Magnitude <= 22 then
                         local pTxt = (obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. (obj.Name or "")
                         if ContainsSpectateText(pTxt) then
                             inProgress = true
@@ -7692,19 +7153,13 @@ local function StartAutoSeatLoop()
                     elseif adornee and adornee:IsA("Model") and adornee.PrimaryPart then
                         gPos = adornee.PrimaryPart.Position
                     end
-                    if gPos then
-                        local d = (gPos - seatPos).Magnitude
-                        if d < closestGuiDist then
-                            closestGuiDist = d
-                            closestGui = obj
+                    if gPos and (gPos - seatPos).Magnitude <= 44 then
+                        for _, child in ipairs(obj:GetDescendants()) do
+                            if child:IsA("TextLabel") and child.Visible then
+                                CheckTextStatus(child.Text)
+                                if inProgress then break end
+                            end
                         end
-                    end
-                end
-            end
-            if not inProgress and closestGui then
-                for _, child in ipairs(closestGui:GetDescendants()) do
-                    if child:IsA("TextLabel") and child.Visible then
-                        CheckTextStatus(child.Text)
                         if inProgress then break end
                     end
                 end
@@ -7722,11 +7177,9 @@ local function StartAutoSeatLoop()
         local bestMeta = nil
         local bestScore = -1e9
 
-        local avoidRoot = avoidSeat and GetSeatTableRoot(avoidSeat) or nil
         for _, seat in ipairs(allSeats) do
-            local sameAvoidRoot = (avoidRoot ~= nil) and seat:IsDescendantOf(avoidRoot)
-            local tooCloseToAvoid = (avoidPos ~= nil) and ((seat.Position - avoidPos).Magnitude <= 16)
-            if seat ~= avoidSeat and not sameAvoidRoot and not tooCloseToAvoid and IsValidMatchSeat(seat, ignoreAvoid, waterParts) then
+            local tooCloseToAvoid = (avoidPos ~= nil) and ((seat.Position - avoidPos).Magnitude <= 26)
+            if seat ~= avoidSeat and not tooCloseToAvoid and IsValidMatchSeat(seat, ignoreAvoid, waterParts) then
                 local dist = (seat.Position - rootPart.Position).Magnitude
                 if dist <= maxDist then
                     -- WAJIB lewati meja yang SUDAH MULAI (ada timer 2:29 / Spectate / Lihat Pertandingan / penuh)!
@@ -7799,7 +7252,9 @@ local function StartAutoSeatLoop()
                 local sz = btn.AbsoluteSize
                 if pos and sz and sz.X > 0 and sz.Y > 0 then
                     local insetY = 0
-                    if GuiService then
+                    local ancGui = btn:FindFirstAncestorOfClass("ScreenGui")
+                    local ignoreInset = ancGui and ancGui.IgnoreGuiInset == true
+                    if not ignoreInset and GuiService then
                         local okInset, topLeft = pcall(function()
                             return GuiService:GetGuiInset()
                         end)
@@ -7839,7 +7294,8 @@ local function StartAutoSeatLoop()
             or string.find(txt, "group", 1, true) or string.find(txt, "discord", 1, true)
             or string.find(txt, "buy", 1, true) or string.find(txt, "beli", 1, true)
             or string.find(txt, "robux", 1, true)
-            or string.find(fullLower, "shop", 1, true) or string.find(fullLower, "store", 1, true) then
+            or string.find(fullLower, "shop", 1, true) or string.find(fullLower, "store", 1, true)
+            or string.find(fullLower, "server", 1, true) then
             return -1
         end
 
@@ -7977,12 +7433,12 @@ local function StartAutoSeatLoop()
     local function FindRowContainerForJoinButton(btn, playerGui)
         local cur = btn.Parent
         local best = cur
-        for _ = 1, 5 do
+        for _ = 1, 3 do
             if not cur or cur == playerGui or cur:IsA("ScreenGui") or cur:IsA("ScrollingFrame") then
                 break
             end
             local sz = cur:IsA("GuiObject") and cur.AbsoluteSize or nil
-            if sz and sz.Y >= 18 and sz.Y <= 220 and sz.X >= 70 then
+            if sz and sz.Y >= 18 and sz.Y <= 185 and sz.X >= 70 then
                 best = cur
                 -- Berhenti begitu menemukan baris yang sudah berisi rasio pemain X/Y
                 local hasRatio = false
@@ -8003,7 +7459,43 @@ local function StartAutoSeatLoop()
         return best
     end
 
+    -- Deteksi apakah tombol berada di dalam panel "SERVER BETA" (bukan panel Table List meja!)
+    local function IsButtonInServerListPanel(btn, playerGui)
+        if not btn then return false end
+        local fullLower = string.lower(btn:GetFullName())
+        if string.find(fullLower, "server", 1, true) then
+            return true
+        end
+        local cur = btn.Parent
+        for _ = 1, 4 do
+            if not cur or cur == playerGui or cur:IsA("ScreenGui") then
+                break
+            end
+            for _, d in ipairs(cur:GetDescendants()) do
+                if (d:IsA("TextLabel") or d:IsA("TextBox")) and d.Visible and typeof(d.Text) == "string" then
+                    local lt = string.lower((string.gsub(d.Text, "<[^>]+>", "")))
+                    if string.find(lt, "server ", 1, true)
+                        or string.find(lt, "search server", 1, true)
+                        or string.find(lt, "server available", 1, true)
+                        or string.find(lt, "uptime:", 1, true)
+                        or string.find(lt, "you are here", 1, true) then
+                        return true
+                    end
+                    local _, maxStr = string.match(lt, "(%d+)%s*/%s*(%d+)")
+                    if maxStr and (tonumber(maxStr) or 0) >= 16 then
+                        return true
+                    end
+                end
+            end
+            cur = cur.Parent
+        end
+        return false
+    end
+
     local function IsButtonInTableListPanel(btn, playerGui)
+        if IsButtonInServerListPanel(btn, playerGui) then
+            return false
+        end
         local fullLower = string.lower(btn:GetFullName())
         if string.find(fullLower, "tablelist", 1, true) or string.find(fullLower, "table_list", 1, true)
             or string.find(fullLower, "tables", 1, true) or string.find(fullLower, "meja", 1, true) then
@@ -8017,7 +7509,8 @@ local function StartAutoSeatLoop()
             end
             for _, d in ipairs(row:GetDescendants()) do
                 if d:IsA("TextLabel") and d.Visible and typeof(d.Text) == "string" then
-                    if string.match(d.Text, "%d+%s*/%s*%d+") then
+                    local _, maxStr = string.match(d.Text, "(%d+)%s*/%s*(%d+)")
+                    if maxStr and (tonumber(maxStr) or 0) <= 12 then
                         return true
                     end
                 end
@@ -8026,7 +7519,7 @@ local function StartAutoSeatLoop()
         return false
     end
 
-    local function ScanTableListEntries(playerGui, forceFresh)
+    local function ScanTableListEntries(playerGui)
         if not playerGui then return nil, false end
         local cam = workspace and workspace.CurrentCamera
         local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -8035,11 +7528,17 @@ local function StartAutoSeatLoop()
         local visibleTableRowCount = 0
         local openJoinableTables = 0
 
-        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, forceFresh == true)) do
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui)) do
             if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui)
                 and IsInstanceVisible(obj, playerGui) and typeof(obj.Text) == "string" then
                 local pos = obj.AbsolutePosition
-                if pos.X < vp.X * 0.55 and string.match(obj.Text, "%d+%s*/%s*%d+") then
+                local lt = string.lower(obj.Text)
+                local _, maxStr = string.match(lt, "(%d+)%s*/%s*(%d+)")
+                local maxVal = maxStr and (tonumber(maxStr) or 0) or 0
+                if pos.X < vp.X * 0.55 and maxVal >= 2 and maxVal <= 12
+                    and not string.find(lt, "server", 1, true)
+                    and not string.find(lt, "uptime", 1, true)
+                    and not string.find(lt, "exp", 1, true) then
                     visibleTableRowCount += 1
                 end
             elseif (obj:IsA("TextButton") or obj:IsA("ImageButton"))
@@ -8082,8 +7581,10 @@ local function StartAutoSeatLoop()
                             or string.find(rowText, "mejamu", 1, true)
                             or string.find(rowText, "bamboo", 1, true)
                             or string.find(rowText, "clash", 1, true)
-                            or string.find(rowText, "in the arena", 1, true)
-                            or string.find(rowText, "di arena", 1, true)
+                            or string.find(rowText, "arena", 1, true)
+                            or string.find(rowText, "server", 1, true)
+                            or string.find(rowText, "uptime", 1, true)
+                            or string.find(rowText, "you are here", 1, true)
 
                         -- Tolak jika baris punya timer pertandingan aktif M:SS
                         if not blocked then
@@ -8125,7 +7626,11 @@ local function StartAutoSeatLoop()
                                 end
                             end
 
-                            if maxN < 2 or curN < maxN then
+                            if maxN > 12 then
+                                blocked = true
+                            end
+
+                            if not blocked and (maxN < 2 or curN < maxN) then
                                 openJoinableTables += 1
                                 local score, tier, tierLabel = ComputeTablePriorityScore(curN, maxN, isTeam, 0)
                                 if obj.AbsolutePosition.X < vp.X * 0.55 then
@@ -8167,8 +7672,8 @@ local function StartAutoSeatLoop()
             return false, nil
         end
 
-        local bestEntry, isPanelOpen = ScanTableListEntries(playerGui, true)
-        if not isPanelOpen and allowOpenPanel and (os.clock() - lastTableListToggleAt) >= 2.0 then
+        local bestEntry, isPanelOpen = ScanTableListEntries(playerGui)
+        if not isPanelOpen and allowOpenPanel and (os.clock() - lastTableListToggleAt) >= 2.5 then
             local toggleBtn = FindTableListToggleButton(playerGui)
             if toggleBtn then
                 lastTableListToggleAt = os.clock()
@@ -8178,7 +7683,7 @@ local function StartAutoSeatLoop()
                 if IsDestroyed or not AutoSeatEnabled or humanoid.Sit then
                     return humanoid.Sit == true, nil
                 end
-                bestEntry, isPanelOpen = ScanTableListEntries(playerGui, true)
+                bestEntry, isPanelOpen = ScanTableListEntries(playerGui)
             end
         end
 
@@ -8223,7 +7728,7 @@ local function StartAutoSeatLoop()
                     and obj.Active
                     and IsInstanceVisible(obj, playerGui) then
                     local sz = obj.AbsoluteSize
-                    if sz.X >= 20 and sz.Y >= 16 then
+                    if sz.X >= 20 and sz.Y >= 16 and not IsButtonInServerListPanel(obj, playerGui) then
                         if not (seat and IsButtonInTableListPanel(obj, playerGui)) then
                             local sc = ScoreJoinButton(obj)
                             if sc > bestScore then
@@ -8380,7 +7885,7 @@ local function StartAutoSeatLoop()
         if IsActiveMatchUiVisible(playerGui) then
             return true
         end
-        local recentActivity = (SleepStats.ActiveTurnAt or 0) > 0 and ((os.clock() - SleepStats.ActiveTurnAt) <= 28)
+        local recentActivity = ((os.clock() - (SleepStats.ActiveTurnAt or 0)) <= 28)
         if recentActivity then
             return true
         end
@@ -8389,8 +7894,8 @@ local function StartAutoSeatLoop()
                 return true
             end
             if curSeat then
-                local inProg, _, isOpenLobby = InspectTableStatus(curSeat)
-                if inProg and not isOpenLobby then
+                local inProg = InspectTableStatus(curSeat)
+                if inProg then
                     return true
                 end
             end
@@ -8896,6 +8401,208 @@ local function StartAutoSeatLoop()
         return false
     end
 
+    -- Auto-Click tombol "PLAY" di layar pembuka saat baru masuk / pindah server (bekerja bahkan sebelum Character spawn!)
+    local lastStartPlayClickAt = 0
+    local function FindAndClickStartPlayButton(playerGui)
+        if not playerGui then return false end
+        local now = os.clock()
+        if (now - lastStartPlayClickAt) < 1.2 then return false end
+
+        local bestBtn = nil
+        local bestScore = -1
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, true)) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and obj.Active
+                and IsInstanceVisible(obj, playerGui) then
+                local sz = obj.AbsoluteSize
+                if sz.X >= 42 and sz.Y >= 20 and not IsButtonInTableListPanel(obj, playerGui) then
+                    local txt = GetButtonCombinedText(obj)
+                    local cleanTxt = string.gsub(txt, "[!%.%s]+", " ")
+                    cleanTxt = string.match(cleanTxt, "^%s*(.-)%s*$") or ""
+                    local nameLower = string.lower(obj.Name or "")
+                    local fullLower = string.lower(obj:GetFullName())
+
+                    local blocked = ContainsSpectateText(cleanTxt)
+                        or string.find(cleanTxt, "play again", 1, true)
+                        or string.find(cleanTxt, "main lagi", 1, true)
+                        or string.find(cleanTxt, "player", 1, true)
+                        or string.find(cleanTxt, "playing", 1, true)
+                        or string.find(cleanTxt, "replay", 1, true)
+                        or string.find(cleanTxt, "display", 1, true)
+                        or string.find(cleanTxt, "playlist", 1, true)
+                        or string.find(cleanTxt, "shop", 1, true) or string.find(fullLower, "shop", 1, true)
+                        or string.find(cleanTxt, "store", 1, true) or string.find(fullLower, "store", 1, true)
+                        or string.find(cleanTxt, "robux", 1, true) or string.find(cleanTxt, "buy", 1, true)
+                        or string.find(cleanTxt, "beli", 1, true) or string.find(cleanTxt, "vip", 1, true)
+                        or string.find(cleanTxt, "pass", 1, true) or string.find(cleanTxt, "skin", 1, true)
+                        or string.find(cleanTxt, "bundle", 1, true) or string.find(cleanTxt, "music", 1, true)
+                        or string.find(cleanTxt, "sound", 1, true) or string.find(cleanTxt, "audio", 1, true)
+                        or string.find(cleanTxt, "radio", 1, true) or string.find(cleanTxt, "setting", 1, true)
+                        or string.find(cleanTxt, "credit", 1, true) or string.find(cleanTxt, "tutorial", 1, true)
+                        or string.find(cleanTxt, "leave", 1, true) or string.find(cleanTxt, "keluar", 1, true)
+                        or string.find(cleanTxt, "back", 1, true) or string.find(cleanTxt, "close", 1, true)
+                        or string.find(cleanTxt, "discord", 1, true) or string.find(cleanTxt, "group", 1, true)
+                        or string.find(cleanTxt, "code", 1, true) or string.find(cleanTxt, "redeem", 1, true)
+                        or string.find(cleanTxt, "trade", 1, true) or string.find(cleanTxt, "gift", 1, true)
+                        or string.find(cleanTxt, "donate", 1, true) or string.find(cleanTxt, "spin", 1, true)
+                        or string.find(cleanTxt, "crate", 1, true) or string.find(cleanTxt, "restore", 1, true)
+                        or string.find(cleanTxt, "streak", 1, true) or string.find(cleanTxt, "classic", 1, true)
+                        or string.find(cleanTxt, "brutal", 1, true)
+
+                    if not blocked then
+                        local sc = -1
+                        if cleanTxt == "play" or cleanTxt == "play now" or cleanTxt == "tap to play"
+                            or cleanTxt == "click to play" or cleanTxt == "press to play"
+                            or cleanTxt == "main" or cleanTxt == "mulai" or cleanTxt == "mainkan" then
+                            sc = 160
+                        elseif #cleanTxt == 0 and (nameLower == "play" or nameLower == "playbtn"
+                            or nameLower == "playbutton" or nameLower == "btnplay"
+                            or nameLower == "startplay" or nameLower == "mainbtn") then
+                            sc = 110
+                        end
+                        if sc > 0 then
+                            if sz.X >= 90 and sz.Y >= 32 then
+                                sc += 20
+                            end
+                            if sc > bestScore then
+                                bestScore = sc
+                                bestBtn = obj
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        if bestBtn then
+            lastStartPlayClickAt = now
+            ClickJoinButton(bestBtn)
+            SetStatus("Layar awal: klik tombol PLAY...", COLORS.ACCENT_TEXT)
+            return true
+        end
+        return false
+    end
+    ProEngine.Hop.ClickPlayButton = FindAndClickStartPlayButton
+
+    -- Gunakan panel "SERVER BETA" bawaan game (REFRESH -> pilih server paling ramai dengan slot kosong -> klik JOIN merah)
+    -- Sangat berguna sebagai cadangan anti-rate-limit jika Roblox Public Server API gagal/429!
+    local function TryJoinCrowdedServerViaPanel(playerGui)
+        if not playerGui then return false end
+
+        local function FindServerPanelAndRefresh()
+            local panelOpen = false
+            local refreshBtn = nil
+            for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, true)) do
+                if not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, playerGui) then
+                    if (obj:IsA("TextLabel") or obj:IsA("TextBox")) and typeof(obj.Text) == "string" then
+                        local lt = string.lower((string.gsub(obj.Text, "<[^>]+>", "")))
+                        if string.find(lt, "search server", 1, true)
+                            or string.find(lt, "server available", 1, true)
+                            or string.find(lt, "you are here", 1, true)
+                            or string.find(lt, "uptime:", 1, true) then
+                            panelOpen = true
+                        end
+                    elseif (obj:IsA("TextButton") or obj:IsA("ImageButton")) and obj.Active then
+                        local txt = GetButtonCombinedText(obj)
+                        if txt == "refresh" or string.find(txt, "refresh", 1, true) then
+                            if IsButtonInServerListPanel(obj, playerGui) then
+                                panelOpen = true
+                                refreshBtn = obj
+                            end
+                        end
+                    end
+                end
+            end
+            return panelOpen, refreshBtn
+        end
+
+        local panelOpen, refreshBtn = FindServerPanelAndRefresh()
+        if not panelOpen then
+            -- Coba buka tombol toggle panel Server di HUD game
+            local toggleBtn = nil
+            for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, true)) do
+                if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                    and not obj:IsDescendantOf(ScreenGui)
+                    and obj.Active
+                    and IsInstanceVisible(obj, playerGui) then
+                    local txt = GetButtonCombinedText(obj)
+                    local nm = string.lower(obj.Name or "")
+                    if txt == "server" or txt == "servers" or txt == "server list" or txt == "daftar server"
+                        or (string.find(nm, "server", 1, true) and (string.find(nm, "btn", 1, true) or string.find(nm, "button", 1, true) or nm == "server" or nm == "servers")) then
+                        if not string.find(txt, "join", 1, true) and not string.find(txt, "refresh", 1, true) then
+                            toggleBtn = obj
+                            break
+                        end
+                    end
+                end
+            end
+            if toggleBtn then
+                ClickJoinButton(toggleBtn)
+                task.wait(0.7)
+                panelOpen, refreshBtn = FindServerPanelAndRefresh()
+            end
+        end
+
+        if not panelOpen then
+            return false
+        end
+
+        if refreshBtn then
+            ClickJoinButton(refreshBtn)
+            task.wait(1.0)
+        end
+
+        -- Pindai semua baris server di panel SERVER BETA, pilih yang paling ramai tapi belum penuh (min 1-2 slot kosong)
+        local bestBtn = nil
+        local bestScore = -1e9
+        local bestInfo = ""
+        for _, obj in ipairs(ProEngine.GetGuiDescendants(playerGui, true)) do
+            if (obj:IsA("TextButton") or obj:IsA("ImageButton"))
+                and not obj:IsDescendantOf(ScreenGui)
+                and obj.Active
+                and IsInstanceVisible(obj, playerGui) then
+                local txt = GetButtonCombinedText(obj)
+                if (txt == "join" or string.find(txt, "join", 1, true))
+                    and not string.find(txt, "you are here", 1, true)
+                    and IsButtonInServerListPanel(obj, playerGui) then
+                    local row = FindRowContainerForJoinButton(obj, playerGui)
+                    local rowParts = {}
+                    if row and row ~= playerGui then
+                        for _, d in ipairs(row:GetDescendants()) do
+                            if d:IsA("TextLabel") and d.Visible and typeof(d.Text) == "string" then
+                                table.insert(rowParts, d.Text)
+                            end
+                        end
+                    end
+                    local rowText = string.lower(string.gsub(table.concat(rowParts, " "), "<[^>]+>", ""))
+                    if not string.find(rowText, "you are here", 1, true) then
+                        local curStr, maxStr = string.match(rowText, "(%d+)%s*/%s*(%d+)")
+                        local curP = curStr and (tonumber(curStr) or 0) or 0
+                        local maxP = maxStr and (tonumber(maxStr) or 0) or 0
+                        if maxP >= 10 and curP >= 4 and curP <= (maxP - 1) then
+                            local freeSlots = maxP - curP
+                            local sc = curP * 25 + (freeSlots >= 2 and 180 or 0)
+                            if sc > bestScore then
+                                bestScore = sc
+                                bestBtn = obj
+                                bestInfo = tostring(curP) .. "/" .. tostring(maxP)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        if bestBtn then
+            SetStatus("Panel SERVER: gabung server ramai (" .. bestInfo .. ")...", COLORS.ACCENT_TEXT)
+            ClickJoinButton(bestBtn)
+            return true, bestInfo
+        end
+        return false
+    end
+    ProEngine.Hop.TryJoinViaServerPanel = TryJoinCrowdedServerViaPanel
+
     task.spawn(function()
         local playerGui = localPlayer:WaitForChild("PlayerGui")
         local wasSeated = false
@@ -8911,7 +8618,14 @@ local function StartAutoSeatLoop()
             local humanoid = character and character:FindFirstChildOfClass("Humanoid")
             local rootPart = character and character:FindFirstChild("HumanoidRootPart")
 
-            if humanoid and rootPart and humanoid.Health > 0 then
+            if not (humanoid and rootPart and humanoid.Health > 0) then
+                -- Sebelum Character spawn (misal sedang di layar pembuka PLAY) -> tetap klik tombol PLAY otomatis!
+                if AutoSeatEnabled or SleepModeEnabled or ProEngine.Hop.PendingAutoResume then
+                    if FindAndClickStartPlayButton(playerGui) then
+                        task.wait(0.8)
+                    end
+                end
+            else
                 local isSeated = humanoid.Sit or (humanoid.SeatPart ~= nil)
                 local votingOrStarting = IsVotingOrStartingUiVisible(playerGui)
                 local matchEndShown = IsMatchEndUiVisible(playerGui)
@@ -8929,12 +8643,8 @@ local function StartAutoSeatLoop()
                         wasSeated = true
                         seatedSince = os.clock()
                         peekedTableListInSeat = false
-                        local activeUiNow = IsActiveMatchUiVisible(playerGui) or votingOrStarting
-                        if not activeUiNow then
-                            -- Kursi baru untuk menunggu: bersihkan sisa ActiveTurnAt match lama agar tidak salah kunci!
-                            SleepStats.ActiveTurnAt = 0
+                        if not matchLocked then
                             matchStartedInSeat = false
-                            matchLocked = false
                             CurrentMatchRound = 1
                             PromptTurnCount = 0
                             Attrition.LockedSuffix = ""
@@ -8954,8 +8664,8 @@ local function StartAutoSeatLoop()
                         end
                     end
 
-                    -- Kunci matchStartedInSeat HANYA dari sinyal pertandingan nyata (UI aktif / prompt / ronde / kata terpakai)
-                    if IsActiveMatchUiVisible(playerGui) or PromptTurnCount > 0 or CurrentMatchRound > 1 or MatchUsedCount > 0 then
+                    -- Kunci matchStartedInSeat segera bila ada tanda pertandingan aktif (ronde, prompt, timer meja, kata terpakai)
+                    if matchLocked then
                         matchStartedInSeat = true
                     end
 
@@ -8992,16 +8702,15 @@ local function StartAutoSeatLoop()
                     end
 
                     -- INSTANT TABLE UPGRADE (TANPA TUNGGU 1 MENIT!):
-                    -- Jika sedang duduk menunggu (BELUM main, bukan matchLocked/voting) di meja kosong / 4P / Tim / 8P,
-                    -- lalu ada meja lain yang terbuka & SUDAH ada orangnya (prioritas 1v1 > 3P > 4P > Tim > 8P),
-                    -- LANGSUNG klik Leave & klik Join ke meja tersebut via Table List kiri atas!
+                    -- Jika sedang duduk menunggu (BELUM main, bukan matchLocked/voting) sendirian atau berdua di meja lebih besar,
+                    -- lalu ada meja 1vs1 terbuka (atau meja prioritas lebih tinggi ada pemain), langsung LEAVE & klik JOIN via Table List kiri atas!
                     local didInstantUpgrade = false
                     if AutoSeatEnabled and not matchStartedInSeat and not matchLocked and not votingOrStarting
                         and not IsAutoTyping and not HasActiveGameInput(playerGui)
                         and (humanoid.Sit or humanoid.SeatPart ~= nil)
-                        and (os.clock() - seatedSince) >= 1.2
-                        and (os.clock() - lastUpgradeHopAt) >= 3.5
-                        and (os.clock() - lastUpgradeScanAt) >= 1.0 then
+                        and (os.clock() - seatedSince) >= 2.2
+                        and (os.clock() - lastUpgradeHopAt) >= 4.5
+                        and (os.clock() - lastUpgradeScanAt) >= 1.8 then
                         lastUpgradeScanAt = os.clock()
                         local curSeat = humanoid.SeatPart
                         local curPos = (curSeat and curSeat.Position) or rootPart.Position
@@ -9011,24 +8720,20 @@ local function StartAutoSeatLoop()
                         if curSeat then
                             local _c1, _c2
                             curInProg, curWaiting, _c1, _c2, curCap, _, curIsTeam = InspectTableStatus(curSeat)
-                            curOtherSeated, curNeighbors = CountNearbyOccupiedSeats(curSeat, allSeatsNow, 16)
+                            curOtherSeated, curNeighbors = CountNearbyOccupiedSeats(curSeat, allSeatsNow, 32)
                         end
 
                         if not curInProg then
-                            -- Jika papan meja kita sendiri melaporkan rasio X/Y (mis. 1/4 -> curWaiting=1), gunakan itu agar 100% akurat!
-                            local curOthers = (curCap >= 2 and curWaiting >= 1)
-                                and math.max(0, curWaiting - 1)
-                                or curOtherSeated
+                            local curOthers = math.max(curOtherSeated, math.max(0, curWaiting - 1))
                             local curEffCap = (curCap > 0) and curCap or (curNeighbors + 1)
                             local curTier = GetTablePriorityTier(curEffCap, curIsTeam)
                             local waitElapsed = os.clock() - seatedSince
 
-                            -- Jika meja kita SUDAH PENUH (mis. 2/2 di 1v1, 3/3, 4/4), JANGAN keluar — match segera mulai!
-                            local curTableFull = (curEffCap >= 2 and (curOthers + 1) >= curEffCap)
-                            if not curTableFull and not (curTier == 1 and curOthers >= 1) then
-                                local listCand, isListOpen = ScanTableListEntries(playerGui, true)
-                                -- Jika sedang menunggu (belum mulai) & panel Table List kiri atas tertutup, buka 1x agar bisa memantau meja terbuka secara real-time!
-                                if not isListOpen and not peekedTableListInSeat and waitElapsed >= 1.8 then
+                            -- Jika sudah duduk di 1v1 berdua (2/2), JANGAN pernah pindah — match segera mulai!
+                            if not (curTier == 1 and curOthers >= 1) then
+                                local listCand, isListOpen = ScanTableListEntries(playerGui)
+                                -- Jika sedang menunggu (belum mulai) & panel Table List kiri atas tertutup, buka 1x agar bisa memantau meja 1v1 terbuka secara real-time!
+                                if not isListOpen and not peekedTableListInSeat and waitElapsed >= 3.5 then
                                     local toggleBtn = FindTableListToggleButton(playerGui)
                                     if toggleBtn then
                                         peekedTableListInSeat = true
@@ -9036,7 +8741,7 @@ local function StartAutoSeatLoop()
                                         ClickJoinButton(toggleBtn)
                                         task.wait(0.35)
                                         if not IsDestroyed then
-                                            listCand, isListOpen = ScanTableListEntries(playerGui, true)
+                                            listCand, isListOpen = ScanTableListEntries(playerGui)
                                         end
                                     end
                                 end
@@ -9050,17 +8755,20 @@ local function StartAutoSeatLoop()
 
                                 local shouldHop = false
                                 if bestCand then
-                                    -- 1. Kita duduk SENDIRIAN -> langsung pindah ke meja terbuka mana pun yang SUDAH ada orangnya (1v1/3P/4P/Tim langsung, 8P tunggu 3 dtk)!
-                                    if curOthers == 0 and bestCand.waiting >= 1 and (bestCand.tier <= 4 or waitElapsed >= 3.0) then
+                                    -- 1. Ada meja 1vs1 terbuka yang sudah ada lawan (1/2)! Langsung pindah jika kita sendirian ATAU di meja lebih besar!
+                                    if bestCand.tier == 1 and bestCand.waiting >= 1 and (curOthers == 0 or curTier > 1) then
                                         shouldHop = true
-                                    -- 2. Ada meja prioritas LEBIH TINGGI yang sudah ada orangnya (mis. kita di 4P/Tim/8P, muncul 1v1 1/2 atau 3P 1/3-2/3)!
-                                    elseif bestCand.waiting >= 1 and bestCand.tier < curTier then
+                                    -- 2. Kita duduk SENDIRIAN -> langsung pindah jika ada meja 1v1 / 3P / 4P / Tim yang sudah ada pemain menunggu!
+                                    elseif curOthers == 0 and bestCand.waiting >= 1 and bestCand.tier <= 4 then
                                         shouldHop = true
-                                    -- 3. Di kelas ukuran meja yang sama (mis. kita 1/4 atau 2/4 di 4P), ada meja lain yang LEBIH RAMAI (mis. 2/4 atau 3/4) biar cepat mulai!
-                                    elseif bestCand.waiting >= 1 and bestCand.tier == curTier and bestCand.waiting > curOthers then
+                                    -- 3. Kita di meja Tim / Besar 8 orang (sendirian atau berdua) -> langsung pindah jika ada 1v1 / 3P ada pemain!
+                                    elseif curTier >= 4 and curOthers <= 1 and bestCand.waiting >= 1 and bestCand.tier <= 2 then
                                         shouldHop = true
-                                    -- 4. Jika kita sendirian di meja besar/4P/Tim >= 5 detik & ada meja kosong 1v1 (0/2), pindah ke 1v1
-                                    elseif curOthers == 0 and curTier >= 3 and bestCand.tier == 1 and waitElapsed >= 5.0 then
+                                    -- 4. Meja besar 8 orang (opsi terakhir) hanya di-hop jika sudah sendirian >= 12 detik & tak ada 1v1/3P/4P
+                                    elseif curOthers == 0 and bestCand.waiting >= 1 and bestCand.tier == 5 and waitElapsed >= 12 then
+                                        shouldHop = true
+                                    -- 5. Jika kita sendirian di meja besar/tim >= 6 detik & ada meja kosong 1v1 (0/2), pindah ke 1v1
+                                    elseif curOthers == 0 and curTier >= 4 and bestCand.tier == 1 and waitElapsed >= 6 then
                                         shouldHop = true
                                     end
                                 end
@@ -9068,33 +8776,23 @@ local function StartAutoSeatLoop()
                                 if shouldHop and bestCand then
                                     didInstantUpgrade = true
                                     lastUpgradeHopAt = os.clock()
-                                    SleepStats.ActiveTurnAt = 0
-                                    MarkTableAvoided(curPos, 25)
+                                    MarkTableAvoided(curPos, 20)
                                     SetStatus("Upgrade meja -> " .. bestCand.label .. " • Leave...", COLORS.SEAT_TEXT)
 
                                     local clickedLeave = FindAndClickLeaveButton(playerGui)
-                                    for step = 1, 8 do
-                                        task.wait(0.15)
-                                        if IsDestroyed or (not humanoid.Sit and humanoid.SeatPart == nil) then
-                                            break
+                                    task.wait(0.45)
+                                    if not IsDestroyed and (humanoid.Sit or humanoid.SeatPart ~= nil) then
+                                        if not clickedLeave then
+                                            FindAndClickLeaveButton(playerGui)
                                         end
-                                        if step == 3 then
-                                            if not clickedLeave then
-                                                FindAndClickLeaveButton(playerGui)
-                                            end
-                                            humanoid.Sit = false
-                                            humanoid.Jump = true
-                                        elseif step == 6 then
-                                            humanoid.Sit = false
-                                            humanoid.Jump = true
-                                        end
+                                        humanoid.Jump = true
+                                        task.wait(0.35)
                                     end
 
-                                    if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit and humanoid.SeatPart == nil
+                                    if not IsDestroyed and AutoSeatEnabled and not humanoid.Sit
                                         and not IsInActiveMatchLock(playerGui, false, nil, false) then
                                         wasSeated = false
                                         unseatedSince = os.clock()
-                                        task.wait(0.15)
                                         -- Prioritas utama: buka Table List kiri atas & langsung klik Join untuk meja target!
                                         local joinedViaList = TryJoinBestFromTableList(playerGui, humanoid, true, false)
                                         if not joinedViaList and not humanoid.Sit and not IsDestroyed
@@ -9159,7 +8857,6 @@ local function StartAutoSeatLoop()
                 else
                     if wasSeated then
                         wasSeated = false
-                        SleepStats.ActiveTurnAt = 0
                         if matchStartedInSeat then
                             SleepStats.Matches += 1
                         end
@@ -9180,6 +8877,11 @@ local function StartAutoSeatLoop()
                             FindAndClickClassicVote(playerGui, false)
                         end
                     elseif AutoSeatEnabled and not IsAutoTyping and not HasActiveGameInput(playerGui) then
+                        -- Jika layar pembuka tombol PLAY masih tampil di atas karakter -> klik PLAY dulu agar masuk lobi!
+                        if FindAndClickStartPlayButton(playerGui) then
+                            task.wait(0.8)
+                        end
+
                         -- Jika tanpa sengaja sedang mode Spectate, otomatis keluar dulu
                         if FindAndClickStopSpectate(playerGui) then
                             SetStatus("Keluar mode Spectate...", COLORS.CUSTOM_TEXT)

@@ -327,6 +327,13 @@ local ProEngine = {
     },
     SettingsUI = { Open = false },
     FilterChip = "ALL", -- "ALL" | "SHORT" (3-5 hrf) | "LONG" (10+ hrf) | "RARE" (ujung X/Q/Z/F/Y/V/W)
+    Attack = {
+        Enabled = false,
+        Mode = "AUTO", -- "AUTO" (kunci otomatis 1 akhiran maut) atau preset ("if","ks","x","z","f","y","uf","iz","uz","sy")
+        LockedSuffix = "",
+        Presets = { "AUTO", "if", "ks", "x", "z", "f", "y", "uf", "iz", "sy" },
+        AutoPool = { "if", "ks", "uf", "iz", "uz", "x", "z", "f", "sy", "y" },
+    },
     Actions = {},
     Perf = {
         GuiInst = nil,
@@ -1328,7 +1335,7 @@ end
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -256, 1, 0)
+TitleLabel.Size = UDim2.new(1, -288, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -1362,8 +1369,9 @@ do
         return btn
     end
 
-    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -235, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -204, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -268, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -237, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ProEngine.Attack.Btn = CreateHeaderButton("AttackBtn", "SRG", 30, -204, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
     ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -171, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
     AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -136, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
     TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -103, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
@@ -1582,6 +1590,120 @@ CounterLabel.TextXAlignment = Enum.TextXAlignment.Left
 CounterLabel.TextTruncate = Enum.TextTruncate.AtEnd
 CounterLabel.Parent = MainFrame
 
+-- // 4C2B. BAR MODE SERANG (1-KLIK KUNCI AKHIRAN SAMA: AUTO | IF | KS | X | Z | F | Y | UF | IZ | SY) //
+do
+    local atkBar = Instance.new("Frame")
+    atkBar.Name = "AttackBar"
+    atkBar.Size = UDim2.new(1, -12, 0, 19)
+    atkBar.Position = UDim2.new(0, 6, 0, CONFIG.COMPACT_HEIGHT - 2)
+    atkBar.BackgroundTransparency = 1
+    atkBar.Visible = false
+    atkBar.Parent = MainFrame
+
+    local atkLayout = Instance.new("UIListLayout")
+    atkLayout.FillDirection = Enum.FillDirection.Horizontal
+    atkLayout.Padding = UDim.new(0, 2)
+    atkLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    atkLayout.Parent = atkBar
+
+    local atkBtns = {}
+    local presets = ProEngine.Attack.Presets
+    local countP = #presets
+    for idx, pVal in ipairs(presets) do
+        local isAuto = (pVal == "AUTO")
+        local b = Instance.new("TextButton")
+        b.Name = "Atk_" .. pVal
+        b.Size = UDim2.new(isAuto and 0.14 or ((1 - 0.14) / (countP - 1)), -2, 1, 0)
+        b.LayoutOrder = idx
+        b.BackgroundColor3 = COLORS.BG_SURFACE
+        b.BorderSizePixel = 0
+        b.AutoButtonColor = false
+        b.Font = Enum.Font.GothamBold
+        b.Text = isAuto and "AUTO" or string.upper(pVal)
+        b.TextColor3 = COLORS.TEXT_MUTED
+        b.TextSize = 8
+        b.Parent = atkBar
+
+        local bc = Instance.new("UICorner")
+        bc.CornerRadius = UDim.new(0, 4)
+        bc.Parent = b
+
+        local bs = Instance.new("UIStroke")
+        bs.Color = COLORS.BORDER
+        bs.Thickness = 1
+        bs.Transparency = 0.55
+        bs.Parent = b
+
+        table.insert(atkBtns, { val = pVal, btn = b, stroke = bs })
+        TrackConnection(b.MouseButton1Click:Connect(function()
+            ProEngine.Attack.Enabled = true
+            ProEngine.Attack.Mode = pVal
+            if pVal == "AUTO" then
+                ProEngine.Attack.LockedSuffix = ""
+            else
+                ProEngine.Attack.LockedSuffix = pVal
+            end
+            if ProEngine.Actions.OnAttackChanged then
+                ProEngine.Actions.OnAttackChanged(true)
+            end
+        end))
+    end
+
+    ProEngine.Attack.Bar = atkBar
+    ProEngine.Attack.RefreshUI = function()
+        local on = ProEngine.Attack.Enabled == true
+        local activeSuf = (ProEngine.Attack.Mode == "AUTO")
+            and ProEngine.Attack.LockedSuffix
+            or ProEngine.Attack.Mode
+        local btn = ProEngine.Attack.Btn
+        if btn and btn.Parent then
+            if on then
+                btn.BackgroundColor3 = COLORS.KO_BG
+                btn.TextColor3 = COLORS.KO_TEXT
+                btn.Text = (activeSuf and #activeSuf > 0) and ("S:" .. string.upper(activeSuf)) or "SRG"
+            else
+                btn.BackgroundColor3 = COLORS.BG_SURFACE
+                btn.TextColor3 = COLORS.TEXT_MUTED
+                btn.Text = "SRG"
+            end
+        end
+        for _, item in ipairs(atkBtns) do
+            local isSelected = on and (ProEngine.Attack.Mode == item.val)
+            local isAutoLocked = on and (ProEngine.Attack.Mode == "AUTO")
+                and (ProEngine.Attack.LockedSuffix == item.val)
+                and (item.val ~= "AUTO")
+            if isSelected then
+                item.btn.BackgroundColor3 = COLORS.KO_BG
+                item.btn.TextColor3 = COLORS.KO_TEXT
+                item.stroke.Color = COLORS.KO_STROKE
+                item.stroke.Transparency = 0.15
+            elseif isAutoLocked then
+                item.btn.BackgroundColor3 = COLORS.CUSTOM_BG
+                item.btn.TextColor3 = COLORS.CUSTOM_TEXT
+                item.stroke.Color = COLORS.CUSTOM_STROKE
+                item.stroke.Transparency = 0.2
+            else
+                item.btn.BackgroundColor3 = COLORS.BG_SURFACE
+                item.btn.TextColor3 = COLORS.TEXT_MUTED
+                item.stroke.Color = COLORS.BORDER
+                item.stroke.Transparency = 0.55
+            end
+        end
+    end
+
+    TrackConnection(ProEngine.Attack.Btn.MouseButton1Click:Connect(function()
+        ProEngine.Attack.Enabled = not ProEngine.Attack.Enabled
+        if ProEngine.Attack.Enabled and ProEngine.Attack.Mode ~= "AUTO" then
+            ProEngine.Attack.LockedSuffix = ProEngine.Attack.Mode
+        elseif not ProEngine.Attack.Enabled and ProEngine.Attack.Mode == "AUTO" then
+            ProEngine.Attack.LockedSuffix = ""
+        end
+        if ProEngine.Actions.OnAttackChanged then
+            ProEngine.Actions.OnAttackChanged(true)
+        end
+    end))
+end
+
 -- // 4C3. OVERLAY MODE TIDUR (LAYAR HITAM HEMAT BATERAI, TIDAK MENGHALANGI KLIK OTOMATIS KE GAME) //
 local SleepOverlay = Instance.new("Frame")
 SleepOverlay.Name = "SleepOverlay"
@@ -1616,6 +1738,28 @@ ExpandedBody.Position = UDim2.new(0, 0, 0, CONFIG.COMPACT_HEIGHT)
 ExpandedBody.BackgroundTransparency = 1
 ExpandedBody.Visible = false
 ExpandedBody.Parent = MainFrame
+
+ProEngine.Attack.UpdateLayout = function(animate)
+    local extraH = ProEngine.Attack.Enabled and 22 or 0
+    if ProEngine.Attack.Bar then
+        ProEngine.Attack.Bar.Visible = ProEngine.Attack.Enabled == true
+    end
+    ExpandedBody.Position = UDim2.new(0, 0, 0, CONFIG.COMPACT_HEIGHT + extraH)
+    ExpandedBody.Size = UDim2.new(1, 0, 1, -(CONFIG.COMPACT_HEIGHT + extraH))
+    local baseH = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
+    local targetSize = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, baseH + extraH)
+    if animate then
+        TweenService:Create(MainFrame, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = targetSize,
+        }):Play()
+    else
+        MainFrame.Size = targetSize
+    end
+    if ProEngine.SettingsUI and ProEngine.SettingsUI.Open and ProEngine.SettingsUI.Panel then
+        local mp = MainFrame.AbsolutePosition
+        ProEngine.SettingsUI.Panel.Position = UDim2.new(0, mp.X, 0, mp.Y + baseH + extraH + 6)
+    end
+end
 
 do
     local ExpandDivider = Instance.new("Frame")
@@ -2299,6 +2443,8 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 9) == "Blacklist"
         or string.sub(text, 1, 7) == "Disalin"
         or string.sub(text, 1, 6) == "Filter"
+        or string.sub(text, 1, 6) == "Serang"
+        or string.sub(text, 1, 11) == "Mode Serang"
         or string.sub(text, 1, 7) == "Mentok!"
         or string.sub(text, 1, 5) == "Serap"
         or string.sub(text, 1, 10) == "Cari kursi"
@@ -3224,12 +3370,6 @@ local function UpdateSuggestionsCore(rawQuery)
     ClearSearchBtn.Visible = #(rawQuery or "") > 0
     ClearSuffixBtn.Visible = #(SuffixBox.Text or "") > 0
 
-    -- Highlight visual kolom UJUNG jika sedang diisi
-    SuffixTagLbl.TextColor3 = (#cleanedSuffix > 0) and COLORS.CUSTOM_TEXT or COLORS.TEXT_MUTED
-    if not SuffixBox:IsFocused() then
-        SuffixStroke.Color = (#cleanedSuffix > 0) and COLORS.CUSTOM_STROKE or COLORS.BORDER
-    end
-
     if not IsDictionaryLoaded then
         HideQuickSlots("Database KBBI belum dimuat...")
         return {}
@@ -3244,7 +3384,8 @@ local function UpdateSuggestionsCore(rawQuery)
     local stealthForceCasual = CONFIG.STEALTH_AUTO_CASUAL
         and ProEngine.IsStealthActive()
         and not TurnTimerState.IsPanic
-    local effectiveDictMode = stealthForceCasual and "SNT" or DictMode
+        and not ProEngine.Attack.Enabled
+    local effectiveDictMode = ProEngine.Attack.Enabled and "BRT" or (stealthForceCasual and "SNT" or DictMode)
     local activeBuckets = (effectiveDictMode == "SNT") and CasualBuckets or BrutalBuckets
     local bucket = activeBuckets[firstChar]
     if not bucket then
@@ -3258,30 +3399,110 @@ local function UpdateSuggestionsCore(rawQuery)
     local isReuseFlag = {}
     local customMatchCount = 0
 
-    -- PASS 1: Jika user mengisi kolom UJUNG (misal "if", "x", "ks"),
-    -- ambil SEMUA rekomendasi kata BARU (belum di MatchUsedWords maupun UsedWords lintas match)!
-    if #cleanedSuffix > 0 then
+    -- MODE SERANG (SRG): otomatis mengunci 1 akhiran mematikan yang SAMA di tiap giliran agar lawan kehabisan kata!
+    local attackTarget = ""
+    if #cleanedSuffix == 0 and ProEngine.Attack.Enabled then
+        if ProEngine.Attack.Mode ~= "AUTO" then
+            attackTarget = ProEngine.Attack.Mode
+            ProEngine.Attack.LockedSuffix = attackTarget
+        else
+            local curLock = ProEngine.Attack.LockedSuffix or ""
+            -- Pertahankan kunci yang sama selama masih ada sisa balasan lawan (atau berujung huruf langka X/Z/F/Y)
+            local lockStillValid = (#curLock > 0) and (CountStartingWith(curLock, false) > 0 or RARE_LAST_CHAR_BONUS[curLock] ~= nil)
+            if lockStillValid then
+                attackTarget = curLock
+            else
+                -- Pilih akhiran maut terbaik yang benar-benar punya stok kata untuk awalan sekarang, lalu KUNCI!
+                local chosen = ""
+                for _, candSuf in ipairs(ProEngine.Attack.AutoPool) do
+                    local remOpp = CountStartingWith(candSuf, false)
+                    if remOpp > 0 or RARE_LAST_CHAR_BONUS[candSuf] ~= nil then
+                        local hasAmmo = false
+                        for i = 1, #bucket do
+                            local w = bucket[i].word
+                            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w]
+                                and (prefixLen == 1 or (#w > prefixLen and string.sub(w, 1, prefixLen) == cleanedPrefix))
+                                and EndsWith(w, candSuf) then
+                                hasAmmo = true
+                                break
+                            end
+                        end
+                        if hasAmmo then
+                            chosen = candSuf
+                            break
+                        end
+                    end
+                end
+                if #chosen > 0 then
+                    ProEngine.Attack.LockedSuffix = chosen
+                    attackTarget = chosen
+                end
+            end
+        end
+        if ProEngine.Attack.RefreshUI then
+            ProEngine.Attack.RefreshUI()
+        end
+    end
+
+    local effectiveSuffix = (#cleanedSuffix > 0) and cleanedSuffix or attackTarget
+    local isAttackLockActive = (#cleanedSuffix == 0 and #attackTarget > 0)
+
+    -- Highlight visual kolom UJUNG jika diisi manual atau sedang dikunci Mode Serang
+    SuffixTagLbl.TextColor3 = (#effectiveSuffix > 0) and COLORS.CUSTOM_TEXT or COLORS.TEXT_MUTED
+    if not SuffixBox:IsFocused() then
+        SuffixStroke.Color = isAttackLockActive and COLORS.KO_STROKE
+            or ((#cleanedSuffix > 0) and COLORS.CUSTOM_STROKE or COLORS.BORDER)
+    end
+
+    -- PASS 1: Target UJUNG manual ATAU Mode Serang (SRG) — semua hasil utama berakhiran SAMA!
+    if #effectiveSuffix > 0 then
+        local targetCands = {}
+        local isPanicNowP1 = TurnTimerState.IsPanic or (AutoRetryCount >= 2)
+        local preferShortP1 = isPanicNowP1 or TableThreat.IsProMatch or (CurrentMatchRound >= CONFIG.SHORT_WORD_ROUND)
         for i = 1, #bucket do
             local entry = bucket[i]
-            if not MatchUsedWords[entry.word] and not UsedWords[entry.word] and not RejectedWords[entry.word] then
-                local validLength = (prefixLen == 1) or (#entry.word > prefixLen)
+            local w = entry.word
+            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w] then
+                local validLength = (prefixLen == 1) or (#w > prefixLen)
                 if validLength
-                    and (prefixLen == 1 or string.sub(entry.word, 1, prefixLen) == cleanedPrefix)
-                    and EndsWith(entry.word, cleanedSuffix) then
-                    table.insert(results, entry)
-                    isCustomFlag[#results] = true
-                    isReuseFlag[#results] = false
-                    customMatchCount += 1
-                    if #results >= CONFIG.MAX_RESULTS then
+                    and (prefixLen == 1 or string.sub(w, 1, prefixLen) == cleanedPrefix)
+                    and EndsWith(w, effectiveSuffix) then
+                    local sc = entry.score
+                    -- Hemat kata counter langka (mis. ifrit/ksatria) pada giliran 1-huruf biasa
+                    if prefixLen == 1 and TARGET_COUNTER_RANK[w] ~= nil then
+                        sc -= 120
+                    end
+                    if preferShortP1 then
+                        if #w <= 7 then sc += 35 elseif #w >= 11 then sc -= 35 end
+                    end
+                    if Learned.Words[w] then
+                        sc += 20
+                    end
+                    table.insert(targetCands, { entry = entry, sc = sc })
+                    if #targetCands >= 60 then
                         break
                     end
                 end
             end
         end
+        table.sort(targetCands, function(a, b)
+            if a.sc ~= b.sc then return a.sc > b.sc end
+            if #a.entry.word ~= #b.entry.word then return #a.entry.word < #b.entry.word end
+            return a.entry.word < b.entry.word
+        end)
+        for _, tc in ipairs(targetCands) do
+            table.insert(results, tc.entry)
+            isCustomFlag[#results] = true
+            isReuseFlag[#results] = false
+            customMatchCount += 1
+            if #results >= CONFIG.MAX_RESULTS then
+                break
+            end
+        end
     end
 
-    -- PASS 1B: CHIP FILTER INSTAN (3-5 HRF | 10+ HRF | X/Z/F/Y) saat tidak mengisi kolom UJUNG
-    local activeChip = (#cleanedSuffix == 0) and (ProEngine.FilterChip or "ALL") or "ALL"
+    -- PASS 1B: CHIP FILTER INSTAN (3-5 HRF | 10+ HRF | X/Z/F/Y) saat tidak memakai UJUNG/Mode Serang
+    local activeChip = (#effectiveSuffix == 0) and (ProEngine.FilterChip or "ALL") or "ALL"
     local chipMatchCount = 0
     if activeChip ~= "ALL" and #results < CONFIG.MAX_RESULTS then
         local chipCandidates = {}
@@ -3679,6 +3900,13 @@ local function UpdateSuggestionsCore(rawQuery)
         else
             HintLabel.Text = "Filter " .. chipName .. " kosong untuk " .. string.upper(cleanedPrefix) .. " → Fallback normal"
         end
+    elseif isAttackLockActive then
+        local remOpp = CountStartingWith(effectiveSuffix, false)
+        if customMatchCount > 0 then
+            HintLabel.Text = "MODE SERANG -" .. string.upper(effectiveSuffix) .. " (" .. tostring(customMatchCount) .. " amunisi • sisa lawan: " .. tostring(remOpp) .. ")"
+        else
+            HintLabel.Text = "Serang -" .. string.upper(effectiveSuffix) .. " kosong utk " .. string.upper(cleanedPrefix) .. " → Fallback (kunci tetap aktif)"
+        end
     elseif #cleanedSuffix > 0 then
         if customMatchCount > 0 then
             HintLabel.Text = "Target UJUNG -" .. string.upper(cleanedSuffix) .. " (" .. tostring(customMatchCount) .. " cocok)"
@@ -3713,7 +3941,7 @@ local function UpdateSuggestionsCore(rawQuery)
             slot.Entry = entry
             slot.WordLabel.Text = entry.word
             slot.Button.Size = (#results == 1) and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -2, 1, 0)
-            StyleQuickSlot(slot, entry, MatchUsedWords[entry.word] == true, isCustomFlag[idx] == true, cleanedSuffix, resultsRem2[idx], isReuseFlag[idx] == true)
+            StyleQuickSlot(slot, entry, MatchUsedWords[entry.word] == true, isCustomFlag[idx] == true, effectiveSuffix, resultsRem2[idx], isReuseFlag[idx] == true)
             slot.Button.Visible = true
         else
             slot.Entry = nil
@@ -3724,7 +3952,7 @@ local function UpdateSuggestionsCore(rawQuery)
     -- Lazy Render: hanya buat 15 tombol UI di bawah jika panel sedang di-Expand (+) -> hemat GC & anti-lag di HP!
     if IsExpanded then
         for rank, entry in ipairs(results) do
-            CreateWordButton(entry, rank, isCustomFlag[rank] == true, cleanedSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
+            CreateWordButton(entry, rank, isCustomFlag[rank] == true, effectiveSuffix, resultsRem2[rank], isReuseFlag[rank] == true)
         end
     end
 
@@ -3781,6 +4009,24 @@ ProEngine.Actions.OnFilterChipChanged = function(chipId)
         RARE = "Ujung Langka X/Z/F/Y",
     }
     SetStatus("Filter: " .. (labelMap[chipId] or chipId), COLORS.ACCENT_TEXT)
+    UpdateSuggestions(SearchBox.Text)
+end
+
+ProEngine.Actions.OnAttackChanged = function(animate)
+    if ProEngine.Attack.UpdateLayout then
+        ProEngine.Attack.UpdateLayout(animate == true)
+    end
+    if ProEngine.Attack.RefreshUI then
+        ProEngine.Attack.RefreshUI()
+    end
+    if ProEngine.Attack.Enabled then
+        local modeTag = (ProEngine.Attack.Mode == "AUTO")
+            and "AUTO (kunci 1 ujung maut)"
+            or ("KUNCI -" .. string.upper(ProEngine.Attack.Mode))
+        SetStatus("Mode Serang: " .. modeTag, COLORS.KO_TEXT)
+    else
+        SetStatus("Mode Serang: NONAKTIF", COLORS.TEXT_MUTED)
+    end
     UpdateSuggestions(SearchBox.Text)
 end
 
@@ -4879,6 +5125,12 @@ ResetMatchWords = function(reasonText)
     TurnTimerState.IsPanic = false
     table.clear(ProEngine.PromptLens)
     ProEngine.Is3LetterMode = false
+    if ProEngine.Attack.Mode == "AUTO" then
+        ProEngine.Attack.LockedSuffix = ""
+        if ProEngine.Attack.RefreshUI then
+            ProEngine.Attack.RefreshUI()
+        end
+    end
     RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
@@ -4913,6 +5165,12 @@ ResetUsedWords = function(reasonText)
     table.clear(ProEngine.PromptLens)
     ProEngine.Is3LetterMode = false
     table.clear(ProEngine.Strikes)
+    if ProEngine.Attack.Mode == "AUTO" then
+        ProEngine.Attack.LockedSuffix = ""
+        if ProEngine.Attack.RefreshUI then
+            ProEngine.Attack.RefreshUI()
+        end
+    end
     RestorePrefixCounts()
     LastDetectedPrompt = ""
     LastAutoTypedPrompt = ""
@@ -4957,11 +5215,14 @@ TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()
     if IsExpanded then
         UpdateSuggestions(SearchBox.Text)
     end
-
-    local targetHeight = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
-    TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, targetHeight),
-    }):Play()
+    if ProEngine.Attack.UpdateLayout then
+        ProEngine.Attack.UpdateLayout(true)
+    else
+        local targetHeight = IsExpanded and CONFIG.EXPANDED_HEIGHT or CONFIG.COMPACT_HEIGHT
+        TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, targetHeight),
+        }):Play()
+    end
 end))
 
 -- Cleanup Global (bebas memory leak)

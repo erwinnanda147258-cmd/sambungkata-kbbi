@@ -30422,6 +30422,8 @@ glutelin
 gluten
 glutenin
 glutosa
+gneis
+gnosis
 goa
 goagoa
 goah
@@ -55459,7 +55461,12 @@ mazmumah
 mazmur
 mazurka
 mazut
+mbah
+mbak
+mbakyu
 mbappe
+mbeling
+mbok
 meah
 meaks
 meander
@@ -68172,6 +68179,7 @@ mizab
 mizan
 mizar
 mizutaki
+mnemonik
 moa
 moab
 moabalo
@@ -85066,6 +85074,14 @@ pluviograf
 pluviometer
 pluviometri
 pluvioskop
+pneumatik
+pneumatika
+pneumatofor
+pneumatofos
+pneumokoniosis
+pneumologi
+pneumonia
+pneumonitis
 pneumotoraks
 poa
 poal
@@ -87006,8 +87022,12 @@ psoralen
 psoriasis
 psoriosis
 pteranodon
+pteridofita
 pterodactyl
 pterotoraks
+ptialin
+ptomaina
+ptosis
 pua
 puadai
 puade
@@ -95255,6 +95275,10 @@ sewuh
 seyogianya
 sezaman
 sezarah
+sfera
+sferoid
+sfingter
+sfinks
 shakespeare
 shanghai
 shelf
@@ -106016,6 +106040,9 @@ truk
 truntum
 trusa
 trutuk
+tsar
+tsetse
+tsunami
 tua
 tuagama
 tuah
@@ -109933,3 +109960,4 @@ zurich
 zus
 zuzumo
 zuzuni
+zwiterion

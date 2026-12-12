@@ -62,7 +62,7 @@ local CONFIG = {
     FILTER_HEIGHT = 22,
     QUICKBAR_HEIGHT = 30,
     COMPACT_HEIGHT = 94,       -- Mode default: Compact (sudah termasuk baris counter SISA AWALAN)
-    EXPANDED_HEIGHT = 284,     -- Mode expand (+): Menampilkan full 15 rekomendasi + footer
+    EXPANDED_HEIGHT = 304,     -- Mode expand (+): Chip filter instan + full 15 rekomendasi + footer
     AUTO_DETECT_INTERVAL = 0.28,
     MAX_AUTO_RETRIES_PER_TURN = 6, -- Otomatis coba hingga 6 kata berikutnya jika ditolak game (lebih cepat & aman di Ranked)
     ANTI_AFK_MIN_INTERVAL = 12,    -- Detak anti-AFK lebih cepat agar tidak terdeteksi AFK in-game
@@ -208,6 +208,31 @@ local Survival = {
         ns  = { "nsaid", "nsi", "nsia", "nsan", "nsis", "nsor", "nsur", "nsik" },
         ks  = { "ksi", "ksatria", "ksilem", "ksilofon", "ksenon", "kserofit", "ksantofil", "ksilosa", "ksilografi", "ksenofobia" },
         ly  = { "lynx", "lyon", "lyra", "lyme", "lychee", "lycopene", "lyre", "lyric", "lymph", "lysis", "lyceum", "lynch", "lysimeter", "lycanthrope" },
+        cy  = { "cyber", "cycle", "cyborg", "cylinder", "cymbal", "cyclone", "cyan", "cypress", "cynic", "cyst" },
+        gy  = { "gym", "gypsum", "gyro", "gyrate", "gypsy", "gyrus" },
+        py  = { "python", "pyramid", "pyro", "pyrite", "pylon", "pyre", "pyrenees", "pythagoras" },
+        ry  = { "rye", "ryokan", "ryukyu" },
+        ty  = { "tycoon", "type", "typhoon", "typical", "tyrant", "tyre", "tyrannosaurus" },
+        vy  = { "vying", "vyse" },
+        wy  = { "wyvern", "wyoming", "wych" },
+        xy  = { "xylem", "xylophone", "xylene", "xylograph" },
+        zy  = { "zygote", "zymase", "zydeco", "zygoma" },
+        ax  = { "axis", "axiom", "axle", "axon", "axolotl", "axilla" },
+        ex  = { "exit", "extra", "exam", "exact", "exile", "exotic", "export", "exodus", "expor" },
+        ix  = { "ixora", "ixia", "ixodes" },
+        ox  = { "oxide", "oxygen", "oxymoron", "oxford", "oxalis" },
+        ux  = { "uxorious", "uxor" },
+        yx  = { "yxis", "yxor" },
+        ie  = { "iets", "ieuan", "ieper" },
+        tz  = { "tzar", "tzatziki", "tzarina" },
+        nd  = { "ndoro", "nduk", "ndableg", "ndeso", "ndalu" },
+        tt  = { "ttd", "ttg", "tti", "ttm" },
+        pf  = { "pfennig", "pfeffer", "pfalz" },
+        sq  = { "squad", "square", "squash", "squid", "squire", "squat" },
+        sv  = { "svalbard", "svedberg", "svelte" },
+        wh  = { "whale", "wheat", "wheel", "whisky", "whiskey", "white", "whistle", "wharf" },
+        wr  = { "wrap", "wrath", "wreath", "wreck", "wren", "wrench", "wrist", "write", "wrong" },
+        bm  = { "bmx", "bmkg", "bmn", "bmt" },
     },
     AfterVowel = {
         "s", "n", "r", "t", "k", "l", "m", "p", "h",
@@ -301,6 +326,8 @@ local ProEngine = {
         IsMatchLocked = nil,
     },
     SettingsUI = { Open = false },
+    FilterChip = "ALL", -- "ALL" | "SHORT" (3-5 hrf) | "LONG" (10+ hrf) | "RARE" (ujung X/Q/Z/F/Y/V/W)
+    Actions = {},
     Perf = {
         GuiInst = nil,
         GuiDesc = nil,
@@ -776,6 +803,10 @@ TARGET_COUNTER_RANK = {
     ["ksi"] = 1, ["ksatria"] = 2, ["ksilem"] = 3, ["ksilofon"] = 4,
     ["ksenon"] = 5, ["kserofit"] = 6, ["ksantofil"] = 7,
     ["lynx"] = 1, ["lyon"] = 2,
+    ["tsunami"] = 1, ["tsar"] = 2, ["tsetse"] = 3,
+    ["ptialin"] = 1, ["ptosis"] = 2, ["ptomaina"] = 3, ["pteridofita"] = 4,
+    ["pneumonia"] = 1, ["pneumatik"] = 2, ["pneumologi"] = 3, ["pneumonitis"] = 4,
+    ["mbak"] = 1, ["mbah"] = 2, ["mbakyu"] = 3, ["mbok"] = 4, ["mbeling"] = 5,
 }
 
 -- Lema tambahan KBBI VI (khusus -if/-rf/-nt & counter if-): tetap dipakai, tapi kata KBBI V diprioritaskan +6 dulu.
@@ -1071,6 +1102,13 @@ KBBI_VERIFIED_EXTRAS = {
     "festif", "fugitif", "kombatif", "kombinatif", "konfirmatif", "konsolidatif",
     "motivatif", "natif", "obligatif", "prohibitif", "proliferatif", "propagatif",
     "reversif", "rotatif", "simulatif", "subjungtif", "volatif",
+    -- Counter awalan 2-huruf langka KBBI V/VI resmi (ts-, pt-, pn-, mb-, gn-, mn-, sf-, zw-)
+    "tsunami", "tsar", "tsetse",
+    "ptialin", "ptomaina", "ptosis", "pteridofita",
+    "pneumonia", "pneumatik", "pneumatika", "pneumatofor", "pneumatofos",
+    "pneumokoniosis", "pneumologi", "pneumonitis",
+    "mbak", "mbah", "mbakyu", "mbok", "mbeling",
+    "gnosis", "gneis", "mnemonik", "sfingter", "sferoid", "sfera", "zwiterion",
 }
 
 EndsWith = function(str, suffix)
@@ -1290,7 +1328,7 @@ end
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -284, 1, 0)
+TitleLabel.Size = UDim2.new(1, -256, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -1324,13 +1362,12 @@ do
         return btn
     end
 
-    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -262, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -232, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -199, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
-    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -164, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
-    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -131, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ResetBtn = CreateHeaderButton("ResetBtn", "RST", 26, -98, COLORS.BG_SURFACE, COLORS.ACCENT_TEXT)
-    ProEngine.SettingsUI.Btn = CreateHeaderButton("CfgBtn", "CFG", 24, -69, COLORS.BG_SURFACE, COLORS.CUSTOM_TEXT)
+    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -235, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -204, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -171, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
+    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -136, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
+    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -103, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ProEngine.SettingsUI.Btn = CreateHeaderButton("CfgBtn", "CFG", 24, -70, COLORS.BG_SURFACE, COLORS.CUSTOM_TEXT)
     ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
     CloseBtn = CreateHeaderButton("CloseBtn", "X", 18, -22, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 end
@@ -1571,7 +1608,7 @@ SleepInfoLabel.TextWrapped = true
 SleepInfoLabel.ZIndex = 0
 SleepInfoLabel.Parent = SleepOverlay
 
--- // 4D. EXPANDED BODY (OPSIONAL SAAT TEKAN '+': FULL 15 KATA + FOOTER) //
+-- // 4D. EXPANDED BODY (OPSIONAL SAAT TEKAN '+': CHIP FILTER INSTAN + FULL 15 KATA + FOOTER) //
 local ExpandedBody = Instance.new("Frame")
 ExpandedBody.Name = "ExpandedBody"
 ExpandedBody.Size = UDim2.new(1, 0, 1, -CONFIG.COMPACT_HEIGHT)
@@ -1588,12 +1625,101 @@ do
     ExpandDivider.BackgroundTransparency = 0.55
     ExpandDivider.BorderSizePixel = 0
     ExpandDivider.Parent = ExpandedBody
+
+    -- Bar Chip Filter Instan (ALL | 3-5 HRF | 10+ HRF | X/Z/F/Y)
+    local chipBar = Instance.new("Frame")
+    chipBar.Name = "ChipBar"
+    chipBar.Size = UDim2.new(1, -12, 0, 17)
+    chipBar.Position = UDim2.new(0, 6, 0, 4)
+    chipBar.BackgroundTransparency = 1
+    chipBar.Parent = ExpandedBody
+
+    local chipLayout = Instance.new("UIListLayout")
+    chipLayout.FillDirection = Enum.FillDirection.Horizontal
+    chipLayout.Padding = UDim.new(0, 4)
+    chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    chipLayout.Parent = chipBar
+
+    local chipDefs = {
+        { id = "ALL",   label = "SEMUA",   w = 0.22 },
+        { id = "SHORT", label = "3-5 HRF", w = 0.25 },
+        { id = "LONG",  label = "10+ HRF", w = 0.25 },
+        { id = "RARE",  label = "X/Z/F/Y", w = 0.28 },
+    }
+    local chipButtons = {}
+    local function RefreshChipStyles()
+        for _, item in ipairs(chipButtons) do
+            local active = (ProEngine.FilterChip == item.id)
+            if active then
+                if item.id == "RARE" then
+                    item.btn.BackgroundColor3 = COLORS.BRUTAL_BG
+                    item.btn.TextColor3 = COLORS.BRUTAL_TEXT
+                    item.stroke.Color = COLORS.BRUTAL_STROKE
+                elseif item.id == "LONG" then
+                    item.btn.BackgroundColor3 = COLORS.CUSTOM_BG
+                    item.btn.TextColor3 = COLORS.CUSTOM_TEXT
+                    item.stroke.Color = COLORS.CUSTOM_STROKE
+                elseif item.id == "SHORT" then
+                    item.btn.BackgroundColor3 = COLORS.CASUAL_BG
+                    item.btn.TextColor3 = COLORS.CASUAL_TEXT
+                    item.stroke.Color = COLORS.CASUAL_STROKE
+                else
+                    item.btn.BackgroundColor3 = COLORS.ACCENT_DARK
+                    item.btn.TextColor3 = COLORS.ACCENT_TEXT
+                    item.stroke.Color = COLORS.ACCENT
+                end
+                item.stroke.Transparency = 0.2
+            else
+                item.btn.BackgroundColor3 = COLORS.BG_SURFACE
+                item.btn.TextColor3 = COLORS.TEXT_MUTED
+                item.stroke.Color = COLORS.BORDER
+                item.stroke.Transparency = 0.55
+            end
+        end
+    end
+
+    for idx, def in ipairs(chipDefs) do
+        local cBtn = Instance.new("TextButton")
+        cBtn.Name = "Chip_" .. def.id
+        cBtn.Size = UDim2.new(def.w, -3, 1, 0)
+        cBtn.LayoutOrder = idx
+        cBtn.BackgroundColor3 = COLORS.BG_SURFACE
+        cBtn.BorderSizePixel = 0
+        cBtn.AutoButtonColor = false
+        cBtn.Font = Enum.Font.GothamBold
+        cBtn.Text = def.label
+        cBtn.TextColor3 = COLORS.TEXT_MUTED
+        cBtn.TextSize = 8
+        cBtn.Parent = chipBar
+
+        local cc = Instance.new("UICorner")
+        cc.CornerRadius = UDim.new(0, 4)
+        cc.Parent = cBtn
+
+        local cs = Instance.new("UIStroke")
+        cs.Color = COLORS.BORDER
+        cs.Thickness = 1
+        cs.Transparency = 0.55
+        cs.Parent = cBtn
+
+        table.insert(chipButtons, { id = def.id, btn = cBtn, stroke = cs })
+        TrackConnection(cBtn.MouseButton1Click:Connect(function()
+            local nextChip = (ProEngine.FilterChip == def.id and def.id ~= "ALL") and "ALL" or def.id
+            ProEngine.FilterChip = nextChip
+            RefreshChipStyles()
+            if ProEngine.Actions.OnFilterChipChanged then
+                ProEngine.Actions.OnFilterChipChanged(nextChip)
+            end
+        end))
+    end
+    ProEngine.Actions.RefreshChipStyles = RefreshChipStyles
+    RefreshChipStyles()
 end
 
 local HintLabel = Instance.new("TextLabel")
 HintLabel.Name = "HintLabel"
 HintLabel.Size = UDim2.new(1, -14, 0, 14)
-HintLabel.Position = UDim2.new(0, 7, 0, 3)
+HintLabel.Position = UDim2.new(0, 7, 0, 23)
 HintLabel.BackgroundTransparency = 1
 HintLabel.Font = Enum.Font.Gotham
 HintLabel.Text = "Top 15 • Isi UJG untuk target akhiran"
@@ -1605,8 +1731,8 @@ HintLabel.Parent = ExpandedBody
 
 local ResultScroll = Instance.new("ScrollingFrame")
 ResultScroll.Name = "ResultScroll"
-ResultScroll.Size = UDim2.new(1, -12, 1, -42)
-ResultScroll.Position = UDim2.new(0, 6, 0, 19)
+ResultScroll.Size = UDim2.new(1, -12, 1, -62)
+ResultScroll.Position = UDim2.new(0, 6, 0, 39)
 ResultScroll.BackgroundTransparency = 1
 ResultScroll.BorderSizePixel = 0
 ResultScroll.ScrollBarThickness = 3
@@ -1675,7 +1801,7 @@ end
 do
     local panel = Instance.new("Frame")
     panel.Name = "SettingsPanel"
-    panel.Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, 224)
+    panel.Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, 264)
     panel.Position = UDim2.new(0.5, -math.floor(CONFIG.WINDOW_WIDTH / 2), 0, CONFIG.COMPACT_HEIGHT + 12)
     panel.BackgroundColor3 = COLORS.BG_MAIN
     panel.BorderSizePixel = 0
@@ -1772,10 +1898,65 @@ do
     rsCorner.CornerRadius = UDim.new(0, 5)
     rsCorner.Parent = rstStatsBtn
 
+    -- Kartu Manajer Kamus: Learned (Kata Serapan) + Copy ke Clipboard & Clear Blacklist 1-Klik
+    local dictCard = Instance.new("Frame")
+    dictCard.Size = UDim2.new(1, -12, 0, 34)
+    dictCard.Position = UDim2.new(0, 6, 0, 64)
+    dictCard.BackgroundColor3 = COLORS.BG_SURFACE
+    dictCard.BorderSizePixel = 0
+    dictCard.ZIndex = 13
+    dictCard.Parent = panel
+    local dcCorner = Instance.new("UICorner")
+    dcCorner.CornerRadius = UDim.new(0, 6)
+    dcCorner.Parent = dictCard
+
+    local dictLbl = Instance.new("TextLabel")
+    dictLbl.Size = UDim2.new(1, -138, 1, -4)
+    dictLbl.Position = UDim2.new(0, 7, 0, 2)
+    dictLbl.BackgroundTransparency = 1
+    dictLbl.Font = Enum.Font.GothamSemibold
+    dictLbl.Text = "Serapan (Learned): 0 kata\nBlacklist (Ditolak): 0 kata"
+    dictLbl.TextColor3 = COLORS.TEXT_PRIMARY
+    dictLbl.TextSize = 9
+    dictLbl.TextXAlignment = Enum.TextXAlignment.Left
+    dictLbl.TextYAlignment = Enum.TextYAlignment.Center
+    dictLbl.ZIndex = 14
+    dictLbl.Parent = dictCard
+
+    local copyLrnBtn = Instance.new("TextButton")
+    copyLrnBtn.Size = UDim2.new(0, 62, 0, 20)
+    copyLrnBtn.Position = UDim2.new(1, -128, 0.5, -10)
+    copyLrnBtn.BackgroundColor3 = COLORS.CASUAL_BG
+    copyLrnBtn.BorderSizePixel = 0
+    copyLrnBtn.Font = Enum.Font.GothamBold
+    copyLrnBtn.Text = "Copy Lrn"
+    copyLrnBtn.TextColor3 = COLORS.CASUAL_TEXT
+    copyLrnBtn.TextSize = 8
+    copyLrnBtn.ZIndex = 14
+    copyLrnBtn.Parent = dictCard
+    local clCorner = Instance.new("UICorner")
+    clCorner.CornerRadius = UDim.new(0, 5)
+    clCorner.Parent = copyLrnBtn
+
+    local clearBlBtn = Instance.new("TextButton")
+    clearBlBtn.Size = UDim2.new(0, 60, 0, 20)
+    clearBlBtn.Position = UDim2.new(1, -63, 0.5, -10)
+    clearBlBtn.BackgroundColor3 = COLORS.USED_BG
+    clearBlBtn.BorderSizePixel = 0
+    clearBlBtn.Font = Enum.Font.GothamBold
+    clearBlBtn.Text = "Clear BL"
+    clearBlBtn.TextColor3 = COLORS.USED_TEXT
+    clearBlBtn.TextSize = 8
+    clearBlBtn.ZIndex = 14
+    clearBlBtn.Parent = dictCard
+    local cbCorner = Instance.new("UICorner")
+    cbCorner.CornerRadius = UDim.new(0, 5)
+    cbCorner.Parent = clearBlBtn
+
     -- Scroll daftar pengaturan
     local scroll = Instance.new("ScrollingFrame")
     scroll.Size = UDim2.new(1, -12, 0, 126)
-    scroll.Position = UDim2.new(0, 6, 0, 64)
+    scroll.Position = UDim2.new(0, 6, 0, 102)
     scroll.BackgroundTransparency = 1
     scroll.BorderSizePixel = 0
     scroll.ScrollBarThickness = 3
@@ -1960,6 +2141,47 @@ do
         ProEngine.Cfg.Save()
     end))
 
+    -- Baris aman Reset Riwayat Kata Terpakai (dipindah dari Header agar tidak pernah kepencet + konfirmasi 2x tap!)
+    local rstWordsRow = Instance.new("Frame")
+    rstWordsRow.Size = UDim2.new(1, -4, 0, 22)
+    rstWordsRow.BackgroundColor3 = COLORS.BG_SURFACE
+    rstWordsRow.BorderSizePixel = 0
+    rstWordsRow.LayoutOrder = 10
+    rstWordsRow.ZIndex = 14
+    rstWordsRow.Parent = scroll
+    local rwc = Instance.new("UICorner")
+    rwc.CornerRadius = UDim.new(0, 5)
+    rwc.Parent = rstWordsRow
+
+    local rwLbl = Instance.new("TextLabel")
+    rwLbl.Size = UDim2.new(1, -96, 1, 0)
+    rwLbl.Position = UDim2.new(0, 7, 0, 0)
+    rwLbl.BackgroundTransparency = 1
+    rwLbl.Font = Enum.Font.GothamMedium
+    rwLbl.Text = "Reset Kata Terpakai (2x Tap)"
+    rwLbl.TextColor3 = COLORS.USED_TEXT
+    rwLbl.TextSize = 9
+    rwLbl.TextXAlignment = Enum.TextXAlignment.Left
+    rwLbl.ZIndex = 15
+    rwLbl.Parent = rstWordsRow
+
+    ResetBtn = Instance.new("TextButton")
+    ResetBtn.Name = "ResetBtn"
+    ResetBtn.Size = UDim2.new(0, 84, 0, 16)
+    ResetBtn.Position = UDim2.new(1, -88, 0.5, -8)
+    ResetBtn.BackgroundColor3 = COLORS.USED_BG
+    ResetBtn.BorderSizePixel = 0
+    ResetBtn.AutoButtonColor = false
+    ResetBtn.Font = Enum.Font.GothamBold
+    ResetBtn.Text = "Reset (0)"
+    ResetBtn.TextColor3 = COLORS.USED_TEXT
+    ResetBtn.TextSize = 8
+    ResetBtn.ZIndex = 15
+    ResetBtn.Parent = rstWordsRow
+    local rbc = Instance.new("UICorner")
+    rbc.CornerRadius = UDim.new(0, 4)
+    rbc.Parent = ResetBtn
+
     -- Baris tombol aksi bawah (Hop Server Ramai & Reset Default)
     local hopBtn = Instance.new("TextButton")
     hopBtn.Size = UDim2.new(0.54, -8, 0, 22)
@@ -1999,6 +2221,8 @@ do
         statsLbl.Text = "Rekor: " .. ProEngine.Stats.GetWinrateText()
             .. " | Streak: " .. tostring(SleepStats.Streak) .. " (Best " .. tostring(SleepStats.BestStreak) .. ") | Srv: " .. tostring(curPlrs) .. "p\n"
             .. "Prefix Maut: " .. ProEngine.Stats.GetTopDeadPrefixes(4)
+        dictLbl.Text = "Serapan (Learned): " .. tostring(Learned.Count or 0) .. " kata\n"
+            .. "Blacklist (Ditolak): " .. tostring(RejectedCount or 0) .. " kata"
         urlBox.Text = CONFIG.SCRIPT_URL or ""
         for _, fn in ipairs(refreshers) do
             pcall(fn)
@@ -2036,6 +2260,28 @@ do
         ProEngine.Cfg.ResetDefaults()
         ProEngine.SettingsUI.Refresh()
     end))
+    TrackConnection(copyLrnBtn.MouseButton1Click:Connect(function()
+        if ProEngine.Actions.CopyLearned then
+            local n = ProEngine.Actions.CopyLearned()
+            copyLrnBtn.Text = (n and n > 0) and ("OK (" .. tostring(n) .. ")") or "Kosong"
+            task.delay(1.5, function()
+                if not IsDestroyed and copyLrnBtn and copyLrnBtn.Parent then
+                    copyLrnBtn.Text = "Copy Lrn"
+                end
+            end)
+        end
+    end))
+    TrackConnection(clearBlBtn.MouseButton1Click:Connect(function()
+        if ProEngine.Actions.ClearBlacklist then
+            local n = ProEngine.Actions.ClearBlacklist()
+            clearBlBtn.Text = "Bersih!"
+            task.delay(1.5, function()
+                if not IsDestroyed and clearBlBtn and clearBlBtn.Parent then
+                    clearBlBtn.Text = "Clear BL"
+                end
+            end)
+        end
+    end))
 end
 
 -- // 5. HELPER UI & DRAG SYSTEM (PC + MOBILE TOUCH) //
@@ -2051,6 +2297,8 @@ local function SetStatus(text, color)
         or string.sub(text, 1, 7) == "Stealth"
         or string.sub(text, 1, 8) == "Lag/Skip"
         or string.sub(text, 1, 9) == "Blacklist"
+        or string.sub(text, 1, 7) == "Disalin"
+        or string.sub(text, 1, 6) == "Filter"
         or string.sub(text, 1, 7) == "Mentok!"
         or string.sub(text, 1, 5) == "Serap"
         or string.sub(text, 1, 10) == "Cari kursi"
@@ -2077,7 +2325,11 @@ end
 local function UpdateUsedCounter()
     if IsDestroyed then return end
     UsedCounterLabel.Text = "Terpakai: " .. tostring(UsedCount)
-    ResetBtn.Text = UsedCount > 0 and ("R:" .. tostring(UsedCount)) or "RST"
+    if ResetBtn and ResetBtn.Parent then
+        ResetBtn.Text = UsedCount > 0 and ("Reset (" .. tostring(UsedCount) .. ")") or "Reset (0)"
+        ResetBtn.BackgroundColor3 = COLORS.USED_BG
+        ResetBtn.TextColor3 = COLORS.USED_TEXT
+    end
 end
 
 do
@@ -3028,6 +3280,61 @@ local function UpdateSuggestionsCore(rawQuery)
         end
     end
 
+    -- PASS 1B: CHIP FILTER INSTAN (3-5 HRF | 10+ HRF | X/Z/F/Y) saat tidak mengisi kolom UJUNG
+    local activeChip = (#cleanedSuffix == 0) and (ProEngine.FilterChip or "ALL") or "ALL"
+    local chipMatchCount = 0
+    if activeChip ~= "ALL" and #results < CONFIG.MAX_RESULTS then
+        local chipCandidates = {}
+        for i = 1, #bucket do
+            local entry = bucket[i]
+            local w = entry.word
+            if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w] then
+                local validLength = (prefixLen == 1) or (#w > prefixLen)
+                if validLength and (prefixLen == 1 or string.sub(w, 1, prefixLen) == cleanedPrefix) then
+                    local wLen = #w
+                    local last1 = string.sub(w, wLen, wLen)
+                    local chipOk = false
+                    if activeChip == "SHORT" then
+                        chipOk = (wLen >= 3 and wLen <= 5)
+                    elseif activeChip == "LONG" then
+                        chipOk = (wLen >= 10)
+                    elseif activeChip == "RARE" then
+                        chipOk = (RARE_LAST_CHAR_BONUS[last1] ~= nil and last1 ~= "c")
+                    end
+                    if chipOk then
+                        local rem2 = GetRemainingReplies2(w)
+                        local sc = (effectiveDictMode == "BRT") and entry.score or entry.casualScore
+                        if activeChip == "LONG" then
+                            sc += wLen * 8
+                        elseif activeChip == "SHORT" then
+                            sc += (6 - wLen) * 15
+                        elseif activeChip == "RARE" then
+                            sc += (RARE_LAST_CHAR_BONUS[last1] or 0)
+                        end
+                        table.insert(chipCandidates, { entry = entry, rem2 = rem2, sc = sc })
+                        if #chipCandidates >= 120 then break end
+                    end
+                end
+            end
+        end
+        table.sort(chipCandidates, function(a, b)
+            if a.sc ~= b.sc then return a.sc > b.sc end
+            if activeChip == "LONG" and #a.entry.word ~= #b.entry.word then
+                return #a.entry.word > #b.entry.word
+            elseif #a.entry.word ~= #b.entry.word then
+                return #a.entry.word < #b.entry.word
+            end
+            return a.entry.word < b.entry.word
+        end)
+        for _, cand in ipairs(chipCandidates) do
+            table.insert(results, cand.entry)
+            isCustomFlag[#results] = false
+            isReuseFlag[#results] = false
+            chipMatchCount += 1
+            if #results >= CONFIG.MAX_RESULTS then break end
+        end
+    end
+
     -- PASS 2 (AUTOMATIC FALLBACK + DEAD-END RADAR + KOLABORASI SNT <-> BRT):
     -- Kumpulkan hingga DEAD_END_SCAN_LIMIT kandidat, hitung sisa balasan 2-huruf secara real-time,
     -- Mode BRT mengutamakan SKAKMAT/akhir sulit lalu kolaborasi ke kata Mode Santai (FUN/HRN) jika habis;
@@ -3072,8 +3379,9 @@ local function UpdateSuggestionsCore(rawQuery)
                     local dynScore = 0
                     local ctrRank = TARGET_COUNTER_RANK[w]
 
-                    if ctrRank ~= nil and cleanedPrefix == "if" then
-                        -- Counter awalan IF: selalu dahulukan kata KBBI V resmi (ifrit, iftar, iftitah, ifah, ifumi)
+                    if ctrRank ~= nil and (cleanedPrefix == "if" or cleanedPrefix == "ks" or cleanedPrefix == "ly"
+                        or cleanedPrefix == "ts" or cleanedPrefix == "pt" or cleanedPrefix == "pn" or cleanedPrefix == "mb") then
+                        -- Counter awalan langka prioritas (IF/KS/LY/TS/PT/PN/MB): dahulukan kata KBBI V resmi terbaik!
                         dynScore = 1000 - (ctrRank * 10)
                     elseif effectiveDictMode == "BRT" then
                         -- 1. TRUE-TRAP BRUTAL RADAR (Anti-Fallback):
@@ -3362,6 +3670,15 @@ local function UpdateSuggestionsCore(rawQuery)
         HintLabel.Text = "AUTO-AFFIX! Merakit bentuk berimbuhan Indonesia otomatis"
     elseif QuestState.NeedLongWords and results[1] and #results[1].word >= (QuestState.MinLen or 15) then
         HintLabel.Text = "AUTO-QUEST! Kata " .. tostring(QuestState.MinLen or 15) .. "+ huruf (" .. tostring(QuestState.Progress) .. "/" .. tostring(QuestState.Target) .. ")"
+    elseif activeChip ~= "ALL" then
+        local chipName = (activeChip == "SHORT" and "Pendek 3-5 HRF")
+            or (activeChip == "LONG" and "Panjang 10+ HRF")
+            or "Ujung Langka X/Q/Z/F/Y/V/W"
+        if chipMatchCount > 0 then
+            HintLabel.Text = "Filter " .. chipName .. " (" .. tostring(chipMatchCount) .. " cocok)"
+        else
+            HintLabel.Text = "Filter " .. chipName .. " kosong untuk " .. string.upper(cleanedPrefix) .. " → Fallback normal"
+        end
     elseif #cleanedSuffix > 0 then
         if customMatchCount > 0 then
             HintLabel.Text = "Target UJUNG -" .. string.upper(cleanedSuffix) .. " (" .. tostring(customMatchCount) .. " cocok)"
@@ -3418,6 +3735,53 @@ local function UpdateSuggestions(rawQuery)
     local results = UpdateSuggestionsCore(rawQuery)
     UpdateCounterBar(rawQuery)
     return results
+end
+
+-- Binding aksi Manajer Learned, Blacklist, & Filter Chip (100% aman urutan deklarasi)
+ProEngine.Actions.CopyLearned = function()
+    local list = {}
+    for w in pairs(Learned.Words) do
+        table.insert(list, w)
+    end
+    table.sort(list)
+    if #list == 0 then
+        SetStatus("Belum ada kata Learned untuk disalin", COLORS.TEXT_MUTED)
+        return 0
+    end
+    local ok = CopyToClipboard(table.concat(list, "\n"))
+    if ok then
+        SetStatus("Disalin " .. tostring(#list) .. " kata Learned ke clipboard!", COLORS.ACCENT_TEXT)
+    else
+        SetStatus("Clipboard tidak didukung executor (" .. tostring(#list) .. " kata)", COLORS.USED_TEXT)
+    end
+    return #list
+end
+
+ProEngine.Actions.ClearBlacklist = function()
+    local oldCount = RejectedCount or 0
+    table.clear(RejectedWords)
+    table.clear(ProEngine.Strikes)
+    RejectedCount = 0
+    SaveBlacklistToDisk()
+    RestorePrefixCounts()
+    UpdateCounterBar(SearchBox.Text)
+    UpdateSuggestions(SearchBox.Text)
+    if ProEngine.SettingsUI and ProEngine.SettingsUI.Refresh then
+        ProEngine.SettingsUI.Refresh()
+    end
+    SetStatus("Blacklist dibersihkan (" .. tostring(oldCount) .. " kata dipulihkan)!", COLORS.ACCENT_TEXT)
+    return oldCount
+end
+
+ProEngine.Actions.OnFilterChipChanged = function(chipId)
+    local labelMap = {
+        ALL = "Semua (Normal)",
+        SHORT = "Pendek 3-5 Huruf",
+        LONG = "Panjang 10+ Huruf",
+        RARE = "Ujung Langka X/Z/F/Y",
+    }
+    SetStatus("Filter: " .. (labelMap[chipId] or chipId), COLORS.ACCENT_TEXT)
+    UpdateSuggestions(SearchBox.Text)
 end
 
 -- // 7. DOWNLOAD, CACHE OFFLINE & PARSING KAMUS KBBI //
@@ -4561,9 +4925,29 @@ ResetUsedWords = function(reasonText)
     UpdateSuggestions(SearchBox.Text)
 end
 
-TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
-    ResetUsedWords("Riwayat kata terpakai direset manual!")
-end))
+do
+    local confirmResetUntil = 0
+    TrackConnection(ResetBtn.MouseButton1Click:Connect(function()
+        local now = os.clock()
+        if now <= confirmResetUntil then
+            confirmResetUntil = 0
+            ResetUsedWords("Riwayat kata terpakai direset manual!")
+            if ProEngine.SettingsUI and ProEngine.SettingsUI.Refresh then
+                ProEngine.SettingsUI.Refresh()
+            end
+        else
+            confirmResetUntil = now + 3.0
+            ResetBtn.Text = "Yakin? Tap 1x"
+            ResetBtn.BackgroundColor3 = COLORS.DANGER
+            ResetBtn.TextColor3 = COLORS.TEXT_PRIMARY
+            task.delay(3.1, function()
+                if not IsDestroyed and os.clock() > confirmResetUntil then
+                    UpdateUsedCounter()
+                end
+            end)
+        end
+    end))
+end
 
 -- Toggle Compact (2 kata mengambang) <-> Expanded (full 15 kata)
 TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()

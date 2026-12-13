@@ -99,7 +99,7 @@ local CONFIG = {
     UI_SCALE = 1.0,                   -- Skala HUD: 0.85 | 1.0 | 1.15
     HUD_POS_X = -1,                   -- Posisi X tersimpan (-1 = default tengah atas)
     HUD_POS_Y = -1,                   -- Posisi Y tersimpan (-1 = default atas)
-    PC_HOTKEYS = true,                -- Shortcut keyboard PC (RShift, F1-F4, 1/2)
+    PC_HOTKEYS = true,                -- Shortcut keyboard PC (F1-F4, F6=Mini, 1/2)
     -- Smart Crowded Server Hop: pindah ke server ramai jika server saat ini sepi / sedikit meja terbuka
     SMART_HOP_ENABLED = true,          -- Aktifkan pindah otomatis ke server ramai (berfungsi di Mode Tidur & Auto-Seat)
     SMART_HOP_MIN_PLAYERS = 8,         -- Jika pemain di server <= angka ini -> dianggap sepi
@@ -2437,7 +2437,7 @@ do
         return CONFIG.TEAM_AWARE_2V2 and "AKTIF" or "MATI", CONFIG.TEAM_AWARE_2V2
     end)
 
-    AddRow(12, "Shortcut PC (RShift/F1-F4/1-2)", function()
+    AddRow(12, "Shortcut PC (F1-F4, F6, 1-2)", function()
         CONFIG.PC_HOTKEYS = not CONFIG.PC_HOTKEYS
     end, function()
         return CONFIG.PC_HOTKEYS and "AKTIF" or "MATI", CONFIG.PC_HOTKEYS
@@ -6000,26 +6000,21 @@ TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()
     end
 end))
 
--- // 8B. SHORTCUT KEYBOARD PC (RShift = Minimize, F1 = Mode, F2 = AutoType, F3 = Serang, F4 = AutoDetect, 1/2 = QuickSlot) //
+-- // 8B. SHORTCUT KEYBOARD PC (F6 = Minimize, F1 = Mode, F2 = AutoType, F3 = Serang, F4 = AutoDetect, 1/2 = QuickSlot) //
 TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if IsDestroyed or not CONFIG.PC_HOTKEYS then return end
     if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-    local kc = input.KeyCode
-
-    -- RightShift selalu aktif untuk sembunyikan/tampilkan HUD (Floating Bubble)
-    if kc == Enum.KeyCode.RightShift then
-        if ProEngine.UI and ProEngine.UI.SetMinimized then
-            ProEngine.UI.SetMinimized(not ProEngine.UI.Minimized)
-        end
-        return
-    end
-
-    -- Abaikan hotkey lain saat sedang mengetik di TextBox / Chat
+    -- Abaikan saat sedang mengetik di TextBox / Chat (dan JANGAN pernah pakai RightShift karena dipakai Anti-AFK!)
     if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then
         return
     end
+    local kc = input.KeyCode
 
-    if kc == Enum.KeyCode.F1 then
+    if kc == Enum.KeyCode.F6 then
+        if ProEngine.UI and ProEngine.UI.SetMinimized then
+            ProEngine.UI.SetMinimized(not ProEngine.UI.Minimized)
+        end
+    elseif kc == Enum.KeyCode.F1 then
         ApplyDictMode(DictMode == "SNT" and "BRT" or "SNT", true)
     elseif kc == Enum.KeyCode.F2 then
         local nextMap = { [0] = 4, [4] = 1, [1] = 2, [2] = 3, [3] = 0 }

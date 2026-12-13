@@ -69,7 +69,7 @@ end
 local CONFIG = {
     DICTIONARY_URL = "https://raw.githubusercontent.com/erwinnanda147258-cmd/sambungkata-kbbi/refs/heads/main/kbbi.txt",
     MAX_RESULTS = 15,
-    WINDOW_WIDTH = 378,
+    WINDOW_WIDTH = 398,
     HEADER_HEIGHT = 24,
     FILTER_HEIGHT = 22,
     QUICKBAR_HEIGHT = 30,
@@ -93,6 +93,13 @@ local CONFIG = {
     -- Humanisasi v2 & Stealth Auto-Adapt
     HUMAN_DIFFICULTY_DELAY = true, -- Jeda mikir proporsional: awalan langka (IF/KS/UZ) lebih lama mikir daripada awalan umum
     STEALTH_AUTO_CASUAL = true,    -- Saat ada tuduhan bot/script di chat -> otomatis turun ke SNT & hindari kata langka 90 dtk
+    -- Upgrade AI Strategi (Poin 2) & UX HUD (Poin 3)
+    OPPONENT_WEAKNESS_TRACKER = true, -- Lacak akhiran yang bikin lawan lama mikir / mentok secara real-time
+    TEAM_AWARE_2V2 = true,            -- Di meja 2v2, otomatis lempar kata aman jika giliran berikutnya rekan setim
+    UI_SCALE = 1.0,                   -- Skala HUD: 0.85 | 1.0 | 1.15
+    HUD_POS_X = -1,                   -- Posisi X tersimpan (-1 = default tengah atas)
+    HUD_POS_Y = -1,                   -- Posisi Y tersimpan (-1 = default atas)
+    PC_HOTKEYS = true,                -- Shortcut keyboard PC (RShift, F1-F4, 1/2)
     -- Smart Crowded Server Hop: pindah ke server ramai jika server saat ini sepi / sedikit meja terbuka
     SMART_HOP_ENABLED = true,          -- Aktifkan pindah otomatis ke server ramai (berfungsi di Mode Tidur & Auto-Seat)
     SMART_HOP_MIN_PLAYERS = 8,         -- Jika pemain di server <= angka ini -> dianggap sepi
@@ -352,6 +359,38 @@ local ProEngine = {
         AutoPool = { "if", "ks", "uf", "iz", "uz", "x", "z", "f", "sy", "y" },
     },
     Actions = {},
+    B2 = {}, -- Sub-index 2-huruf BrutalBuckets untuk Minimax lebih dalam (O(k) bebas lag di HP!)
+    Weakness = {
+        LastSentSuffix2 = "",
+        LastSentSuffix1 = "",
+        LastSentWord = "",
+        LastSentAt = 0,
+        Scores = {},
+        BestSuffix = "",
+        BestScore = 0,
+        Samples = 0,
+    },
+    Team2v2 = {
+        Is2v2 = false,
+        NextIsTeammate = false,
+        TeammateName = "",
+        LastSpeakerName = "",
+        LastScanAt = 0,
+    },
+    UI = {
+        Minimized = false,
+        Bubble = nil,
+        BubbleModeLbl = nil,
+        BubbleDot = nil,
+        MainScale = nil,
+        SettingsScale = nil,
+        BubbleScale = nil,
+        ApplyScale = nil,
+        SetMinimized = nil,
+        RefreshBubble = nil,
+        SaveHudPos = nil,
+        RestoreHudPos = nil,
+    },
     Perf = {
         GuiInst = nil,
         GuiDesc = nil,
@@ -362,6 +401,8 @@ local ProEngine = {
             "SLEEP_CASUAL_CHANCE", "PRO_OPPONENT_LEVEL", "AUTO_SEAT_WAIT_TIMEOUT",
             "SMART_HOP_ENABLED", "SMART_HOP_MIN_PLAYERS", "SMART_HOP_FEW_TABLES",
             "AUTO_CLAIM_QUEST", "HUMAN_DIFFICULTY_DELAY", "STEALTH_AUTO_CASUAL",
+            "OPPONENT_WEAKNESS_TRACKER", "TEAM_AWARE_2V2", "UI_SCALE",
+            "HUD_POS_X", "HUD_POS_Y", "PC_HOTKEYS",
             "SCRIPT_URL",
         },
         Defaults = {},
@@ -468,6 +509,9 @@ do
                 SleepStats.BestStreak = SleepStats.Streak
             end
             SleepStats.LastOutcome = "WIN"
+            if ProEngine.Weakness and ProEngine.Weakness.RecordOpponentFail then
+                ProEngine.Weakness.RecordOpponentFail()
+            end
         else
             SleepStats.Losses += 1
             SleepStats.SessionLosses += 1
@@ -612,6 +656,122 @@ function ProEngine.HasInvalidWordErrorUi(playerGui, ignoreGui)
         end
     end
     return false
+end
+
+-- // LIVE OPPONENT WEAKNESS TRACKER & 2v2 TEAM-AWARE ENGINE //
+do
+    local function RecomputeBestWeakness()
+        local bestSuf = ""
+        local bestSc = 0
+        for suf, sc in pairs(ProEngine.Weakness.Scores) do
+            if sc > bestSc then
+                bestSc = sc
+                bestSuf = suf
+            end
+        end
+        if bestSc >= 1.5 then
+            ProEngine.Weakness.BestSuffix = bestSuf
+            ProEngine.Weakness.BestScore = bestSc
+        else
+            ProEngine.Weakness.BestSuffix = ""
+            ProEngine.Weakness.BestScore = 0
+        end
+    end
+
+    function ProEngine.Weakness.Reset()
+        ProEngine.Weakness.LastSentSuffix2 = ""
+        ProEngine.Weakness.LastSentSuffix1 = ""
+        ProEngine.Weakness.LastSentWord = ""
+        ProEngine.Weakness.LastSentAt = 0
+        ProEngine.Weakness.BestSuffix = ""
+        ProEngine.Weakness.BestScore = 0
+        ProEngine.Weakness.Samples = 0
+        table.clear(ProEngine.Weakness.Scores)
+    end
+
+    function ProEngine.Weakness.RecordOurSend(word)
+        if not CONFIG.OPPONENT_WEAKNESS_TRACKER or typeof(word) ~= "string" or #word < 3 then
+            return
+        end
+        local wLen = #word
+        ProEngine.Weakness.LastSentWord = word
+        ProEngine.Weakness.LastSentSuffix2 = string.sub(word, wLen - 1, wLen)
+        ProEngine.Weakness.LastSentSuffix1 = string.sub(word, wLen, wLen)
+        ProEngine.Weakness.LastSentAt = os.clock()
+    end
+
+    function ProEngine.Weakness.RecordOpponentReply(replyWord, speakerName)
+        if not CONFIG.OPPONENT_WEAKNESS_TRACKER then return end
+        local sentAt = ProEngine.Weakness.LastSentAt or 0
+        if sentAt <= 0 then return end
+        -- Jangan catat rekan setim di mode 2v2 sebagai kelemahan lawan
+        if ProEngine.Team2v2.Is2v2 and #ProEngine.Team2v2.TeammateName > 0
+            and speakerName == ProEngine.Team2v2.TeammateName then
+            ProEngine.Weakness.LastSentAt = 0
+            return
+        end
+        local dt = os.clock() - sentAt
+        ProEngine.Weakness.LastSentAt = 0
+        if dt < 0.35 or dt > 25 then return end
+
+        local s2 = ProEngine.Weakness.LastSentSuffix2 or ""
+        local s1 = ProEngine.Weakness.LastSentSuffix1 or ""
+        local delta2, delta1 = 0, 0
+        if dt >= 5.5 then
+            delta2, delta1 = 3.0, 1.8 -- Lawan sangat kesulitan / hampir timeout!
+        elseif dt >= 3.8 then
+            delta2, delta1 = 1.6, 0.9 -- Lawan terlihat mikir lama
+        elseif dt <= 1.6 then
+            delta2, delta1 = -0.6, -0.3 -- Lawan hafal & jawab kilat -> kurangi prioritas
+        end
+        if delta2 ~= 0 and #s2 == 2 then
+            ProEngine.Weakness.Scores[s2] = math.clamp((ProEngine.Weakness.Scores[s2] or 0) + delta2, -2.5, 9.0)
+        end
+        if delta1 ~= 0 and #s1 == 1 then
+            ProEngine.Weakness.Scores[s1] = math.clamp((ProEngine.Weakness.Scores[s1] or 0) + delta1, -2.0, 6.0)
+        end
+        ProEngine.Weakness.Samples += 1
+        RecomputeBestWeakness()
+    end
+
+    function ProEngine.Weakness.RecordOpponentFail()
+        if not CONFIG.OPPONENT_WEAKNESS_TRACKER then return end
+        local sentAt = ProEngine.Weakness.LastSentAt or 0
+        if sentAt <= 0 or (os.clock() - sentAt) > 18 then return end
+        local s2 = ProEngine.Weakness.LastSentSuffix2 or ""
+        local s1 = ProEngine.Weakness.LastSentSuffix1 or ""
+        ProEngine.Weakness.LastSentAt = 0
+        if #s2 == 2 then
+            ProEngine.Weakness.Scores[s2] = math.clamp((ProEngine.Weakness.Scores[s2] or 0) + 4.0, -2.5, 9.0)
+        end
+        if #s1 == 1 then
+            ProEngine.Weakness.Scores[s1] = math.clamp((ProEngine.Weakness.Scores[s1] or 0) + 2.0, -2.0, 6.0)
+        end
+        ProEngine.Weakness.Samples += 1
+        RecomputeBestWeakness()
+    end
+
+    function ProEngine.Team2v2.Reset()
+        ProEngine.Team2v2.Is2v2 = false
+        ProEngine.Team2v2.NextIsTeammate = false
+        ProEngine.Team2v2.TeammateName = ""
+        ProEngine.Team2v2.LastSpeakerName = ""
+        ProEngine.Team2v2.LastScanAt = 0
+    end
+
+    function ProEngine.Team2v2.OnExternalSpeaker(speakerName)
+        if typeof(speakerName) ~= "string" or #speakerName == 0 or speakerName == "UI" or speakerName == "Kamu" then
+            return
+        end
+        ProEngine.Team2v2.LastSpeakerName = speakerName
+        if ProEngine.Team2v2.Is2v2 and #ProEngine.Team2v2.TeammateName > 0 then
+            -- Di meja 2v2: jika yang baru saja menjawab SEBELUM kita adalah lawan, giliran SETELAH kita berpeluang rekan setim!
+            -- Jika rekan setim baru saja menjawab tepat sebelum kita, maka giliran setelah kita pasti lawan.
+            ProEngine.Team2v2.NextIsTeammate = (speakerName ~= ProEngine.Team2v2.TeammateName)
+        else
+            ProEngine.Team2v2.NextIsTeammate = false
+        end
+    end
 end
 
 local function TrackConnection(conn)
@@ -1352,7 +1512,7 @@ end
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.new(1, -288, 1, 0)
+TitleLabel.Size = UDim2.new(1, -309, 1, 0)
 TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Font = Enum.Font.GothamBold
@@ -1386,14 +1546,15 @@ do
         return btn
     end
 
-    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -268, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -237, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ProEngine.Attack.Btn = CreateHeaderButton("AttackBtn", "SRG", 30, -204, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -171, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
-    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -136, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
-    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -103, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
-    ProEngine.SettingsUI.Btn = CreateHeaderButton("CfgBtn", "CFG", 24, -70, COLORS.BG_SURFACE, COLORS.CUSTOM_TEXT)
-    ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
+    SleepBtn = CreateHeaderButton("SleepBtn", "ZZZ", 28, -289, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    SeatBtn = CreateHeaderButton("SeatBtn", "SEAT", 30, -258, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ProEngine.Attack.Btn = CreateHeaderButton("AttackBtn", "SRG", 30, -225, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ModeBtn = CreateHeaderButton("ModeBtn", "SNT", 32, -192, COLORS.CASUAL_BG, COLORS.CASUAL_TEXT)
+    AutoBtn = CreateHeaderButton("AutoBtn", "AUTO", 30, -157, COLORS.ACCENT_DARK, COLORS.ACCENT_TEXT)
+    TypeBtn = CreateHeaderButton("TypeBtn", "OFF", 30, -124, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
+    ProEngine.SettingsUI.Btn = CreateHeaderButton("CfgBtn", "CFG", 24, -91, COLORS.BG_SURFACE, COLORS.CUSTOM_TEXT)
+    ExpandBtn = CreateHeaderButton("ExpandBtn", "+", 18, -64, COLORS.BG_SURFACE, COLORS.TEXT_PRIMARY)
+    ProEngine.UI.MinBtn = CreateHeaderButton("MinBtn", "_", 18, -43, COLORS.BG_SURFACE, COLORS.TEXT_MUTED)
     CloseBtn = CreateHeaderButton("CloseBtn", "X", 18, -22, Color3.fromRGB(69, 10, 10), COLORS.USED_TEXT)
 end
 
@@ -1773,8 +1934,9 @@ ProEngine.Attack.UpdateLayout = function(animate)
         MainFrame.Size = targetSize
     end
     if ProEngine.SettingsUI and ProEngine.SettingsUI.Open and ProEngine.SettingsUI.Panel then
+        local sc = tonumber(CONFIG.UI_SCALE) or 1.0
         local mp = MainFrame.AbsolutePosition
-        ProEngine.SettingsUI.Panel.Position = UDim2.new(0, mp.X, 0, mp.Y + baseH + extraH + 6)
+        ProEngine.SettingsUI.Panel.Position = UDim2.new(0, mp.X, 0, mp.Y + math.floor((baseH + extraH) * sc) + 6)
     end
 end
 
@@ -2253,12 +2415,40 @@ do
         return tostring(CONFIG.AUTO_SEAT_WAIT_TIMEOUT) .. " dtk", nil
     end)
 
+    AddRow(9, "Skala HUD (UI Scale)", function()
+        CONFIG.UI_SCALE = CycleValue(CONFIG.UI_SCALE or 1.0, { 0.85, 1.0, 1.15 })
+        if ProEngine.UI.ApplyScale then
+            ProEngine.UI.ApplyScale(CONFIG.UI_SCALE)
+        end
+    end, function()
+        local pct = math.floor(((tonumber(CONFIG.UI_SCALE) or 1.0) * 100) + 0.5)
+        return tostring(pct) .. "%", nil
+    end)
+
+    AddRow(10, "Lacak Kelemahan Lawan (AI)", function()
+        CONFIG.OPPONENT_WEAKNESS_TRACKER = not CONFIG.OPPONENT_WEAKNESS_TRACKER
+    end, function()
+        return CONFIG.OPPONENT_WEAKNESS_TRACKER and "AKTIF" or "MATI", CONFIG.OPPONENT_WEAKNESS_TRACKER
+    end)
+
+    AddRow(11, "Team-Aware 2v2 (Aman Rekan)", function()
+        CONFIG.TEAM_AWARE_2V2 = not CONFIG.TEAM_AWARE_2V2
+    end, function()
+        return CONFIG.TEAM_AWARE_2V2 and "AKTIF" or "MATI", CONFIG.TEAM_AWARE_2V2
+    end)
+
+    AddRow(12, "Shortcut PC (RShift/F1-F4/1-2)", function()
+        CONFIG.PC_HOTKEYS = not CONFIG.PC_HOTKEYS
+    end, function()
+        return CONFIG.PC_HOTKEYS and "AKTIF" or "MATI", CONFIG.PC_HOTKEYS
+    end)
+
     -- Baris input SCRIPT_URL untuk Auto-Rejoin/Hop
     local urlRow = Instance.new("Frame")
     urlRow.Size = UDim2.new(1, -4, 0, 22)
     urlRow.BackgroundColor3 = COLORS.BG_SURFACE
     urlRow.BorderSizePixel = 0
-    urlRow.LayoutOrder = 9
+    urlRow.LayoutOrder = 13
     urlRow.ZIndex = 14
     urlRow.Parent = scroll
     local uc = Instance.new("UICorner")
@@ -2307,7 +2497,7 @@ do
     rstWordsRow.Size = UDim2.new(1, -4, 0, 22)
     rstWordsRow.BackgroundColor3 = COLORS.BG_SURFACE
     rstWordsRow.BorderSizePixel = 0
-    rstWordsRow.LayoutOrder = 10
+    rstWordsRow.LayoutOrder = 14
     rstWordsRow.ZIndex = 14
     rstWordsRow.Parent = scroll
     local rwc = Instance.new("UICorner")
@@ -2394,10 +2584,21 @@ do
         ProEngine.SettingsUI.Open = openState == true
         panel.Visible = ProEngine.SettingsUI.Open
         if ProEngine.SettingsUI.Open then
-            -- Posisikan tepat di bawah MainFrame agar rapi saat MainFrame di-drag
+            -- Posisikan tepat di bawah MainFrame (terjepit aman di dalam layar meski HUD digeser ke bawah/pinggir)
             local mp = MainFrame.AbsolutePosition
             local ms = MainFrame.AbsoluteSize
-            panel.Position = UDim2.new(0, mp.X, 0, mp.Y + ms.Y + 6)
+            local sc = tonumber(CONFIG.UI_SCALE) or 1.0
+            local cam = workspace.CurrentCamera
+            local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+            local pW = CONFIG.WINDOW_WIDTH * sc
+            local pH = 264 * sc
+            local px = math.clamp(math.floor(mp.X + 0.5), 4, math.max(8, vp.X - pW - 4))
+            local py = mp.Y + ms.Y + 6
+            if py + pH > vp.Y - 4 then
+                py = math.max(4, mp.Y - pH - 6)
+            end
+            py = math.clamp(math.floor(py + 0.5), 4, math.max(8, vp.Y - pH - 4))
+            panel.Position = UDim2.new(0, px, 0, py)
             ProEngine.SettingsUI.Btn.BackgroundColor3 = COLORS.CUSTOM_BG
             ProEngine.SettingsUI.Btn.TextColor3 = COLORS.CUSTOM_TEXT
             ProEngine.SettingsUI.Refresh()
@@ -2419,6 +2620,12 @@ do
     end))
     TrackConnection(defBtn.MouseButton1Click:Connect(function()
         ProEngine.Cfg.ResetDefaults()
+        if ProEngine.UI.ApplyScale then
+            ProEngine.UI.ApplyScale(CONFIG.UI_SCALE or 1.0)
+        end
+        if ProEngine.UI.RestoreHudPos then
+            ProEngine.UI.RestoreHudPos()
+        end
         ProEngine.SettingsUI.Refresh()
     end))
     TrackConnection(copyLrnBtn.MouseButton1Click:Connect(function()
@@ -2443,6 +2650,221 @@ do
             end)
         end
     end))
+end
+
+-- // 4F. FLOATING BUBBLE (MINIMIZE PILL), UI SCALE & SIMPAN POSISI HUD //
+do
+    local mainScale = Instance.new("UIScale")
+    mainScale.Scale = tonumber(CONFIG.UI_SCALE) or 1.0
+    mainScale.Parent = MainFrame
+
+    local settingsScale = Instance.new("UIScale")
+    settingsScale.Scale = tonumber(CONFIG.UI_SCALE) or 1.0
+    settingsScale.Parent = ProEngine.SettingsUI.Panel
+
+    local bubble = Instance.new("TextButton")
+    bubble.Name = "FloatingBubble"
+    bubble.Size = UDim2.new(0, 74, 0, 26)
+    bubble.Position = UDim2.new(0, 12, 0, 12)
+    bubble.BackgroundColor3 = COLORS.BG_HEADER
+    bubble.BackgroundTransparency = 0.08
+    bubble.BorderSizePixel = 0
+    bubble.AutoButtonColor = false
+    bubble.Text = ""
+    bubble.Visible = false
+    bubble.ZIndex = 15
+    bubble.Parent = ScreenGui
+
+    local bCorner = Instance.new("UICorner")
+    bCorner.CornerRadius = UDim.new(1, 0)
+    bCorner.Parent = bubble
+
+    local bStroke = Instance.new("UIStroke")
+    bStroke.Color = COLORS.CASUAL_STROKE
+    bStroke.Thickness = 1.4
+    bStroke.Transparency = 0.15
+    bStroke.Parent = bubble
+
+    local bScale = Instance.new("UIScale")
+    bScale.Scale = tonumber(CONFIG.UI_SCALE) or 1.0
+    bScale.Parent = bubble
+
+    local bDot = Instance.new("Frame")
+    bDot.Size = UDim2.new(0, 7, 0, 7)
+    bDot.Position = UDim2.new(0, 9, 0.5, -3)
+    bDot.BackgroundColor3 = COLORS.ACCENT
+    bDot.BorderSizePixel = 0
+    bDot.ZIndex = 16
+    bDot.Parent = bubble
+    local bdCorner = Instance.new("UICorner")
+    bdCorner.CornerRadius = UDim.new(1, 0)
+    bdCorner.Parent = bDot
+
+    local bLbl = Instance.new("TextLabel")
+    bLbl.Size = UDim2.new(1, -22, 1, 0)
+    bLbl.Position = UDim2.new(0, 20, 0, 0)
+    bLbl.BackgroundTransparency = 1
+    bLbl.Font = Enum.Font.GothamBold
+    bLbl.Text = "SK • SNT"
+    bLbl.TextColor3 = COLORS.TEXT_PRIMARY
+    bLbl.TextSize = 9
+    bLbl.TextXAlignment = Enum.TextXAlignment.Left
+    bLbl.ZIndex = 16
+    bLbl.Parent = bubble
+
+    ProEngine.UI.MainScale = mainScale
+    ProEngine.UI.SettingsScale = settingsScale
+    ProEngine.UI.Bubble = bubble
+    ProEngine.UI.BubbleScale = bScale
+    ProEngine.UI.BubbleDot = bDot
+    ProEngine.UI.BubbleModeLbl = bLbl
+
+    local function GetViewportSize()
+        local cam = workspace.CurrentCamera
+        return (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+    end
+
+    local function ClampPositionToScreen(x, y, frameW, frameH)
+        local vp = GetViewportSize()
+        local maxX = math.max(8, vp.X - math.min(frameW, vp.X - 16) - 6)
+        local maxY = math.max(6, vp.Y - math.min(frameH, vp.Y - 16) - 6)
+        return math.clamp(math.floor(x + 0.5), 4, maxX), math.clamp(math.floor(y + 0.5), 4, maxY)
+    end
+
+    ProEngine.UI.RefreshBubble = function()
+        if IsDestroyed or not bubble or not bubble.Parent then return end
+        if SleepModeEnabled then
+            bLbl.Text = "SK • ZZZ"
+            bLbl.TextColor3 = COLORS.SLEEP_TEXT
+            bStroke.Color = COLORS.SLEEP_STROKE
+            bDot.BackgroundColor3 = COLORS.SLEEP_STROKE
+        elseif ProEngine.Attack.Enabled then
+            local suf = (ProEngine.Attack.Mode == "AUTO") and ProEngine.Attack.LockedSuffix or ProEngine.Attack.Mode
+            bLbl.Text = (suf and #suf > 0) and ("SRG -" .. string.upper(suf)) or "SK • SRG"
+            bLbl.TextColor3 = COLORS.KO_TEXT
+            bStroke.Color = COLORS.KO_STROKE
+            bDot.BackgroundColor3 = COLORS.KO_STROKE
+        elseif DictMode == "BRT" then
+            bLbl.Text = "SK • BRT"
+            bLbl.TextColor3 = COLORS.BRUTAL_TEXT
+            bStroke.Color = COLORS.BRUTAL_STROKE
+            bDot.BackgroundColor3 = COLORS.BRUTAL_STROKE
+        else
+            bLbl.Text = "SK • SNT"
+            bLbl.TextColor3 = COLORS.CASUAL_TEXT
+            bStroke.Color = COLORS.CASUAL_STROKE
+            bDot.BackgroundColor3 = COLORS.ACCENT
+        end
+    end
+
+    ProEngine.UI.ApplyScale = function(scaleVal)
+        local sc = tonumber(scaleVal) or 1.0
+        if sc < 0.75 or sc > 1.3 then sc = 1.0 end
+        CONFIG.UI_SCALE = sc
+        mainScale.Scale = sc
+        settingsScale.Scale = sc
+        bScale.Scale = sc
+        if ProEngine.SettingsUI and ProEngine.SettingsUI.Open and ProEngine.SettingsUI.Panel then
+            local mp = MainFrame.AbsolutePosition
+            local ms = MainFrame.AbsoluteSize
+            local sx, sy = ClampPositionToScreen(mp.X, mp.Y + ms.Y + 6, CONFIG.WINDOW_WIDTH * sc, 264 * sc)
+            ProEngine.SettingsUI.Panel.Position = UDim2.new(0, sx, 0, sy)
+        end
+    end
+
+    ProEngine.UI.SaveHudPos = function()
+        local mp = MainFrame.AbsolutePosition
+        CONFIG.HUD_POS_X = math.floor(mp.X + 0.5)
+        CONFIG.HUD_POS_Y = math.floor(mp.Y + 0.5)
+        ProEngine.Cfg.Save()
+    end
+
+    ProEngine.UI.RestoreHudPos = function()
+        local sc = tonumber(CONFIG.UI_SCALE) or 1.0
+        local px = tonumber(CONFIG.HUD_POS_X) or -1
+        local py = tonumber(CONFIG.HUD_POS_Y) or -1
+        if px >= 0 and py >= 0 then
+            local cx, cy = ClampPositionToScreen(px, py, CONFIG.WINDOW_WIDTH * sc, CONFIG.COMPACT_HEIGHT * sc)
+            MainFrame.Position = UDim2.new(0, cx, 0, cy)
+        else
+            MainFrame.Position = UDim2.new(0.5, -math.floor((CONFIG.WINDOW_WIDTH * sc) / 2), 0, 6)
+        end
+    end
+
+    ProEngine.UI.SetMinimized = function(mini)
+        if IsDestroyed then return end
+        local wantMini = (mini == true)
+        ProEngine.UI.Minimized = wantMini
+        if wantMini then
+            local mp = MainFrame.AbsolutePosition
+            local sc = tonumber(CONFIG.UI_SCALE) or 1.0
+            local bx, by = ClampPositionToScreen(mp.X, mp.Y, 74 * sc, 26 * sc)
+            bubble.Position = UDim2.new(0, bx, 0, by)
+            ProEngine.UI.RefreshBubble()
+            if ProEngine.SettingsUI and ProEngine.SettingsUI.Open and ProEngine.SettingsUI.SetOpen then
+                ProEngine.SettingsUI.SetOpen(false)
+            end
+            MainFrame.Visible = false
+            bubble.Visible = true
+        else
+            bubble.Visible = false
+            MainFrame.Visible = true
+        end
+    end
+
+    -- Drag & Tap untuk Floating Bubble (geser > 8px = drag, tap singkat = buka HUD kembali!)
+    local bDragging = false
+    local bMoved = false
+    local bDragInput = nil
+    local bDragStart = nil
+    local bStartPos = nil
+
+    TrackConnection(bubble.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            bDragging = true
+            bMoved = false
+            bDragStart = input.Position
+            bStartPos = bubble.Position
+        end
+    end))
+    TrackConnection(bubble.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
+            bDragInput = input
+        end
+    end))
+    TrackConnection(UserInputService.InputChanged:Connect(function(input)
+        if bDragging and input == bDragInput then
+            local delta = input.Position - bDragStart
+            if delta.Magnitude >= 8 then
+                bMoved = true
+            end
+            if bMoved then
+                local sc = tonumber(CONFIG.UI_SCALE) or 1.0
+                local nx, ny = ClampPositionToScreen(bStartPos.X.Offset + delta.X, bStartPos.Y.Offset + delta.Y, 74 * sc, 26 * sc)
+                bubble.Position = UDim2.new(0, nx, 0, ny)
+            end
+        end
+    end))
+    TrackConnection(UserInputService.InputEnded:Connect(function(input)
+        if bDragging and (input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch) then
+            bDragging = false
+            if not bMoved then
+                ProEngine.UI.SetMinimized(false)
+            end
+        end
+    end))
+
+    if ProEngine.UI.MinBtn then
+        TrackConnection(ProEngine.UI.MinBtn.MouseButton1Click:Connect(function()
+            ProEngine.UI.SetMinimized(true)
+        end))
+    end
+
+    ProEngine.UI.ApplyScale(CONFIG.UI_SCALE or 1.0)
+    ProEngine.UI.RestoreHudPos()
 end
 
 -- // 5. HELPER UI & DRAG SYSTEM (PC + MOBILE TOUCH) //
@@ -2518,9 +2940,12 @@ do
     end))
 
     TrackConnection(UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch) then
             dragging = false
+            if ProEngine.UI.SaveHudPos then
+                ProEngine.UI.SaveHudPos()
+            end
         end
     end))
 
@@ -2533,6 +2958,11 @@ do
                 startPos.Y.Scale,
                 startPos.Y.Offset + delta.Y
             )
+            if ProEngine.SettingsUI and ProEngine.SettingsUI.Open and ProEngine.SettingsUI.Panel then
+                local mp = MainFrame.AbsolutePosition
+                local ms = MainFrame.AbsoluteSize
+                ProEngine.SettingsUI.Panel.Position = UDim2.new(0, mp.X, 0, mp.Y + ms.Y + 6)
+            end
         end
     end))
 end
@@ -2818,24 +3248,76 @@ local function MarkWordAsUsed(word)
     end
 end
 
-for _, slot in ipairs(QuickSlots) do
+ProEngine.Actions.ManualBlacklistWord = function(word)
+    if IsDestroyed or typeof(word) ~= "string" or #word < 3 then return false end
+    AddWordToBlacklist(word)
+    UpdateCounterBar(SearchBox.Text)
+    UpdateSuggestions(SearchBox.Text)
+    if ProEngine.SettingsUI and ProEngine.SettingsUI.Refresh then
+        ProEngine.SettingsUI.Refresh()
+    end
+    SetStatus("Blacklist manual: " .. word, COLORS.USED_TEXT)
+    return true
+end
+
+ProEngine.Actions.TriggerQuickSlot = function(slotIndex)
+    local slot = QuickSlots[slotIndex]
+    if not slot or not slot.Entry or not slot.Button.Visible then return false end
+    local word = slot.Entry.word
+    MarkWordAsUsed(word)
+    StyleQuickSlot(slot, slot.Entry, true, false, "")
+
+    local listBtn = ResultScroll:FindFirstChild("Word_" .. word)
+    if listBtn and listBtn:IsA("TextButton") then
+        listBtn.BackgroundColor3 = COLORS.USED_BG
+    end
+
+    if AutoTypeMode > 0 and AutoTypeWord then
+        local activePrefix = string.lower((string.gsub(SearchBox.Text or "", "[^%a]", "")))
+        local needsErase = (LastAutoTypedPrompt == activePrefix and LastTypedLength > 0)
+        LastAutoTypedPrompt = activePrefix
+        AutoTypeWord(word, activePrefix, false, needsErase)
+    end
+    return true
+end
+
+for slotIdx, slot in ipairs(QuickSlots) do
+    local pressToken = 0
+    local suppressClick = false
+
+    TrackConnection(slot.Button.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            if not slot.Entry then return end
+            local holdWord = slot.Entry.word
+            pressToken += 1
+            local myToken = pressToken
+            suppressClick = false
+            task.delay(0.55, function()
+                if not IsDestroyed and pressToken == myToken and slot.Entry and slot.Entry.word == holdWord then
+                    suppressClick = true
+                    ProEngine.Actions.ManualBlacklistWord(holdWord)
+                end
+            end)
+        end
+    end))
+    TrackConnection(slot.Button.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            pressToken += 1
+        end
+    end))
+    TrackConnection(slot.Button.MouseButton2Click:Connect(function()
+        if slot.Entry then
+            ProEngine.Actions.ManualBlacklistWord(slot.Entry.word)
+        end
+    end))
     TrackConnection(slot.Button.MouseButton1Click:Connect(function()
-        if not slot.Entry then return end
-        local word = slot.Entry.word
-        MarkWordAsUsed(word)
-        StyleQuickSlot(slot, slot.Entry, true, false, "")
-
-        local listBtn = ResultScroll:FindFirstChild("Word_" .. word)
-        if listBtn and listBtn:IsA("TextButton") then
-            listBtn.BackgroundColor3 = COLORS.USED_BG
+        if suppressClick then
+            suppressClick = false
+            return
         end
-
-        if AutoTypeMode > 0 and AutoTypeWord then
-            local activePrefix = string.lower((string.gsub(SearchBox.Text or "", "[^%a]", "")))
-            local needsErase = (LastAutoTypedPrompt == activePrefix and LastTypedLength > 0)
-            LastAutoTypedPrompt = activePrefix
-            AutoTypeWord(word, activePrefix, false, needsErase)
-        end
+        ProEngine.Actions.TriggerQuickSlot(slotIdx)
     end))
 end
 
@@ -3037,7 +3519,40 @@ local function CreateWordButton(entry, rank, isCustomMatch, customSuffix, rem2, 
         end
     end)
 
+    local pressToken = 0
+    local suppressClick = false
+
+    itemBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            pressToken += 1
+            local myToken = pressToken
+            suppressClick = false
+            task.delay(0.55, function()
+                if not IsDestroyed and pressToken == myToken and itemBtn.Parent then
+                    suppressClick = true
+                    ProEngine.Actions.ManualBlacklistWord(word)
+                end
+            end)
+        end
+    end)
+
+    itemBtn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            pressToken += 1
+        end
+    end)
+
+    itemBtn.MouseButton2Click:Connect(function()
+        ProEngine.Actions.ManualBlacklistWord(word)
+    end)
+
     itemBtn.MouseButton1Click:Connect(function()
+        if suppressClick then
+            suppressClick = false
+            return
+        end
         MarkWordAsUsed(word)
         ApplyVisualState(true)
 
@@ -3153,8 +3668,8 @@ local function GenerateAffixCandidates(prefix, minLen, maxCount)
     return out
 end
 
--- 2-Ply Minimax Trap Engine + 1v1 Self-Trap Guard (Anti-Bumerang) + 3-Huruf Radar:
--- Simulasi balasan terbaik lawan (L) -> cek sisa counter aman kita agar TIDAK kena skakmat balik di duel 1v1!
+-- 2-Ply Minimax Trap Engine v2 (Sub-Index 2-Huruf) + 1v1 Self-Trap Guard + Trap Chain + 3-Huruf Radar:
+-- Simulasi hingga 20 balasan terbaik lawan (L) -> cek sisa counter aman kita & potensi Trap Chain beruntun!
 local function Evaluate2PlyMinimax(word, rem2)
     local wLen = #word
     if wLen < 2 then return 0 end
@@ -3165,21 +3680,26 @@ local function Evaluate2PlyMinimax(word, rem2)
 
     -- Prediksi awalan yang akan diterima lawan: dukung mode 3-huruf adaptif, 2-huruf, dan fallback 1-huruf
     local oppPrefix
-    if ProEngine.Is3LetterMode and #last3 == 3 and rem3 >= 1 and rem3 <= 10 then
+    if ProEngine.Is3LetterMode and #last3 == 3 and rem3 >= 1 and rem3 <= 12 then
         oppPrefix = last3
-    elseif rem2 >= 1 and rem2 <= 10 then
+    elseif rem2 >= 1 and rem2 <= 12 then
         oppPrefix = last2
     else
         oppPrefix = last1
     end
     local oppLen = #oppPrefix
-    local oppBucket = BrutalBuckets[string.sub(oppPrefix, 1, 1)]
+    -- Gunakan sub-index 2-huruf ProEngine.B2 saat oppLen >= 2 (10-40x lebih cepat, bisa scan lebih dalam!)
+    local oppBucket = (oppLen >= 2 and ProEngine.B2[string.sub(oppPrefix, 1, 2)])
+        or BrutalBuckets[string.sub(oppPrefix, 1, 1)]
     if not oppBucket then return 0 end
 
+    local maxCheck = (oppLen >= 2) and 20 or 14
     local checked = 0
     local worstMyReplies = 9999
+    local totalMyReplies = 0
     local oppMaxScore = 0
     local lethalOppReplies = 0
+    local trapChainReplies = 0
     for i = 1, #oppBucket do
         local oe = oppBucket[i]
         local ow = oe.word
@@ -3189,40 +3709,59 @@ local function Evaluate2PlyMinimax(word, rem2)
             if oe.score > oppMaxScore then
                 oppMaxScore = oe.score
             end
-            local oRem3 = (#ow >= 4) and ProEngine.GetRemainingReplies3(ow) or 999
+            local oLen = #ow
+            local oRem3 = (oLen >= 4) and ProEngine.GetRemainingReplies3(ow) or 999
             local oRem2 = GetRemainingReplies2(ow)
+            local oLast2 = string.sub(ow, oLen - 1, oLen)
+            local oLast1 = string.sub(ow, oLen, oLen)
             local myReplies
-            if ProEngine.Is3LetterMode and oRem3 >= 1 and oRem3 <= 10 then
+            local myKillerAmmo
+            if ProEngine.Is3LetterMode and oRem3 >= 1 and oRem3 <= 12 then
                 myReplies = oRem3
-            elseif oRem2 >= 1 and oRem2 <= 10 then
+                myKillerAmmo = Prefix2KillerCount[oLast2] or 0
+            elseif oRem2 >= 1 and oRem2 <= 12 then
                 myReplies = oRem2
+                myKillerAmmo = Prefix2KillerCount[oLast2] or 0
             else
                 myReplies = GetRemainingReplies1(ow)
+                myKillerAmmo = Prefix1KillerCount[oLast1] or 0
             end
+            totalMyReplies += math.min(myReplies, 25)
             if myReplies <= 1 then
                 lethalOppReplies += 1
+            end
+            if myReplies >= 5 and myKillerAmmo >= 2 then
+                trapChainReplies += 1
             end
             if myReplies < worstMyReplies then
                 worstMyReplies = myReplies
             end
-            if checked >= 7 then
+            if checked >= maxCheck then
                 break
             end
         end
     end
 
     if checked == 0 then
-        return 45
+        return 55
     end
+    local avgMyReplies = totalMyReplies / checked
     -- 1v1 Self-Trap Guard: jika lawan punya balasan yang memaksa kita masuk awalan 0-1 kata -> penalti keras anti-bumerang!
     if worstMyReplies == 0 then
-        return -240 - (lethalOppReplies * 20)
+        return -260 - (lethalOppReplies * 22)
     elseif worstMyReplies == 1 then
-        return -135
+        return -145 - (lethalOppReplies * 12)
     elseif worstMyReplies <= 2 then
-        return -70
-    elseif worstMyReplies >= 8 and oppMaxScore < 135 then
-        return 50 -- Jebakan aman 2 langkah ke depan!
+        return -75
+    elseif worstMyReplies >= 6 and oppMaxScore < 135 then
+        -- Trap Chain: lawan terpojok (rem2 sempit) & SEMUA balasan lawan justru memberi kita amunisi serangan lanjutan!
+        local chainRatio = trapChainReplies / checked
+        if rem2 >= 1 and rem2 <= 6 and chainRatio >= 0.6 then
+            return 85
+        elseif avgMyReplies >= 10 then
+            return 60
+        end
+        return 45
     end
     return 0
 end
@@ -3242,9 +3781,10 @@ PrecomputeForPrefix = function(oppLiveWord)
     end
 
     local function QuickPick(pref)
-        local b = (DictMode == "SNT") and CasualBuckets[string.sub(pref, 1, 1)] or BrutalBuckets[string.sub(pref, 1, 1)]
-        if not b then return "" end
         local pLen = #pref
+        local b = (DictMode == "SNT") and CasualBuckets[string.sub(pref, 1, 1)]
+            or ((pLen >= 2 and ProEngine.B2[string.sub(pref, 1, 2)]) or BrutalBuckets[string.sub(pref, 1, 1)])
+        if not b then return "" end
         local maxScan = (pLen == 1) and math.min(#b, 60) or #b
         for i = 1, maxScan do
             local w = b[i].word
@@ -3402,9 +3942,16 @@ local function UpdateSuggestionsCore(rawQuery)
         and ProEngine.IsStealthActive()
         and not TurnTimerState.IsPanic
         and not ProEngine.Attack.Enabled
-    local effectiveDictMode = ProEngine.Attack.Enabled and "BRT" or (stealthForceCasual and "SNT" or DictMode)
+    local team2v2SafeMode = CONFIG.TEAM_AWARE_2V2
+        and ProEngine.Team2v2.Is2v2
+        and ProEngine.Team2v2.NextIsTeammate
+        and not ProEngine.Attack.Enabled
+        and (#cleanedSuffix == 0)
+    local effectiveDictMode = ProEngine.Attack.Enabled and "BRT"
+        or ((stealthForceCasual or team2v2SafeMode) and "SNT" or DictMode)
     local activeBuckets = (effectiveDictMode == "SNT") and CasualBuckets or BrutalBuckets
-    local bucket = activeBuckets[firstChar]
+    local bucket = (effectiveDictMode == "BRT" and #cleanedPrefix >= 2 and ProEngine.B2[string.sub(cleanedPrefix, 1, 2)])
+        or activeBuckets[firstChar]
     if not bucket then
         HideQuickSlots("Tidak ada kata KBBI dengan awalan \"" .. string.upper(cleanedPrefix) .. "\"")
         return {}
@@ -3429,9 +3976,23 @@ local function UpdateSuggestionsCore(rawQuery)
             if lockStillValid then
                 attackTarget = curLock
             else
-                -- Pilih akhiran maut terbaik yang benar-benar punya stok kata untuk awalan sekarang, lalu KUNCI!
+                -- Pilih akhiran maut terbaik: utamakan kelemahan live lawan (jika kuat), lalu AutoPool!
                 local chosen = ""
-                for _, candSuf in ipairs(ProEngine.Attack.AutoPool) do
+                local weakCand = (CONFIG.OPPONENT_WEAKNESS_TRACKER and (ProEngine.Weakness.BestScore or 0) >= 2.5)
+                    and ProEngine.Weakness.BestSuffix or ""
+                if #weakCand > 0 then
+                    for i = 1, #bucket do
+                        local w = bucket[i].word
+                        if not MatchUsedWords[w] and not UsedWords[w] and not RejectedWords[w]
+                            and (prefixLen == 1 or (#w > prefixLen and string.sub(w, 1, prefixLen) == cleanedPrefix))
+                            and EndsWith(w, weakCand) then
+                            chosen = weakCand
+                            break
+                        end
+                    end
+                end
+                if #chosen == 0 then
+                    for _, candSuf in ipairs(ProEngine.Attack.AutoPool) do
                     local remOpp = CountStartingWith(candSuf, false)
                     if remOpp > 0 or RARE_LAST_CHAR_BONUS[candSuf] ~= nil then
                         local hasAmmo = false
@@ -3449,6 +4010,7 @@ local function UpdateSuggestionsCore(rawQuery)
                             break
                         end
                     end
+                end
                 end
                 if #chosen > 0 then
                     ProEngine.Attack.LockedSuffix = chosen
@@ -3688,13 +4250,34 @@ local function UpdateSuggestionsCore(rawQuery)
                         if #activeLock > 0 and EndsWith(w, activeLock) then
                             dynScore += 80
                         end
+
+                        -- 3B. Live Opponent Weakness Tracker: serang akhiran yang terbukti bikin lawan lama mikir / mentok!
+                        if CONFIG.OPPONENT_WEAKNESS_TRACKER then
+                            local wSc2 = ProEngine.Weakness.Scores[last2]
+                            if wSc2 and wSc2 ~= 0 then
+                                dynScore += math.clamp(math.floor(wSc2 * 45), -40, 210)
+                            end
+                            local wSc1 = ProEngine.Weakness.Scores[last1]
+                            if wSc1 and wSc1 ~= 0 then
+                                dynScore += math.clamp(math.floor(wSc1 * 28), -20, 120)
+                            end
+                        end
                     else
-                        -- Mode Santai: hindari memberi jalan buntu ke lawan pemula, dan utamakan kata natural 4-6 huruf
+                        -- Mode Santai / 2v2 Team-Aware: hindari memberi jalan buntu ke lawan pemula / rekan setim!
                         dynScore = entry.casualScore
                         if wLen >= 4 and wLen <= 6 then
                             dynScore += 12
                         end
-                        if rem2 <= 3 and entry.casualScore > 10 then
+                        if team2v2SafeMode then
+                            -- 2v2 Aman Rekan: hindari keras akhiran langka & dead-end, pilih akhiran super lega!
+                            if RARE_LAST_CHAR_BONUS[last1] ~= nil or rem2 <= 5 then
+                                dynScore -= 240
+                            elseif rem2 >= 20 then
+                                dynScore += 48
+                            elseif rem2 >= 12 then
+                                dynScore += 22
+                            end
+                        elseif rem2 <= 3 and entry.casualScore > 10 then
                             dynScore -= 85
                         elseif rem2 >= 15 then
                             dynScore += 8
@@ -3826,9 +4409,9 @@ local function UpdateSuggestionsCore(rawQuery)
             return a.entry.word < b.entry.word
         end)
 
-        -- 2-Ply Minimax Trap Engine: evaluasi ulang Top 15 kandidat Mode Brutal (2 langkah ke depan!)
-        if DictMode == "BRT" and not isPanicNow and not questLongActive and #candidates > 1 then
-            local topN = math.min(#candidates, 15)
+        -- 2-Ply Minimax Trap Engine v2 + Trap Chain: evaluasi ulang Top 22 kandidat Mode Brutal (2 langkah ke depan!)
+        if effectiveDictMode == "BRT" and not isPanicNow and not questLongActive and #candidates > 1 then
+            local topN = math.min(#candidates, 22)
             for idx = 1, topN do
                 local c = candidates[idx]
                 c.dynScore += Evaluate2PlyMinimax(c.entry.word, c.rem2)
@@ -3931,20 +4514,24 @@ local function UpdateSuggestionsCore(rawQuery)
             HintLabel.Text = "Ujung -" .. string.upper(cleanedSuffix) .. " kosong untuk " .. string.upper(cleanedPrefix) .. " → Fallback mode " .. DictMode
         end
     else
-        if DictMode == "SNT" then
-            HintLabel.Text = "Mode SANTAI (Harian & Lucu) • Hindari jalan buntu otomatis"
+        if team2v2SafeMode then
+            HintLabel.Text = "2v2 AMAN (Rekan: " .. (ProEngine.Team2v2.TeammateName ~= "" and ProEngine.Team2v2.TeammateName or "Tim") .. ") • Hindari jebakan otomatis"
+        elseif effectiveDictMode == "SNT" then
+            HintLabel.Text = "Mode SANTAI (Harian & Lucu) • Klik kanan / tahan 0.5d = BL"
         else
             local topRem = resultsRem2[1]
             local proTag = TableThreat.IsProMatch and ("PRO Lv." .. tostring(TableThreat.MaxLevel) .. " • ") or ""
+            local weakTag = (CONFIG.OPPONENT_WEAKNESS_TRACKER and #(ProEngine.Weakness.BestSuffix or "") > 0)
+                and ("LEMAH -" .. string.upper(ProEngine.Weakness.BestSuffix) .. " • ") or ""
             local lockTag = (#Attrition.LockedSuffix > 0) and ("KUNCI -" .. string.upper(Attrition.LockedSuffix) .. " • ") or ""
             if TurnTimerState.IsPanic then
                 HintLabel.Text = "PANIC BOOST! Prioritas kata pendek & ketik kilat!"
             elseif topRem and topRem == 0 then
-                HintLabel.Text = proTag .. lockTag .. "SKAKMAT! #1 punya 0 balasan tersisa"
+                HintLabel.Text = proTag .. weakTag .. lockTag .. "SKAKMAT! #1 punya 0 balasan tersisa"
             elseif topRem and topRem <= 3 then
-                HintLabel.Text = proTag .. lockTag .. "RADAR MATI! #1 sisa " .. tostring(topRem) .. " balasan"
+                HintLabel.Text = proTag .. weakTag .. lockTag .. "RADAR MATI! #1 sisa " .. tostring(topRem) .. " balasan"
             else
-                HintLabel.Text = proTag .. lockTag .. "BRUTAL + Dual-Radar & Anti-Bumerang"
+                HintLabel.Text = proTag .. weakTag .. lockTag .. "BRUTAL + Minimax v2 & Trap Chain"
             end
         end
     end
@@ -4036,6 +4623,9 @@ ProEngine.Actions.OnAttackChanged = function(animate)
     if ProEngine.Attack.RefreshUI then
         ProEngine.Attack.RefreshUI()
     end
+    if ProEngine.UI and ProEngine.UI.RefreshBubble then
+        ProEngine.UI.RefreshBubble()
+    end
     if ProEngine.Attack.Enabled then
         local modeTag = (ProEngine.Attack.Mode == "AUTO")
             and "AUTO (kunci 1 ujung maut)"
@@ -4076,6 +4666,7 @@ local function LoadDictionary()
         table.clear(Prefix2KillerCount)
         table.clear(ProEngine.P3Total)
         table.clear(ProEngine.P3Rem)
+        table.clear(ProEngine.B2)
         local count = 0
 
         local function RegisterWord(rawWord, allowAcronym)
@@ -4167,6 +4758,18 @@ local function LoadDictionary()
                 end
                 return a.word < b.word
             end)
+            -- Bangun sub-index 2-huruf dari bucket yang sudah terurut (O(N) tanpa sort ulang!)
+            for _, ent in ipairs(bucket) do
+                if #ent.word >= 2 then
+                    local p2 = string.sub(ent.word, 1, 2)
+                    local b2 = ProEngine.B2[p2]
+                    if not b2 then
+                        b2 = {}
+                        ProEngine.B2[p2] = b2
+                    end
+                    table.insert(b2, ent)
+                end
+            end
         end
 
         for _, bucket in pairs(CasualBuckets) do
@@ -4383,6 +4986,19 @@ do
             }
             table.insert(brutalBucket, entry)
             table.insert(casualBucket, entry)
+            if #word >= 2 then
+                local b2 = ProEngine.B2[firstTwo]
+                if not b2 then
+                    b2 = {}
+                    ProEngine.B2[firstTwo] = b2
+                end
+                table.insert(b2, entry)
+                table.sort(b2, function(a, b)
+                    if a.score ~= b.score then return a.score > b.score end
+                    if #a.word ~= #b.word then return #a.word < #b.word end
+                    return a.word < b.word
+                end)
+            end
             table.sort(brutalBucket, function(a, b)
                 if a.score ~= b.score then return a.score > b.score end
                 if a.score == 0 and a.casualScore ~= b.casualScore then return a.casualScore > b.casualScore end
@@ -4560,6 +5176,9 @@ local function ApplyDictMode(newMode, refreshSuggestions, statusText)
         if statusText ~= false then
             SetStatus(statusText or "Mode: SANTAI (Harian & Lucu)", COLORS.CASUAL_TEXT)
         end
+    end
+    if ProEngine.UI and ProEngine.UI.RefreshBubble then
+        ProEngine.UI.RefreshBubble()
     end
     if refreshSuggestions then
         UpdateSuggestions(SearchBox.Text)
@@ -4835,6 +5454,9 @@ local function SetSleepMode(enabled)
         SleepBtn.BackgroundColor3 = COLORS.BG_SURFACE
         SleepBtn.TextColor3 = COLORS.TEXT_MUTED
         SetStatus("Tidur: NONAKTIF • layar & grafis dipulihkan", COLORS.TEXT_MUTED)
+    end
+    if ProEngine.UI and ProEngine.UI.RefreshBubble then
+        ProEngine.UI.RefreshBubble()
     end
 end
 
@@ -5257,6 +5879,12 @@ ResetMatchWords = function(reasonText)
     Attrition.HitCount = 0
     table.clear(OpponentProfile.FavoriteEndings)
     table.clear(OpponentProfile.HoardedPrefixes)
+    if ProEngine.Weakness and ProEngine.Weakness.Reset then
+        ProEngine.Weakness.Reset()
+    end
+    if ProEngine.Team2v2 and ProEngine.Team2v2.Reset then
+        ProEngine.Team2v2.Reset()
+    end
     PrecomputeCache.Prefix1 = ""
     PrecomputeCache.Prefix2 = ""
     TableThreat.MaxLevel = 0
@@ -5296,6 +5924,12 @@ ResetUsedWords = function(reasonText)
     Attrition.HitCount = 0
     table.clear(OpponentProfile.FavoriteEndings)
     table.clear(OpponentProfile.HoardedPrefixes)
+    if ProEngine.Weakness and ProEngine.Weakness.Reset then
+        ProEngine.Weakness.Reset()
+    end
+    if ProEngine.Team2v2 and ProEngine.Team2v2.Reset then
+        ProEngine.Team2v2.Reset()
+    end
     PrecomputeCache.Prefix1 = ""
     PrecomputeCache.Prefix2 = ""
     TableThreat.MaxLevel = 0
@@ -5363,6 +5997,53 @@ TrackConnection(ExpandBtn.MouseButton1Click:Connect(function()
         TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
             Size = UDim2.new(0, CONFIG.WINDOW_WIDTH, 0, targetHeight),
         }):Play()
+    end
+end))
+
+-- // 8B. SHORTCUT KEYBOARD PC (RShift = Minimize, F1 = Mode, F2 = AutoType, F3 = Serang, F4 = AutoDetect, 1/2 = QuickSlot) //
+TrackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if IsDestroyed or not CONFIG.PC_HOTKEYS then return end
+    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+    local kc = input.KeyCode
+
+    -- RightShift selalu aktif untuk sembunyikan/tampilkan HUD (Floating Bubble)
+    if kc == Enum.KeyCode.RightShift then
+        if ProEngine.UI and ProEngine.UI.SetMinimized then
+            ProEngine.UI.SetMinimized(not ProEngine.UI.Minimized)
+        end
+        return
+    end
+
+    -- Abaikan hotkey lain saat sedang mengetik di TextBox / Chat
+    if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then
+        return
+    end
+
+    if kc == Enum.KeyCode.F1 then
+        ApplyDictMode(DictMode == "SNT" and "BRT" or "SNT", true)
+    elseif kc == Enum.KeyCode.F2 then
+        local nextMap = { [0] = 4, [4] = 1, [1] = 2, [2] = 3, [3] = 0 }
+        ApplyAutoTypeMode(nextMap[AutoTypeMode] or 0)
+    elseif kc == Enum.KeyCode.F3 then
+        ProEngine.Attack.Enabled = not ProEngine.Attack.Enabled
+        if ProEngine.Attack.Enabled and ProEngine.Attack.Mode ~= "AUTO" then
+            ProEngine.Attack.LockedSuffix = ProEngine.Attack.Mode
+        elseif not ProEngine.Attack.Enabled and ProEngine.Attack.Mode == "AUTO" then
+            ProEngine.Attack.LockedSuffix = ""
+        end
+        if ProEngine.Actions.OnAttackChanged then
+            ProEngine.Actions.OnAttackChanged(true)
+        end
+    elseif kc == Enum.KeyCode.F4 then
+        ApplyAutoDetectState(not AutoDetectEnabled)
+    elseif kc == Enum.KeyCode.One or kc == Enum.KeyCode.KeypadOne then
+        if ProEngine.Actions.TriggerQuickSlot then
+            ProEngine.Actions.TriggerQuickSlot(1)
+        end
+    elseif kc == Enum.KeyCode.Two or kc == Enum.KeyCode.KeypadTwo then
+        if ProEngine.Actions.TriggerQuickSlot then
+            ProEngine.Actions.TriggerQuickSlot(2)
+        end
     end
 end))
 
@@ -6399,6 +7080,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 SleepStats.ActiveTurnAt = os.clock()
                 if not isSurvivalGuess then
                     UpdateAttritionAfterSend(word)
+                    ProEngine.Weakness.RecordOurSend(word)
                 end
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
                 -- Detak aktivitas nyata setelah submit (fokus sudah dilepas) agar tidak terdeteksi AFK
@@ -6537,6 +7219,7 @@ AutoTypeWord = function(word, expectedPrefix, withReactionDelay, isRetry, isSurv
                 SleepStats.ActiveTurnAt = os.clock()
                 if not isSurvivalGuess then
                     UpdateAttritionAfterSend(word)
+                    ProEngine.Weakness.RecordOurSend(word)
                 end
                 SetStatus("Terkirim: " .. word, COLORS.ACCENT)
                 task.wait(0.06)
@@ -6781,8 +7464,129 @@ ScanTableOpponentMaxLevel = function(forceScan)
     local lp = Players.LocalPlayer
     local maxLv = 0
     local proName = ""
+    local tablePlayers = {}
+    local myChar = lp and lp.Character
+    local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+    local mySeat = myHum and myHum.SeatPart
+
+    -- Deteksi meja 2v2 & rekan setim secara otomatis (Team / TeamColor / Attribute / Warna Kursi / Nama Model)
+    local is2v2Table = false
+    local myTeamKey = nil
+    if lp then
+        if lp.Team then
+            myTeamKey = "T:" .. tostring(lp.Team.Name)
+        elseif lp.TeamColor and lp.TeamColor ~= BrickColor.new("White") and lp.TeamColor ~= BrickColor.new("Medium stone grey") then
+            myTeamKey = "TC:" .. tostring(lp.TeamColor.Name)
+        end
+        if not myTeamKey then
+            for _, attrName in ipairs({ "Team", "TeamId", "TeamColor", "Side", "Tim" }) do
+                local okA, val = pcall(function() return lp:GetAttribute(attrName) end)
+                if okA and val ~= nil and tostring(val) ~= "" then
+                    myTeamKey = "A:" .. attrName .. ":" .. tostring(val)
+                    break
+                end
+            end
+        end
+    end
+    if mySeat then
+        local seatFull = string.lower(mySeat:GetFullName())
+        if string.find(seatFull, "2v2", 1, true) or string.find(seatFull, "2 vs 2", 1, true)
+            or string.find(seatFull, "team", 1, true) or string.find(seatFull, "tim", 1, true) then
+            is2v2Table = true
+        end
+        if not myTeamKey then
+            local sn = string.lower(mySeat.Name or "")
+            local teamTag = string.match(sn, "(team%w+)") or string.match(sn, "(tim%w+)")
+                or (string.find(sn, "red", 1, true) and "red")
+                or (string.find(sn, "blue", 1, true) and "blue")
+                or (string.find(sn, "merah", 1, true) and "merah")
+                or (string.find(sn, "biru", 1, true) and "biru")
+            if teamTag then
+                myTeamKey = "S:" .. teamTag
+            elseif is2v2Table then
+                myTeamKey = "SC:" .. tostring(mySeat.BrickColor.Name)
+            end
+        end
+    end
+
     for _, otherPlr in ipairs(Players:GetPlayers()) do
         if otherPlr ~= lp and IsPlayerAtMyTable(otherPlr, 34) then
+            table.insert(tablePlayers, otherPlr)
+        end
+    end
+
+    -- Cek apakah kita punya rekan setim yang masih duduk di meja (khusus 2v2)
+    local detectedTeammate = ""
+    if CONFIG.TEAM_AWARE_2V2 and (is2v2Table or #tablePlayers == 3) then
+        local pg = lp and lp:FindFirstChild("PlayerGui")
+        if not is2v2Table and pg then
+            for _, obj in ipairs(ProEngine.GetGuiDescendants(pg)) do
+                if obj:IsA("TextLabel") and not obj:IsDescendantOf(ScreenGui) and IsInstanceVisible(obj, pg)
+                    and typeof(obj.Text) == "string" then
+                    local lt = string.lower((string.gsub(obj.Text, "<[^>]+>", "")))
+                    if #lt <= 48 and (string.find(lt, "2v2", 1, true) or string.find(lt, "2 vs 2", 1, true)
+                        or string.find(lt, "tim merah", 1, true) or string.find(lt, "tim biru", 1, true)
+                        or string.find(lt, "red team", 1, true) or string.find(lt, "blue team", 1, true)) then
+                        is2v2Table = true
+                        break
+                    end
+                end
+            end
+        end
+
+        if is2v2Table then
+            local function GetOtherTeamKey(otherPlr)
+                if otherPlr.Team then
+                    return "T:" .. tostring(otherPlr.Team.Name)
+                elseif otherPlr.TeamColor and otherPlr.TeamColor ~= BrickColor.new("White") and otherPlr.TeamColor ~= BrickColor.new("Medium stone grey") then
+                    return "TC:" .. tostring(otherPlr.TeamColor.Name)
+                end
+                for _, attrName in ipairs({ "Team", "TeamId", "TeamColor", "Side", "Tim" }) do
+                    local okA, val = pcall(function() return otherPlr:GetAttribute(attrName) end)
+                    if okA and val ~= nil and tostring(val) ~= "" then
+                        return "A:" .. attrName .. ":" .. tostring(val)
+                    end
+                end
+                local oChar = otherPlr.Character
+                local oHum = oChar and oChar:FindFirstChildOfClass("Humanoid")
+                local oSeat = oHum and oHum.SeatPart
+                if oSeat then
+                    local osn = string.lower(oSeat.Name or "")
+                    local oTag = string.match(osn, "(team%w+)") or string.match(osn, "(tim%w+)")
+                        or (string.find(osn, "red", 1, true) and "red")
+                        or (string.find(osn, "blue", 1, true) and "blue")
+                        or (string.find(osn, "merah", 1, true) and "merah")
+                        or (string.find(osn, "biru", 1, true) and "biru")
+                    if oTag then return "S:" .. oTag end
+                    return "SC:" .. tostring(oSeat.BrickColor.Name)
+                end
+                return nil
+            end
+
+            if myTeamKey then
+                local matches = {}
+                for _, otherPlr in ipairs(tablePlayers) do
+                    if GetOtherTeamKey(otherPlr) == myTeamKey then
+                        table.insert(matches, otherPlr.Name)
+                    end
+                end
+                -- Valid jika tepat 1 pemain lain berbagi tim yang sama (bukan semua pemain warna kursi sama!)
+                if #matches == 1 then
+                    detectedTeammate = matches[1]
+                end
+            end
+        end
+    end
+
+    ProEngine.Team2v2.Is2v2 = is2v2Table
+    ProEngine.Team2v2.TeammateName = detectedTeammate
+    if not is2v2Table or #detectedTeammate == 0 then
+        ProEngine.Team2v2.NextIsTeammate = false
+    end
+
+    for _, otherPlr in ipairs(tablePlayers) do
+        -- Jangan anggap rekan setim 2v2 sebagai musuh Pro!
+        if otherPlr.Name ~= detectedTeammate then
             local foundLv = 0
             -- 1. Cek leaderstats jika ada
             local ls = otherPlr:FindFirstChild("leaderstats")
@@ -6851,14 +7655,19 @@ local function MarkExternalWordUsed(word, sourceName)
     SleepStats.ActiveTurnAt = os.clock()
     DecrementPrefixCounts(word)
     -- Hanya kata yang kita ketik sendiri ("Kamu") yang disimpan ke riwayat lintas match (Achievement/Index)
-    if sourceName == "Kamu" and not UsedWords[word] then
-        UsedWords[word] = true
-        UsedCount += 1
-        AppendUsedWordToDisk(word)
-        UpdateUsedCounter()
+    if sourceName == "Kamu" then
+        ProEngine.Weakness.RecordOurSend(word)
+        if not UsedWords[word] then
+            UsedWords[word] = true
+            UsedCount += 1
+            AppendUsedWordToDisk(word)
+            UpdateUsedCounter()
+        end
     end
-    -- Smart Counter Hoarding: catat akhiran jebakan yang dipakai lawan di meja!
+    -- Smart Counter Hoarding + Live Opponent Weakness Tracker + 2v2 Turn-Order Tracker
     if sourceName and sourceName ~= "Kamu" and sourceName ~= "UI" and #word >= 3 then
+        ProEngine.Weakness.RecordOpponentReply(word, sourceName)
+        ProEngine.Team2v2.OnExternalSpeaker(sourceName)
         local wLen = #word
         local last2 = string.sub(word, wLen - 1, wLen)
         local last1 = string.sub(word, wLen, wLen)
